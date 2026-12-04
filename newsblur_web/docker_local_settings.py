@@ -175,6 +175,18 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
 
+# --- T3a: local task models ---
+# Optional per-feature keys from ASK_AI_MODELS (preferred) or BRIEFING_MODELS.
+# Leave unset to preserve each feature's existing provider and model.
+# AI_FEATURE_MODELS = {
+#     "describe": "local",
+#     "reorganize": "local",
+#     "archive_assistant": "local",
+#     "archive_categorize": "local",
+#     "filter_describe": "local",
+#     "global_shared": "local",
+# }
+
 # ===========
 # = Logging =
 # ===========

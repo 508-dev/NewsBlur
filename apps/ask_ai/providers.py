@@ -1,18 +1,24 @@
+import json
 import re
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Generator, Optional
 
 import anthropic
+import httpx
 import openai
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types as genai_types
 
 from utils import log as logging
 from utils.llm_models import (
+    ANTHROPIC_ARCHIVE_MODEL,
     ANTHROPIC_CHAT_MODEL,
     ANTHROPIC_CHAT_MODEL_DISPLAY,
+    ANTHROPIC_MODEL,
     GOOGLE_MODEL,
     GOOGLE_MODEL_DISPLAY,
     OPENAI_MODEL,
@@ -25,6 +31,89 @@ from utils.llm_models import (
 def _is_placeholder(key):
     """Check if a key is a placeholder (e.g. 'sk-ant-XXXXXXXX...' from settings template)."""
     return bool(re.match(r"^[\w-]*X{8,}$", key))
+
+
+class UnsupportedTaskCapability(RuntimeError):
+    """The selected provider cannot serve a requested task-model capability."""
+
+
+@dataclass(frozen=True)
+class TaskModel:
+    feature: str
+    registry_key: Optional[str]
+    provider: "LLMProvider"
+    model_id: str
+    vendor: str
+    capabilities: frozenset
+    max_concurrency: Optional[int] = None
+    max_tool_turns: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class TaskUsage:
+    input_tokens: int
+    output_tokens: int
+    web_search_requests: int = 0
+
+
+@dataclass(frozen=True)
+class TaskToolCall:
+    id: str
+    name: str
+    arguments: Optional[dict]
+
+
+@dataclass(frozen=True)
+class TaskToolResult:
+    tool_call_id: str
+    content: str
+
+
+@dataclass
+class TaskResponse:
+    text: str
+    tool_calls: list
+    stop_reason: Optional[str]
+    usage: Optional[TaskUsage]
+    _provider_message: object
+
+    def tool_call(self, name):
+        return next((call for call in self.tool_calls if call.name == name), None)
+
+
+@dataclass(frozen=True)
+class TaskStreamEvent:
+    type: str
+    text: Optional[str] = None
+    tool_call: Optional[TaskToolCall] = None
+    response: Optional[TaskResponse] = None
+
+
+TASK_MODEL_ERRORS = (anthropic.AnthropicError, openai.OpenAIError, genai_errors.APIError)
+
+
+def _token_count(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _parse_tool_arguments(raw_arguments):
+    if not raw_arguments:
+        return {}
+    try:
+        arguments = json.loads(raw_arguments)
+    except (TypeError, ValueError):
+        return None
+    return arguments if isinstance(arguments, dict) else None
+
+
+def _normalized_stop_reason(reason):
+    return {
+        "stop": "end_turn",
+        "length": "max_tokens",
+        "content_filter": "refusal",
+        "tool_calls": "tool_use",
+        "function_call": "tool_use",
+    }.get(reason, reason)
 
 
 class LLMProvider(ABC):
@@ -83,9 +172,173 @@ class LLMProvider(ABC):
         """
         return (self._last_input_tokens, self._last_output_tokens)
 
+    task_capabilities = frozenset()
+
+    def _unsupported_task(self, capability):
+        raise UnsupportedTaskCapability(f"{type(self).__name__} does not support {capability}")
+
+    def complete_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> TaskResponse:
+        self._unsupported_task("task completion")
+
+    def stream_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> Generator[TaskStreamEvent, None, None]:
+        self._unsupported_task("task streaming")
+        yield  # pragma: no cover
+
+    def tool_result_messages(self, response: TaskResponse, results: list) -> list:
+        self._unsupported_task("tool-result continuation")
+
+
+def _anthropic_task_tool(tool):
+    function = tool["function"]
+    converted = {
+        "name": function["name"],
+        "description": function.get("description", ""),
+        "input_schema": function.get("parameters", {}),
+    }
+    return converted
+
+
+def _anthropic_task_tool_choice(tool_choice):
+    if tool_choice is None:
+        return None
+    if isinstance(tool_choice, str):
+        return {
+            "auto": {"type": "auto"},
+            "required": {"type": "any"},
+            "none": {"type": "none"},
+        }.get(tool_choice, tool_choice)
+    if tool_choice.get("type") == "function":
+        return {"type": "tool", "name": tool_choice["function"]["name"]}
+    return tool_choice
+
+
+def _openai_task_messages(messages):
+    normalized = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, list):
+            message = dict(message)
+            message["content"] = "".join(block["text"] for block in content if block.get("type") == "text")
+        normalized.append(message)
+    return normalized
+
+
+def _openai_tool_call_dicts(tool_calls):
+    return [
+        {
+            "id": call.id,
+            "type": "function",
+            "function": {"name": call.function.name, "arguments": call.function.arguments},
+        }
+        for call in tool_calls or []
+    ]
+
+
+def _openai_assistant_message(message):
+    if isinstance(message, dict):
+        return dict(message)
+    assistant = {"role": "assistant", "content": message.content}
+    tool_calls = _openai_tool_call_dicts(getattr(message, "tool_calls", None))
+    if tool_calls:
+        assistant["tool_calls"] = tool_calls
+    return assistant
+
+
+def _openai_task_response(response):
+    choice = response.choices[0]
+    message = choice.message
+    tool_calls = [
+        TaskToolCall(
+            id=call.id,
+            name=call.function.name,
+            arguments=_parse_tool_arguments(call.function.arguments),
+        )
+        for call in getattr(message, "tool_calls", None) or []
+    ]
+    usage = None
+    if response.usage:
+        usage = TaskUsage(
+            input_tokens=_token_count(response.usage.prompt_tokens),
+            output_tokens=_token_count(response.usage.completion_tokens),
+        )
+    return TaskResponse(
+        text=message.content or "",
+        tool_calls=tool_calls,
+        stop_reason=_normalized_stop_reason(choice.finish_reason),
+        usage=usage,
+        _provider_message=message,
+    )
+
+
+def _anthropic_task_response(response):
+    text = "".join(
+        block.text
+        for block in response.content
+        if getattr(block, "type", "") == "text" and hasattr(block, "text")
+    )
+    tool_calls = [
+        TaskToolCall(
+            id=block.id,
+            name=block.name,
+            arguments=block.input if isinstance(block.input, dict) else None,
+        )
+        for block in response.content
+        if getattr(block, "type", "") == "tool_use"
+    ]
+    usage = None
+    if response.usage:
+        server_tool_use = getattr(response.usage, "server_tool_use", None)
+        usage = TaskUsage(
+            input_tokens=sum(
+                _token_count(getattr(response.usage, field, None))
+                for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+            ),
+            output_tokens=_token_count(response.usage.output_tokens),
+            web_search_requests=_token_count(getattr(server_tool_use, "web_search_requests", None)),
+        )
+    return TaskResponse(
+        text=text,
+        tool_calls=tool_calls,
+        stop_reason=response.stop_reason,
+        usage=usage,
+        _provider_message=response,
+    )
+
 
 class AnthropicProvider(LLMProvider):
     """Anthropic/Claude provider implementation."""
+
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming", "server_web_search"})
 
     def is_configured(self) -> bool:
         key = getattr(settings, "ANTHROPIC_API_KEY", None)
@@ -164,6 +417,177 @@ class AnthropicProvider(LLMProvider):
             if error.status_code == 429:
                 return "Anthropic API rate limit exceeded. Please try again later."
         return f"Anthropic API error: {str(error)}"
+
+    def _task_client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {"api_key": settings.ANTHROPIC_API_KEY}
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = anthropic.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return anthropic.Anthropic(**kwargs)
+
+    def _task_request(
+        self,
+        messages,
+        model_id,
+        max_tokens,
+        tools,
+        tool_choice,
+        json_schema,
+        schema_name,
+        effort,
+        server_tools,
+        timeout,
+        connect_timeout,
+        max_retries,
+    ):
+        client = self._task_client(timeout, connect_timeout, max_retries)
+        system_message = next((message for message in messages if message["role"] == "system"), None)
+        kwargs = {
+            "model": model_id,
+            "max_tokens": max_tokens,
+            "messages": [message for message in messages if message["role"] != "system"],
+        }
+        if system_message is not None:
+            kwargs["system"] = system_message["content"]
+        converted_tools = [_anthropic_task_tool(tool) for tool in tools or []]
+        converted_tools.extend(server_tools or [])
+        if converted_tools:
+            kwargs["tools"] = converted_tools
+        converted_choice = _anthropic_task_tool_choice(tool_choice)
+        if converted_choice is not None:
+            kwargs["tool_choice"] = converted_choice
+        output_config = {}
+        if effort is not None:
+            output_config["effort"] = effort
+        if json_schema is not None:
+            output_config["format"] = {"type": "json_schema", "schema": json_schema}
+        if output_config:
+            kwargs["extra_body"] = {"output_config": output_config}
+        return client, kwargs
+
+    def complete_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> TaskResponse:
+        client, kwargs = self._task_request(
+            messages,
+            model_id,
+            max_tokens,
+            tools,
+            tool_choice,
+            json_schema,
+            schema_name,
+            effort,
+            server_tools,
+            timeout,
+            connect_timeout,
+            max_retries,
+        )
+        response = _anthropic_task_response(client.messages.create(**kwargs))
+        if response.usage:
+            self._last_input_tokens = response.usage.input_tokens
+            self._last_output_tokens = response.usage.output_tokens
+        return response
+
+    def stream_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> Generator[TaskStreamEvent, None, None]:
+        client, kwargs = self._task_request(
+            messages,
+            model_id,
+            max_tokens,
+            tools,
+            tool_choice,
+            json_schema,
+            schema_name,
+            effort,
+            server_tools,
+            timeout,
+            connect_timeout,
+            max_retries,
+        )
+        with client.messages.stream(**kwargs) as stream:
+            tool_calls = []
+            current_tool_id = None
+            current_tool_name = None
+            current_tool_input = ""
+            for event in stream:
+                if event.type == "content_block_delta":
+                    if hasattr(event.delta, "text"):
+                        yield TaskStreamEvent(type="text", text=event.delta.text)
+                    elif hasattr(event.delta, "partial_json"):
+                        current_tool_input += event.delta.partial_json
+                elif event.type == "content_block_start" and event.content_block.type == "tool_use":
+                    current_tool_id = event.content_block.id
+                    current_tool_name = event.content_block.name
+                    current_tool_input = ""
+                    yield TaskStreamEvent(
+                        type="tool_call_start",
+                        tool_call=TaskToolCall(id=current_tool_id, name=current_tool_name, arguments=None),
+                    )
+                elif event.type == "content_block_stop" and current_tool_id:
+                    tool_call = TaskToolCall(
+                        id=current_tool_id,
+                        name=current_tool_name,
+                        arguments=_parse_tool_arguments(current_tool_input),
+                    )
+                    tool_calls.append(tool_call)
+                    yield TaskStreamEvent(type="tool_call", tool_call=tool_call)
+                    current_tool_id = None
+                    current_tool_name = None
+                    current_tool_input = ""
+            final_message = stream.get_final_message()
+        response = _anthropic_task_response(final_message)
+        response.tool_calls = tool_calls or response.tool_calls
+        if response.usage:
+            self._last_input_tokens = response.usage.input_tokens
+            self._last_output_tokens = response.usage.output_tokens
+        yield TaskStreamEvent(type="done", response=response)
+
+    def tool_result_messages(self, response: TaskResponse, results: list) -> list:
+        assistant_content = response._provider_message.content
+        tool_results = [
+            {
+                "type": "tool_result",
+                "tool_use_id": result.tool_call_id,
+                "content": result.content,
+            }
+            for result in results
+        ]
+        return [
+            {"role": "assistant", "content": assistant_content},
+            {"role": "user", "content": tool_results},
+        ]
 
 
 class OpenAIProvider(LLMProvider):
@@ -273,15 +697,25 @@ class OpenAICompatibleProvider(OpenAIProvider):
     # authentication ignore it. Never fall back to OPENAI_API_KEY, which would hand the
     # hosted key to a server it wasn't issued for.
     UNAUTHENTICATED_API_KEY = "unused"
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
 
     def is_configured(self) -> bool:
         return bool(self.model_config.get("base_url"))
 
-    def _client(self):
-        return openai.OpenAI(
-            base_url=self.model_config["base_url"],
-            api_key=self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
-        )
+    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {
+            "base_url": self.model_config["base_url"],
+            "api_key": self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
+        }
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return openai.OpenAI(**kwargs)
 
     def format_error(self, error: Exception) -> str:
         # providers.py: OpenAIProvider's messages point at OPENAI_API_KEY, which this server never sees.
@@ -304,6 +738,193 @@ class OpenAICompatibleProvider(OpenAIProvider):
         extra_body = dict(self.model_config.get("extra_body") or {})
         extra_body.update(super()._merged_extra_body(thinking_config))
         return extra_body
+
+    def _task_request(
+        self,
+        messages,
+        model_id,
+        max_tokens,
+        tools,
+        tool_choice,
+        json_schema,
+        schema_name,
+        effort,
+        server_tools,
+        timeout,
+        connect_timeout,
+        max_retries,
+    ):
+        if server_tools:
+            self._unsupported_task("server tools")
+        client = self._client(timeout, connect_timeout, max_retries)
+        kwargs = {
+            "model": model_id,
+            "messages": _openai_task_messages(messages),
+            **self._token_limit(max_tokens),
+        }
+        if tools:
+            kwargs["tools"] = tools
+        if tool_choice is not None:
+            kwargs["tool_choice"] = tool_choice
+        if json_schema is not None:
+            kwargs["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": schema_name or "task_response",
+                    "strict": True,
+                    "schema": json_schema,
+                },
+            }
+        extra_body = self._merged_extra_body()
+        if extra_body:
+            kwargs["extra_body"] = extra_body
+        return client, kwargs
+
+    def complete_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> TaskResponse:
+        client, kwargs = self._task_request(
+            messages,
+            model_id,
+            max_tokens,
+            tools,
+            tool_choice,
+            json_schema,
+            schema_name,
+            effort,
+            server_tools,
+            timeout,
+            connect_timeout,
+            max_retries,
+        )
+        response = _openai_task_response(client.chat.completions.create(**kwargs))
+        if response.usage:
+            self._last_input_tokens = response.usage.input_tokens
+            self._last_output_tokens = response.usage.output_tokens
+        return response
+
+    def stream_task(
+        self,
+        messages: list,
+        model_id: str,
+        max_tokens: int = 4096,
+        *,
+        tools: Optional[list] = None,
+        tool_choice: Optional[object] = None,
+        json_schema: Optional[dict] = None,
+        schema_name: Optional[str] = None,
+        effort: Optional[str] = None,
+        server_tools: Optional[list] = None,
+        timeout: Optional[float] = None,
+        connect_timeout: Optional[float] = None,
+        max_retries: Optional[int] = None,
+    ) -> Generator[TaskStreamEvent, None, None]:
+        client, kwargs = self._task_request(
+            messages,
+            model_id,
+            max_tokens,
+            tools,
+            tool_choice,
+            json_schema,
+            schema_name,
+            effort,
+            server_tools,
+            timeout,
+            connect_timeout,
+            max_retries,
+        )
+        kwargs.update({"stream": True, "stream_options": {"include_usage": True}})
+        chunks = client.chat.completions.create(**kwargs)
+        text_parts = []
+        tool_parts = {}
+        finish_reason = None
+        usage = None
+        for chunk in chunks:
+            if chunk.usage:
+                usage = TaskUsage(
+                    input_tokens=_token_count(chunk.usage.prompt_tokens),
+                    output_tokens=_token_count(chunk.usage.completion_tokens),
+                )
+            if not chunk.choices:
+                continue
+            choice = chunk.choices[0]
+            finish_reason = choice.finish_reason or finish_reason
+            delta = choice.delta
+            if delta.content:
+                text_parts.append(delta.content)
+                yield TaskStreamEvent(type="text", text=delta.content)
+            for delta_call in delta.tool_calls or []:
+                index = delta_call.index
+                if index not in tool_parts:
+                    tool_parts[index] = {"id": "", "name": "", "arguments": ""}
+                    yield TaskStreamEvent(
+                        type="tool_call_start",
+                        tool_call=TaskToolCall(id=delta_call.id or "", name="", arguments=None),
+                    )
+                part = tool_parts[index]
+                part["id"] = delta_call.id or part["id"]
+                function = delta_call.function
+                if function.name:
+                    part["name"] += function.name
+                if function.arguments:
+                    part["arguments"] += function.arguments
+        tool_calls = []
+        raw_tool_calls = []
+        for index, part in sorted(tool_parts.items()):
+            tool_call = TaskToolCall(
+                id=part["id"],
+                name=part["name"],
+                arguments=_parse_tool_arguments(part["arguments"]),
+            )
+            tool_calls.append(tool_call)
+            raw_tool_calls.append(
+                {
+                    "id": part["id"],
+                    "type": "function",
+                    "function": {"name": part["name"], "arguments": part["arguments"]},
+                }
+            )
+            yield TaskStreamEvent(type="tool_call", tool_call=tool_call)
+        text = "".join(text_parts)
+        assistant_message = {"role": "assistant", "content": text or None}
+        if raw_tool_calls:
+            assistant_message["tool_calls"] = raw_tool_calls
+        response = TaskResponse(
+            text=text,
+            tool_calls=tool_calls,
+            stop_reason=_normalized_stop_reason(finish_reason),
+            usage=usage,
+            _provider_message=assistant_message,
+        )
+        if usage:
+            self._last_input_tokens = usage.input_tokens
+            self._last_output_tokens = usage.output_tokens
+        yield TaskStreamEvent(type="done", response=response)
+
+    def tool_result_messages(self, response: TaskResponse, results: list) -> list:
+        messages = [_openai_assistant_message(response._provider_message)]
+        messages.extend(
+            {
+                "role": "tool",
+                "tool_call_id": result.tool_call_id,
+                "content": result.content,
+            }
+            for result in results
+        )
+        return messages
 
 
 class XAIProvider(LLMProvider):
@@ -516,6 +1137,8 @@ OPTIONAL_MODEL_SETTINGS = (
     "extra_body",
     "max_tokens_parameter",
     "max_tokens_multiplier",
+    "task_max_concurrency",
+    "task_max_tool_turns",
 )
 
 
@@ -848,3 +1471,81 @@ def get_briefing_provider(model_name: str) -> tuple[LLMProvider, str]:
     """Get a provider instance and model ID for the given briefing model name."""
     _, model = get_briefing_model_config(model_name)
     return model["provider_class"](model), model["model_id"]
+
+
+_TASK_MODEL_DEFAULTS = {
+    "describe": ANTHROPIC_MODEL,
+    "reorganize": ANTHROPIC_MODEL,
+    "archive_assistant": ANTHROPIC_ARCHIVE_MODEL,
+    "archive_categorize": ANTHROPIC_MODEL,
+    "filter_describe": ANTHROPIC_MODEL,
+    "global_shared": None,
+}
+
+
+def _make_task_model(feature, registry_key, provider, model_id, vendor, model_config):
+    local = vendor in ("openai_compatible", "local")
+    max_concurrency = model_config.get("task_max_concurrency")
+    max_tool_turns = model_config.get("task_max_tool_turns")
+    if local:
+        if max_concurrency is None:
+            max_concurrency = 1
+        if max_tool_turns is None:
+            max_tool_turns = 8
+    return TaskModel(
+        feature=feature,
+        registry_key=registry_key,
+        provider=provider,
+        model_id=model_id,
+        vendor=vendor,
+        capabilities=provider.task_capabilities,
+        max_concurrency=max_concurrency,
+        max_tool_turns=max_tool_turns,
+    )
+
+
+def get_task_model(feature: str, *, requested_model_id: Optional[str] = None) -> TaskModel:
+    """Resolve a feature's registry override, or its exact legacy model when unset."""
+    if feature not in _TASK_MODEL_DEFAULTS:
+        raise ImproperlyConfigured(f"Unknown AI feature: {feature}")
+    overrides = getattr(settings, "AI_FEATURE_MODELS", {}) or {}
+    if not isinstance(overrides, dict):
+        raise ImproperlyConfigured("AI_FEATURE_MODELS must be a dict")
+    unknown_features = set(overrides) - set(_TASK_MODEL_DEFAULTS)
+    if unknown_features:
+        raise ImproperlyConfigured(f"Unknown AI feature(s) in AI_FEATURE_MODELS: {sorted(unknown_features)}")
+    registry_key = overrides.get(feature)
+    if registry_key is not None:
+        if not isinstance(registry_key, str) or not registry_key:
+            raise ImproperlyConfigured(f"AI_FEATURE_MODELS[{feature!r}] must be a registry key")
+        if registry_key in MODELS:
+            model = MODELS[registry_key]
+        elif registry_key in BRIEFING_MODELS:
+            model = BRIEFING_MODELS[registry_key]
+        else:
+            raise ImproperlyConfigured(f"Unknown model registry key for {feature}: {registry_key}")
+        provider = model["provider_class"](model)
+        return _make_task_model(
+            feature,
+            registry_key,
+            provider,
+            model["model_id"],
+            model["vendor"],
+            model,
+        )
+
+    if feature == "global_shared":
+        provider, model_id = get_briefing_provider("anthropic")
+        return _make_task_model(
+            feature,
+            None,
+            provider,
+            model_id,
+            provider.model_config.get("vendor", "anthropic"),
+            provider.model_config,
+        )
+
+    model_id = _TASK_MODEL_DEFAULTS[feature]
+    if feature == "archive_assistant" and requested_model_id:
+        model_id = requested_model_id
+    return _make_task_model(feature, None, AnthropicProvider(), model_id, "anthropic", {})
