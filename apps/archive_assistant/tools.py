@@ -17,197 +17,228 @@ from apps.rss_feeds.models import Feed, MStarredStory, MStarredStoryCounts
 from apps.search.models import SearchStory
 from utils import log as logging
 
-# Tool definitions for Claude API
+# Tool definitions in the canonical task-model (OpenAI function) shape. The Anthropic adapter
+# converts each to its {name, description, input_schema} form, so the legacy request is unchanged.
 ARCHIVE_TOOLS = [
     {
-        "name": "search_archives",
-        "description": "Search the user's browsing archive by keyword, date range, domain, or category. Returns a list of matching archived pages with titles, URLs, excerpts, and dates. Use this to find relevant content before answering questions.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Search query to match against titles and content. Can be keywords, phrases, or topics.",
+        "type": "function",
+        "function": {
+            "name": "search_archives",
+            "description": "Search the user's browsing archive by keyword, date range, domain, or category. Returns a list of matching archived pages with titles, URLs, excerpts, and dates. Use this to find relevant content before answering questions.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query to match against titles and content. Can be keywords, phrases, or topics.",
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date for filtering (ISO format: YYYY-MM-DD). Only return archives from this date onwards.",
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date for filtering (ISO format: YYYY-MM-DD). Only return archives up to this date.",
+                    },
+                    "domains": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Filter to only these domains (e.g., ['nytimes.com', 'bbc.com'])",
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Filter by AI-generated categories (e.g., ['Research', 'Shopping', 'News'])",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum number of results to return (default: 10, max: 50)",
+                    },
                 },
-                "date_from": {
-                    "type": "string",
-                    "description": "Start date for filtering (ISO format: YYYY-MM-DD). Only return archives from this date onwards.",
-                },
-                "date_to": {
-                    "type": "string",
-                    "description": "End date for filtering (ISO format: YYYY-MM-DD). Only return archives up to this date.",
-                },
-                "domains": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Filter to only these domains (e.g., ['nytimes.com', 'bbc.com'])",
-                },
-                "categories": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Filter by AI-generated categories (e.g., ['Research', 'Shopping', 'News'])",
-                },
-                "limit": {
-                    "type": "integer",
-                    "description": "Maximum number of results to return (default: 10, max: 50)",
-                },
+                "required": [],
             },
-            "required": [],
         },
     },
     {
-        "name": "get_archive_content",
-        "description": "Retrieve the full content of a specific archived page by its ID. Use this to read the complete text of an article when you need more detail than the search excerpt provides.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "archive_id": {
-                    "type": "string",
-                    "description": "The ID of the archived page to retrieve (from search results)",
-                }
+        "type": "function",
+        "function": {
+            "name": "get_archive_content",
+            "description": "Retrieve the full content of a specific archived page by its ID. Use this to read the complete text of an article when you need more detail than the search excerpt provides.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "archive_id": {
+                        "type": "string",
+                        "description": "The ID of the archived page to retrieve (from search results)",
+                    }
+                },
+                "required": ["archive_id"],
             },
-            "required": ["archive_id"],
         },
     },
     {
-        "name": "get_archive_summary",
-        "description": "Get a summary of the user's archive - total count, category breakdown, top domains, and recent activity. Use this to understand the scope of their archive before searching.",
-        "input_schema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
+        "type": "function",
+        "function": {
+            "name": "get_archive_summary",
+            "description": "Get a summary of the user's archive - total count, category breakdown, top domains, and recent activity. Use this to understand the scope of their archive before searching.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
         },
     },
     {
-        "name": "get_recent_archives",
-        "description": "Get the most recently archived pages. Use this when the user asks about recent reading or browsing activity.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "limit": {
-                    "type": "integer",
-                    "description": "Number of recent archives to return (default: 10, max: 30)",
+        "type": "function",
+        "function": {
+            "name": "get_recent_archives",
+            "description": "Get the most recently archived pages. Use this when the user asks about recent reading or browsing activity.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "limit": {
+                        "type": "integer",
+                        "description": "Number of recent archives to return (default: 10, max: 30)",
+                    },
+                    "days": {
+                        "type": "integer",
+                        "description": "Only return archives from the last N days (default: 7)",
+                    },
                 },
-                "days": {
-                    "type": "integer",
-                    "description": "Only return archives from the last N days (default: 7)",
-                },
+                "required": [],
             },
-            "required": [],
         },
     },
     # RSS Feed Story Tools
     {
-        "name": "search_starred_stories",
-        "description": "Search the user's saved/starred RSS stories. These are stories they explicitly saved from their RSS feeds with optional tags, notes, and highlights. Use this when asking about saved articles, reading lists, or stories they've bookmarked.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Search query to match against titles and content.",
+        "type": "function",
+        "function": {
+            "name": "search_starred_stories",
+            "description": "Search the user's saved/starred RSS stories. These are stories they explicitly saved from their RSS feeds with optional tags, notes, and highlights. Use this when asking about saved articles, reading lists, or stories they've bookmarked.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query to match against titles and content.",
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Filter by user-assigned tags (e.g., ['to-read', 'research', 'recipes'])",
+                    },
+                    "feed_title": {
+                        "type": "string",
+                        "description": "Filter to stories from feeds matching this title",
+                    },
+                    "date_from": {
+                        "type": "string",
+                        "description": "Start date (ISO format: YYYY-MM-DD)",
+                    },
+                    "date_to": {
+                        "type": "string",
+                        "description": "End date (ISO format: YYYY-MM-DD)",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum results (default: 10, max: 50)",
+                    },
                 },
-                "tags": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "Filter by user-assigned tags (e.g., ['to-read', 'research', 'recipes'])",
-                },
-                "feed_title": {
-                    "type": "string",
-                    "description": "Filter to stories from feeds matching this title",
-                },
-                "date_from": {
-                    "type": "string",
-                    "description": "Start date (ISO format: YYYY-MM-DD)",
-                },
-                "date_to": {
-                    "type": "string",
-                    "description": "End date (ISO format: YYYY-MM-DD)",
-                },
-                "limit": {
-                    "type": "integer",
-                    "description": "Maximum results (default: 10, max: 50)",
-                },
+                "required": [],
             },
-            "required": [],
         },
     },
     {
-        "name": "get_starred_story_content",
-        "description": "Get the full content of a specific starred story by its hash. Use this to read the complete article text including user notes and highlights.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "story_hash": {
-                    "type": "string",
-                    "description": "The story hash ID (from search results)",
-                }
+        "type": "function",
+        "function": {
+            "name": "get_starred_story_content",
+            "description": "Get the full content of a specific starred story by its hash. Use this to read the complete article text including user notes and highlights.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "story_hash": {
+                        "type": "string",
+                        "description": "The story hash ID (from search results)",
+                    }
+                },
+                "required": ["story_hash"],
             },
-            "required": ["story_hash"],
         },
     },
     {
-        "name": "get_starred_summary",
-        "description": "Get a summary of the user's starred stories - total count, their tags, top feeds, and recent saves. Use this to understand what they've saved before searching.",
-        "input_schema": {
-            "type": "object",
-            "properties": {},
-            "required": [],
+        "type": "function",
+        "function": {
+            "name": "get_starred_summary",
+            "description": "Get a summary of the user's starred stories - total count, their tags, top feeds, and recent saves. Use this to understand what they've saved before searching.",
+            "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+            },
         },
     },
     {
-        "name": "search_feed_stories",
-        "description": "Search across all stories from the user's subscribed RSS feeds using full-text search. This searches their entire reading history, not just saved stories. Use this for broad searches about what they've read.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Search query for full-text search across feed stories",
+        "type": "function",
+        "function": {
+            "name": "search_feed_stories",
+            "description": "Search across all stories from the user's subscribed RSS feeds using full-text search. This searches their entire reading history, not just saved stories. Use this for broad searches about what they've read.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query for full-text search across feed stories",
+                    },
+                    "feed_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "Optional: limit search to specific feed IDs",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum results (default: 10, max: 30)",
+                    },
                 },
-                "feed_ids": {
-                    "type": "array",
-                    "items": {"type": "integer"},
-                    "description": "Optional: limit search to specific feed IDs",
-                },
-                "limit": {
-                    "type": "integer",
-                    "description": "Maximum results (default: 10, max: 30)",
-                },
+                "required": ["query"],
             },
-            "required": ["query"],
         },
     },
     {
-        "name": "get_feed_story_content",
-        "description": "Get the full content of a specific feed story by its hash. Use this to read the complete article text when you need more detail than the search excerpt provides.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "story_hash": {
-                    "type": "string",
-                    "description": "The story hash ID (from search results)",
-                }
+        "type": "function",
+        "function": {
+            "name": "get_feed_story_content",
+            "description": "Get the full content of a specific feed story by its hash. Use this to read the complete article text when you need more detail than the search excerpt provides.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "story_hash": {
+                        "type": "string",
+                        "description": "The story hash ID (from search results)",
+                    }
+                },
+                "required": ["story_hash"],
             },
-            "required": ["story_hash"],
         },
     },
     {
-        "name": "search_shared_stories",
-        "description": "Search stories shared by people the user follows (their social feed/blurblogs). These are stories that friends and followed users have shared with comments. Use this to find what people in the user's network are talking about or recommending.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": "Search query to match against titles, content, and comments.",
+        "type": "function",
+        "function": {
+            "name": "search_shared_stories",
+            "description": "Search stories shared by people the user follows (their social feed/blurblogs). These are stories that friends and followed users have shared with comments. Use this to find what people in the user's network are talking about or recommending.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "Search query to match against titles, content, and comments.",
+                    },
+                    "limit": {
+                        "type": "integer",
+                        "description": "Maximum results (default: 10, max: 30)",
+                    },
                 },
-                "limit": {
-                    "type": "integer",
-                    "description": "Maximum results (default: 10, max: 30)",
-                },
+                "required": [],
             },
-            "required": [],
         },
     },
 ]

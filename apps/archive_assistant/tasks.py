@@ -2,7 +2,8 @@
 Celery tasks for the Archive Assistant.
 
 Handles async processing of AI queries with streaming responses via Redis PubSub.
-Uses Anthropic's streaming API for real-time response streaming with tool support.
+Runs the multi-turn tool loop through the task-model API, streaming each turn and
+executing tool calls in a six-way thread pool.
 """
 
 import json
@@ -10,15 +11,21 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-import anthropic
 import redis
 from celery import shared_task
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
+from django.utils.translation import gettext
 
-from apps.archive_assistant.models import MArchiveAssistantUsage, MArchiveConversation, MArchiveQuery
+from apps.archive_assistant.models import (
+    MArchiveAssistantUsage,
+    MArchiveConversation,
+    MArchiveQuery,
+)
 from apps.archive_assistant.prompts import get_system_prompt
 from apps.archive_assistant.tools import ARCHIVE_TOOLS, execute_tool
+from apps.ask_ai.providers import TaskToolResult, get_task_model
 from utils import log as logging
 from utils.llm_costs import LLMCostTracker
 from utils.llm_models import ANTHROPIC_ARCHIVE_MODEL
@@ -37,12 +44,12 @@ def process_archive_query(
     user_id, conversation_id, query_id, query_text, model=ANTHROPIC_ARCHIVE_MODEL, is_premium_archive=True
 ):
     """
-    Process an Archive Assistant query using Claude with tools.
+    Process an Archive Assistant query through the task-model tool loop.
 
     This task:
-    1. Loads conversation history
-    2. Calls Claude with the system prompt and tools
-    3. Executes any tool calls
+    1. Resolves the archive_assistant task model
+    2. Loads conversation history
+    3. Runs the multi-turn tool loop, streaming each turn
     4. Streams the response via Redis PubSub
     5. Saves the final response
 
@@ -51,7 +58,7 @@ def process_archive_query(
         conversation_id: Conversation ID (ObjectId as string)
         query_id: Query ID (ObjectId as string)
         query_text: The user's question
-        model: Claude model to use
+        model: Model to use (the legacy raw model ID, honored when no task mapping is set)
         is_premium_archive: Whether user has premium archive subscription (full responses)
     """
     r = get_redis_pubsub_connection()
@@ -81,11 +88,17 @@ def process_archive_query(
         # Publish start event
         publish_event("start")
 
-        # Check if Anthropic API key is configured
-        from apps.ask_ai.providers import AnthropicProvider
+        # Resolve the task model. An unknown registry key or feature is a configuration error,
+        # logged and surfaced as "AI model misconfigured" rather than a crash (apps/ask_ai/providers.py).
+        try:
+            task = get_task_model("archive_assistant", requested_model_id=model)
+        except ImproperlyConfigured as error:
+            logging.error("Archive Assistant model is misconfigured: %s" % error)
+            publish_event("error", {"error": gettext("AI model misconfigured")})
+            return
 
-        if not AnthropicProvider().is_configured():
-            publish_event("error", {"error": "Anthropic API key not configured"})
+        if not task.provider.is_configured():
+            publish_event("error", {"error": gettext("AI model misconfigured")})
             return
 
         # Get the query object
@@ -98,10 +111,10 @@ def process_archive_query(
         # Get conversation history for context
         history_messages = _get_conversation_history(conversation_id, limit=10)
 
-        # Build messages for Claude
+        # Build messages for the model
         messages = history_messages + [{"role": "user", "content": query_text}]
 
-        # Call Claude with tools (truncates response for non-premium users)
+        # Run the tool loop (truncates response for non-premium users)
         (
             response_text,
             tool_calls,
@@ -109,15 +122,15 @@ def process_archive_query(
             input_tokens,
             output_tokens,
             was_truncated,
-        ) = _call_claude_with_tools(user_id, messages, model, publish_event, is_premium_archive)
+        ) = _call_model_with_tools(user_id, messages, task, publish_event, is_premium_archive)
 
         # Calculate duration
         duration_ms = int((time.time() - start_time) * 1000)
 
-        # Record LLM cost
+        # Record LLM cost with the resolved vendor/model
         LLMCostTracker.record_usage(
-            provider="anthropic",
-            model=model,
+            provider=task.vendor,
+            model=task.model_id,
             feature="archive_assistant",
             input_tokens=input_tokens,
             output_tokens=output_tokens,
@@ -128,6 +141,7 @@ def process_archive_query(
 
         # Save the response
         query.set_response(response_text)
+        query.model = task.model_id
         query.duration_ms = duration_ms
         query.tokens_used = tokens_used
         query.tool_calls = tool_calls
@@ -145,7 +159,7 @@ def process_archive_query(
             pass
 
         # Record usage
-        MArchiveAssistantUsage.record_usage(user_id, model, tokens_used, source="live")
+        MArchiveAssistantUsage.record_usage(user_id, task.model_id, tokens_used, source="live")
 
         # Publish complete event (only if not truncated - truncated event acts as completion)
         if not was_truncated:
@@ -180,21 +194,25 @@ def _get_conversation_history(conversation_id, limit=10):
     return messages
 
 
-def _call_claude_with_tools(user_id, messages, model, publish_event, is_premium_archive=True):
+def _call_model_with_tools(user_id, messages, task, publish_event, is_premium_archive=True):
     """
-    Call Claude API with tools using streaming for real-time response delivery.
+    Run the Archive Assistant tool loop through the task-model API.
+
+    Streams each model turn with stream_task(), executes any tool calls in a six-way thread pool,
+    and hands the results back with tool_result_messages() so the wire-specific continuation is
+    preserved: Anthropic thinking blocks go back unchanged, and OpenAI-compatible turns replay
+    their assistant tool_calls. A local model stops with an error after task.max_tool_turns turns;
+    the legacy Anthropic path is unbounded.
 
     Args:
         user_id: User ID for tool execution
-        messages: Conversation messages
-        model: Claude model to use
+        messages: Conversation messages (history plus the user's query, no system message)
+        task: The resolved TaskModel
         publish_event: Callback to publish events (type, extra_dict)
         is_premium_archive: Whether user has premium archive (no truncation)
 
     Returns tuple: (response_text, tool_calls, tokens_used, input_tokens, output_tokens, was_truncated)
     """
-    client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-
     tool_calls = []
     tokens_used = 0
     input_tokens_total = 0
@@ -203,166 +221,116 @@ def _call_claude_with_tools(user_id, messages, model, publish_event, is_premium_
     was_truncated = False
     total_chars = 0
 
-    # Get system prompt with current date context
-    system_prompt = get_system_prompt()
+    # The system prompt goes into the message list; the Anthropic adapter lifts it back out.
+    conversation = [{"role": "system", "content": get_system_prompt()}] + messages
+    max_tool_turns = task.max_tool_turns
 
-    # Track if we need to continue with tool results
-    continue_with_tools = True
+    turns = 0
+    while True:
+        if max_tool_turns is not None and turns >= max_tool_turns:
+            # The model would need another turn, which a local model is not allowed.
+            publish_event(
+                "error", {"error": gettext("The AI model made too many tool calls. Please try again.")}
+            )
+            break
+        turns += 1
 
-    while continue_with_tools:
-        continue_with_tools = False
-
-        # Stream this turn
-        with client.messages.stream(
-            model=model,
+        response = None
+        stream = task.provider.stream_task(
+            messages=conversation,
+            model_id=task.model_id,
             max_tokens=4096,
-            system=system_prompt,
             tools=ARCHIVE_TOOLS,
-            messages=messages,
-        ) as stream:
-            tool_use_blocks = []
-            current_tool_input = ""
-            current_tool_name = None
-            current_tool_id = None
+        )
+        for event in stream:
+            if event.type == "done":
+                response = event.response
+                break
+            if was_truncated:
+                # The response is already cut off; keep draining so the done event carries usage.
+                continue
+            if event.type == "text":
+                chunk = event.text
+                # Handle truncation for non-premium users.
+                if not is_premium_archive:
+                    remaining = FREE_RESPONSE_CHAR_LIMIT - total_chars
+                    if remaining <= 0:
+                        publish_event("truncated", {"reason": "premium_required"})
+                        was_truncated = True
+                        continue
+                    if len(chunk) > remaining:
+                        truncated = chunk[:remaining]
+                        last_space = truncated.rfind(" ")
+                        if last_space > remaining // 2:
+                            truncated = truncated[:last_space]
+                        full_response += truncated
+                        total_chars += len(truncated)
+                        publish_event("chunk", {"content": truncated})
+                        publish_event("truncated", {"reason": "premium_required"})
+                        was_truncated = True
+                        continue
+                full_response += chunk
+                total_chars += len(chunk)
+                publish_event("chunk", {"content": chunk})
+            elif event.type == "tool_call_start":
+                publish_event("tool_call", {"tool": event.tool_call.name, "input": {}})
 
-            for event in stream:
-                # Handle text delta - stream chunks in real-time
-                if event.type == "content_block_delta":
-                    if hasattr(event.delta, "text"):
-                        chunk = event.delta.text
+        if response is None:
+            # The stream ended without a done event; nothing more to do.
+            break
 
-                        # Handle truncation for non-premium
-                        if not is_premium_archive:
-                            remaining = FREE_RESPONSE_CHAR_LIMIT - total_chars
-                            if remaining <= 0:
-                                publish_event("truncated", {"reason": "premium_required"})
-                                was_truncated = True
-                                break
-                            elif len(chunk) > remaining:
-                                truncated = chunk[:remaining]
-                                last_space = truncated.rfind(" ")
-                                if last_space > remaining // 2:
-                                    truncated = truncated[:last_space]
-                                full_response += truncated
-                                total_chars += len(truncated)
-                                publish_event("chunk", {"content": truncated})
-                                publish_event("truncated", {"reason": "premium_required"})
-                                was_truncated = True
-                                break
+        if response.usage:
+            input_tokens_total += response.usage.input_tokens
+            output_tokens_total += response.usage.output_tokens
+            tokens_used += response.usage.input_tokens + response.usage.output_tokens
 
-                        full_response += chunk
-                        total_chars += len(chunk)
-                        logging.debug(f"Streaming chunk ({len(chunk)} chars): {chunk[:50]}...")
-                        publish_event("chunk", {"content": chunk})
-
-                    elif hasattr(event.delta, "partial_json"):
-                        # Accumulate tool input JSON
-                        current_tool_input += event.delta.partial_json
-
-                # Track when a tool use block starts
-                elif event.type == "content_block_start":
-                    if event.content_block.type == "tool_use":
-                        current_tool_name = event.content_block.name
-                        current_tool_id = event.content_block.id
-                        current_tool_input = ""
-                        # Publish tool_call event when we start to see a tool
-                        publish_event("tool_call", {"tool": current_tool_name, "input": {}})
-
-                # Track when a tool use block stops - now we have the full input
-                elif event.type == "content_block_stop":
-                    if current_tool_name and current_tool_id:
-                        try:
-                            tool_input = json.loads(current_tool_input) if current_tool_input else {}
-                        except json.JSONDecodeError:
-                            tool_input = {}
-
-                        tool_use_blocks.append(
-                            {
-                                "id": current_tool_id,
-                                "name": current_tool_name,
-                                "input": tool_input,
-                            }
-                        )
-                        current_tool_name = None
-                        current_tool_id = None
-                        current_tool_input = ""
-
-                if was_truncated:
-                    break
-
-            # Get final message for usage info
-            final_message = stream.get_final_message()
-            input_tokens_total += final_message.usage.input_tokens
-            output_tokens_total += final_message.usage.output_tokens
-            tokens_used += final_message.usage.input_tokens + final_message.usage.output_tokens
-
-        # If truncated, we're done
         if was_truncated:
             break
 
-        # If we have tool calls, execute them and continue
-        if tool_use_blocks:
-            continue_with_tools = True
+        turn_tool_calls = response.tool_calls
+        if not turn_tool_calls:
+            # The model answered with no more tools, so the loop is done.
+            break
 
-            # Execute tools in parallel
-            def execute_single_tool(tool_block):
-                """Execute a single tool and return (tool_block, result)."""
-                return (tool_block, execute_tool(tool_block["name"], tool_block["input"], user_id))
+        # Execute the valid tool calls in parallel; a malformed one is answered with an error
+        # rather than executed (TaskToolCall.arguments is None for invalid argument JSON).
+        def execute_single_tool(call):
+            return call, execute_tool(call.name, call.arguments, user_id)
 
-            tool_execution_results = {}
-            with ThreadPoolExecutor(max_workers=6) as executor:
-                futures = {executor.submit(execute_single_tool, block): block for block in tool_use_blocks}
-                for future in as_completed(futures):
-                    tool_block, result = future.result()
-                    tool_execution_results[tool_block["id"]] = (tool_block, result)
+        execution = {}
+        valid_calls = [call for call in turn_tool_calls if call.arguments is not None]
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            futures = {executor.submit(execute_single_tool, call): call for call in valid_calls}
+            for future in as_completed(futures):
+                call, result = future.result()
+                execution[call.id] = result
 
-            # Build tool results for Claude and publish events
-            tool_results = []
+        results = []
+        for call in turn_tool_calls:
+            if call.arguments is None:
+                result = {"error": "Invalid tool arguments"}
+                result_summary, preview = "Invalid tool arguments", None
+            else:
+                result = execution[call.id]
+                result_summary, preview = _build_tool_summary(call.name, result)
 
-            # Send the assistant turn back exactly as Claude returned it. Sonnet 5.5
-            # thinks by default, and a tool loop has to pass its thinking blocks back
-            # unchanged (even the empty ones) alongside the text and tool_use blocks.
-            assistant_content = final_message.content
+            event_data = {"tool": call.name, "summary": result_summary}
+            if preview:
+                event_data["preview"] = preview
+            publish_event("tool_result", event_data)
 
-            for tool_block in tool_use_blocks:
-                _, result = tool_execution_results[tool_block["id"]]
-                tool_name = tool_block["name"]
-                tool_input = tool_block["input"]
+            tool_call_data = {
+                "tool": call.name,
+                "input": call.arguments or {},
+                "result_summary": result_summary,
+            }
+            if preview:
+                tool_call_data["preview"] = preview
+            tool_calls.append(tool_call_data)
 
-                # Build summary and preview
-                result_summary, preview = _build_tool_summary(tool_name, result)
+            results.append(TaskToolResult(tool_call_id=call.id, content=json.dumps(result)))
 
-                # Publish tool result event
-                event_data = {"tool": tool_name, "summary": result_summary}
-                if preview:
-                    event_data["preview"] = preview
-                publish_event("tool_result", event_data)
-
-                # Track tool call
-                tool_call_data = {
-                    "tool": tool_name,
-                    "input": tool_input,
-                    "result_summary": result_summary,
-                }
-                if preview:
-                    tool_call_data["preview"] = preview
-                tool_calls.append(tool_call_data)
-
-                # Add tool result
-                tool_results.append(
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": tool_block["id"],
-                        "content": json.dumps(result),
-                    }
-                )
-
-            # Continue conversation with tool results
-            messages = messages + [{"role": "assistant", "content": assistant_content}]
-            messages = messages + [{"role": "user", "content": tool_results}]
-
-            # Reset for next turn
-            tool_use_blocks = []
+        conversation = conversation + task.provider.tool_result_messages(response, results)
 
     return full_response, tool_calls, tokens_used, input_tokens_total, output_tokens_total, was_truncated
 
