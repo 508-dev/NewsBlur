@@ -8,6 +8,7 @@ and vision chat backends, and the settings that gate them.
 import math
 from unittest.mock import MagicMock, patch
 
+import openai
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
 
@@ -60,6 +61,17 @@ def text_response(text, prompt_tokens=100, completion_tokens=3):
 def logprobs_client(response_factory):
     client = FakeChatClient(response_factory)
     return client, "qwen36-35b", {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def raising_client(exc):
+    """A client whose chat.completions.create always raises `exc`."""
+    client = MagicMock()
+    client.chat.completions.create.side_effect = exc
+    return client
+
+
+def connection_error():
+    return openai.APIConnectionError(request=MagicMock())
 
 
 class Test_YesProbability(SimpleTestCase):
@@ -157,6 +169,12 @@ class Test_AskYesNo(SimpleTestCase):
         probability, _ = jev._ask_yes_no(client, model_id, extra_body, "Story: T.", "Is it sports?")
         self.assertIsNone(probability)
 
+    def test_sdk_exception_fails_closed(self):
+        client = raising_client(connection_error())
+        probability, usage = jev._ask_yes_no(client, "qwen36-35b", {}, "Story: T.", "Is it sports?")
+        self.assertIsNone(probability)
+        self.assertIsNone(usage)
+
 
 class Test_WireBackends(SimpleTestCase):
     def setUp(self):
@@ -220,6 +238,26 @@ class Test_WireBackends(SimpleTestCase):
         data = {"answers": [{"type": "predicate", "name": "s0_f0", "probability": 0.87}]}
         self.assertIsNone(jev._parse_answers(data, {"s0_f0": {}, "s0_f1": {}}, jev.BACKEND_DECISIONS))
 
+    @override_settings(DECISIONS_BASE_URL="http://openjev:8080")
+    def test_decisions_image_payload_keeps_the_story_state(self):
+        state = {
+            "stories": [
+                {
+                    "id": "s0",
+                    "images": [{"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAA"}}],
+                }
+            ]
+        }
+        questions = {
+            "f0": {"type": "noul", "instructions": "Does an image in story s0 fit this filter: food?"}
+        }
+        url, headers, payload, model = jev._wire_request(state, questions, jev.BACKEND_DECISIONS)
+        self.assertEqual(payload["input"][0], {"type": "input_text", "text": "story s0"})
+        self.assertEqual(
+            payload["input"][1],
+            {"type": "input_image", "image_url": {"url": "data:image/jpeg;base64,AAA"}},
+        )
+
 
 class Test_ClassifyTextLogprobs(SimpleTestCase):
     def setUp(self):
@@ -255,6 +293,41 @@ class Test_ClassifyTextLogprobs(SimpleTestCase):
     def test_no_client_returns_empty(self):
         with patch("apps.analyzer.jev._chat_client", return_value=(None, None, None)):
             self.assertEqual(jev._classify_text_logprobs([("f0", "sports")], self.stories, None), {})
+
+    def test_sdk_exception_leaves_stories_unscored(self):
+        client = raising_client(connection_error())
+        with patch("apps.analyzer.jev._chat_client", return_value=(client, "qwen36-35b", {})), patch(
+            "apps.analyzer.jev._record_usage"
+        ) as record:
+            results = jev._classify_text_logprobs([("f0", "sports")], self.stories, None)
+        self.assertEqual(results, {})
+        self.assertFalse(record.called)
+
+    def test_usage_recorded_when_every_answer_is_unusable(self):
+        def unusable(kwargs):
+            response = MagicMock()
+            response.usage.prompt_tokens = 10
+            response.usage.completion_tokens = 1
+            choice = MagicMock()
+            choice.logprobs = {
+                "content": [
+                    {
+                        "token": "a",
+                        "logprob": -1.0,
+                        "top_logprobs": [{"token": "a", "logprob": -1.0}, {"token": "b", "logprob": -1.1}],
+                    }
+                ]
+            }
+            response.choices = [choice]
+            return response
+
+        client = FakeChatClient(unusable)
+        with patch("apps.analyzer.jev._chat_client", return_value=(client, "qwen36-35b", {})), patch(
+            "apps.analyzer.jev._record_usage"
+        ) as record:
+            results = jev._classify_text_logprobs([("f0", "sports")], self.stories[:1], None)
+        self.assertEqual(results, {})
+        self.assertTrue(record.called, "Usage is recorded even though no answer was usable")
 
 
 class Test_VisionBackend(SimpleTestCase):
@@ -293,6 +366,39 @@ class Test_VisionBackend(SimpleTestCase):
             probabilities = jev._decide_story_vision({}, parts, [("f0", "food")], None)
         self.assertEqual(probabilities, {"f0": 1.0})
 
+    def test_sdk_exception_fails_closed(self):
+        client = raising_client(connection_error())
+        value, usage = jev._ask_vision_yes_no(client, "qwen3-vl", {}, ["data:image/jpeg;base64,AAA"], "fit?")
+        self.assertIsNone(value)
+        self.assertIsNone(usage)
+
+    def test_decide_story_vision_records_usage_when_every_answer_unusable(self):
+        client = FakeChatClient(lambda kwargs: text_response("Maybe"))
+        with patch("apps.analyzer.jev._chat_client", return_value=(client, "qwen3-vl", {})), patch(
+            "apps.analyzer.jev._record_usage"
+        ) as record:
+            parts = [{"image_url": {"url": "data:image/jpeg;base64,AAA"}}]
+            probabilities = jev._decide_story_vision({}, parts, [("f0", "food")], None)
+        self.assertIsNone(probabilities)
+        self.assertTrue(record.called)
+
+    def test_classify_images_leaves_unsolved_filters_unscored(self):
+        def mixed(kwargs):
+            question = kwargs["messages"][0]["content"][0]["text"]
+            return text_response("yes") if "food" in question else text_response("Maybe")
+
+        client, model_id, extra_body = logprobs_client(mixed)
+        story = {"story_hash": "1:a", "image_urls": ["https://example.com/a.jpg"]}
+        part = {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,AAA"}}
+        with override_settings(DECISIONS_IMAGE_BACKEND="vision", DECISIONS_IMAGE_MODEL="qwen3-vl"), patch(
+            "apps.analyzer.jev._chat_client", return_value=(client, model_id, extra_body)
+        ), patch("apps.analyzer.jev.fetch_image", return_value=(part, False)), patch(
+            "apps.analyzer.jev._record_usage"
+        ):
+            results = jev._classify_images([("f0", "food"), ("f1", "charts")], [story], None)
+        self.assertEqual(results["f0"], {"1:a": 1.0})
+        self.assertNotIn("f1", results)
+
 
 class Test_DecisionsConfig(SimpleTestCase):
     def test_match_threshold_defaults_to_0_6(self):
@@ -319,6 +425,11 @@ class Test_DecisionsConfig(SimpleTestCase):
             self.assertIsNone(jev._registry_entry(""))
             with self.assertRaises(ImproperlyConfigured):
                 jev._registry_entry("no-such-model")
+
+    def test_chat_client_rejects_a_non_openai_compatible_vendor(self):
+        with patch("apps.ask_ai.providers.MODELS", {"anthropic": {"vendor": "anthropic", "model_id": "x"}}):
+            with self.assertRaises(ImproperlyConfigured):
+                jev._chat_client("anthropic")
 
     @override_settings(OPENROUTER_API_KEY="test-openrouter-key")
     def test_is_configured_defaults_to_openrouter_key(self):

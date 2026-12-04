@@ -71,13 +71,13 @@ def _sweep(probabilities, descriptions, labels):
     # Expected calibration error over 0.1-wide bins of the predicted probability.
     bins = {}
     for probability, label in pairs:
-        bins.setdefault(math.floor(probability * 10) / 10.0, []).append(1 if label else 0)
+        bins.setdefault(math.floor(probability * 10) / 10.0, []).append((probability, 1 if label else 0))
     ece = 0.0
-    for centre, values in sorted(bins.items()):
+    for _centre, values in sorted(bins.items()):
         if not values:
             continue
-        mean_pred = centre + 0.05
-        mean_true = sum(values) / len(values)
+        mean_pred = sum(probability for probability, _label in values) / len(values)
+        mean_true = sum(label for _probability, label in values) / len(values)
         ece += (len(values) / len(pairs)) * abs(mean_pred - mean_true)
     print("  ECE %.3f over %d labelled pairs" % (ece, len(pairs)))
 

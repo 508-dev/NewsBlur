@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 
 import anthropic
+import openai
 import redis
 import requests
 from django.conf import settings
@@ -153,15 +154,30 @@ def _chat_client(registry_key):
 
     jev.py: The client is built from the registry entry, the single source of truth for a
     chat model's base_url, key and extra_body (apps/ask_ai/providers.py). The logprobs and
-    vision backends read it here instead of duplicating those settings.
+    vision backends read it here instead of duplicating those settings. Only OpenAI-compatible
+    registry entries (which carry a base_url) can answer decisions, so any other vendor is a
+    configuration error, not a silent fallback.
     """
-    import openai
+    import httpx
+    from django.core.exceptions import ImproperlyConfigured
 
     config = _registry_entry(registry_key)
     if config is None:
         return None, None, None
+    if config.get("vendor") != "openai_compatible":
+        raise ImproperlyConfigured(
+            "The decisions chat backend must name an OpenAI-compatible model registry key, "
+            "not %r (vendor %r)" % (registry_key, config.get("vendor"))
+        )
+    # jev.py: Match the wire backends' REQUEST_TIMEOUT and one retry, so a stalled local model
+    # fails promptly and leaves stories unscored instead of holding a worker for the SDK default.
     return (
-        openai.OpenAI(base_url=config["base_url"], api_key=config.get("api_key") or "unused"),
+        openai.OpenAI(
+            base_url=config["base_url"],
+            api_key=config.get("api_key") or "unused",
+            timeout=httpx.Timeout(REQUEST_TIMEOUT[0], read=REQUEST_TIMEOUT[1]),
+            max_retries=1,
+        ),
         config["model_id"],
         config.get("extra_body") or {},
     )
@@ -495,10 +511,16 @@ def _state_images(state):
 
 
 def _decisions_input(state):
-    """OpenAI /v1/decisions `input`: text stories joined, or image parts."""
+    """OpenAI /v1/decisions `input`: text stories joined, or image parts with the text state.
+
+    jev.py: The image questions still reference "story s0", so an image request carries an
+    input_text part naming the story alongside its input_image parts.
+    """
     images = _state_images(state)
     if images:
-        return [{"type": "input_image", "image_url": {"url": url}} for url in images]
+        parts = [{"type": "input_text", "text": _state_to_text(state)}]
+        parts += [{"type": "input_image", "image_url": {"url": url}} for url in images]
+        return parts
     return _state_to_text(state)
 
 
@@ -549,7 +571,8 @@ def _ask_yes_no(client, model_id, extra_body, story_text, question):
 
     Returns (P(yes), usage). P(yes) is read from the first generated token's top_logprobs,
     and is None when the model's first token carries no yes/no mass. usage is a
-    {prompt_tokens, completion_tokens} dict, or None when the response reports none.
+    {prompt_tokens, completion_tokens} dict, or None when the response reports none. A
+    request or a malformed response fails closed to (None, None), leaving the story unscored.
     """
     messages = [
         {"role": "system", "content": LOGPROBS_SYSTEM_PROMPT},
@@ -565,20 +588,24 @@ def _ask_yes_no(client, model_id, extra_body, story_text, question):
     }
     if extra_body:
         kwargs["extra_body"] = extra_body
-    response = client.chat.completions.create(**kwargs)
-    usage = response.usage
-    usage = (
-        {"prompt_tokens": usage.prompt_tokens, "completion_tokens": usage.completion_tokens}
-        if usage
-        else None
-    )
-    choice = response.choices[0] if response.choices else None
-    if choice is None:
-        return None, usage
-    logprobs = choice.logprobs
-    if not isinstance(logprobs, dict) and hasattr(logprobs, "model_dump"):
-        logprobs = logprobs.model_dump()
-    return _yes_probability(logprobs), usage
+    try:
+        response = client.chat.completions.create(**kwargs)
+        usage = response.usage
+        usage = (
+            {"prompt_tokens": usage.prompt_tokens, "completion_tokens": usage.completion_tokens}
+            if usage
+            else None
+        )
+        choice = response.choices[0] if response.choices else None
+        if choice is None:
+            return None, usage
+        logprobs = choice.logprobs
+        if not isinstance(logprobs, dict) and hasattr(logprobs, "model_dump"):
+            logprobs = logprobs.model_dump()
+        return _yes_probability(logprobs), usage
+    except (openai.OpenAIError, TypeError, AttributeError, KeyError, ValueError) as e:
+        logging.debug("~BR~FKLogprobs decisions request failed: %s" % e)
+        return None, None
 
 
 def _ask_vision_yes_no(client, model_id, extra_body, image_urls, question):
@@ -587,6 +614,7 @@ def _ask_vision_yes_no(client, model_id, extra_body, image_urls, question):
     Returns (value, usage) where value is 1.0/0.0 read from the model's first word, or None
     when the answer isn't a clean yes/no. Vision models served here don't reliably return
     logprobs, so the answer is read from text; calibrate DECISIONS_MATCH_THRESHOLD separately.
+    A request or a malformed response fails closed to (None, None).
     """
     content = [{"type": "text", "text": question}]
     content += [{"type": "image_url", "image_url": {"url": url}} for url in image_urls]
@@ -598,22 +626,26 @@ def _ask_vision_yes_no(client, model_id, extra_body, image_urls, question):
     }
     if extra_body:
         kwargs["extra_body"] = extra_body
-    response = client.chat.completions.create(**kwargs)
-    usage = response.usage
-    usage = (
-        {"prompt_tokens": usage.prompt_tokens, "completion_tokens": usage.completion_tokens}
-        if usage
-        else None
-    )
-    choice = response.choices[0] if response.choices else None
-    if choice is None:
+    try:
+        response = client.chat.completions.create(**kwargs)
+        usage = response.usage
+        usage = (
+            {"prompt_tokens": usage.prompt_tokens, "completion_tokens": usage.completion_tokens}
+            if usage
+            else None
+        )
+        choice = response.choices[0] if response.choices else None
+        if choice is None:
+            return None, usage
+        text = (choice.message.content or "").strip().lower()
+        if text.startswith("yes"):
+            return 1.0, usage
+        if text.startswith("no"):
+            return 0.0, usage
         return None, usage
-    text = (choice.message.content or "").strip().lower()
-    if text.startswith("yes"):
-        return 1.0, usage
-    if text.startswith("no"):
-        return 0.0, usage
-    return None, usage
+    except (openai.OpenAIError, TypeError, AttributeError, KeyError, ValueError) as e:
+        logging.debug("~BR~FKVision decisions request failed: %s" % e)
+        return None, None
 
 
 def _prepare_image(data):
@@ -749,7 +781,6 @@ def _classify_text_logprobs(filters, stories, user_id):
         return {}
     results = {}
     input_tokens = output_tokens = 0
-    scored_any = False
     for story in stories:
         title, text = story_plain_text(story)
         story_text = ("Story: %s. %s" % (title, text)) if title else text
@@ -761,9 +792,10 @@ def _classify_text_logprobs(filters, stories, user_id):
                 output_tokens += usage["completion_tokens"]
             if probability is None:
                 continue
-            scored_any = True
             results.setdefault(filter_key, {})[story["story_hash"]] = probability
-    if scored_any:
+    # jev.py: Record the work the server reported even when every answer was unusable, the way
+    # the wire backends record usage before validating answers.
+    if input_tokens or output_tokens:
         _record_usage(
             "openai_compatible",
             model_id,
@@ -814,7 +846,12 @@ def _classify_images(filters, stories, user_id):
             if probabilities is None:
                 continue
             for j, (filter_key, _) in enumerate(filters):
-                results.setdefault(filter_key, {})[story["story_hash"]] = probabilities["f%d" % j]
+                # jev.py: The vision backend returns only the filters it could answer, so a
+                # story it couldn't judge on one filter stays unscored on that filter.
+                probability = probabilities.get("f%d" % j)
+                if probability is None:
+                    continue
+                results.setdefault(filter_key, {})[story["story_hash"]] = probability
     return results
 
 
@@ -858,18 +895,19 @@ def _decide_story_vision(story, parts, filters, user_id):
         if value is None:
             continue
         probabilities["f%d" % j] = value
-    if not probabilities:
-        return None
-    _record_usage(
-        "openai_compatible",
-        model_id,
-        "vision_classification",
-        input_tokens,
-        output_tokens,
-        user_id,
-        {"story_count": 1, "filter_count": len(filters), "image_count": len(parts)},
-    )
-    return probabilities
+    # jev.py: Record the work the server reported even when every answer was unusable, the way
+    # the wire backends record usage before validating answers.
+    if input_tokens or output_tokens:
+        _record_usage(
+            "openai_compatible",
+            model_id,
+            "vision_classification",
+            input_tokens,
+            output_tokens,
+            user_id,
+            {"story_count": 1, "filter_count": len(filters), "image_count": len(parts)},
+        )
+    return probabilities or None
 
 
 def classify_stories(filters, stories, user_id=None):
