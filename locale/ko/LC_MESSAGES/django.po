@@ -606,6 +606,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "AI 이미지 필터"
 
+msgid "AI model misconfigured"
+msgstr "AI 모델이 잘못 구성되었습니다"
+
+msgid "AI model not configured"
+msgstr "AI 모델이 구성되지 않았습니다"
+
 msgid "AI skill"
 msgstr "AI 스킬"
 

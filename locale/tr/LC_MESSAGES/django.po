@@ -629,6 +629,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Yapay zekâ görsel filtresi"
 
+msgid "AI model misconfigured"
+msgstr "Yapay zeka modeli yanlış yapılandırıldı"
+
+msgid "AI model not configured"
+msgstr "Yapay zeka modeli yapılandırılmadı"
+
 msgid "AI skill"
 msgstr "Yapay zekâ becerisi"
 

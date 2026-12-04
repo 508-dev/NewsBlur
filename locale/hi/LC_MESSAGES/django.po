@@ -650,6 +650,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "AI छवि फ़िल्टर"
 
+msgid "AI model misconfigured"
+msgstr "AI मॉडल गलत कॉन्फ़िगर किया गया है"
+
+msgid "AI model not configured"
+msgstr "AI मॉडल कॉन्फ़िगर नहीं किया गया है"
+
 msgid "AI skill"
 msgstr "AI स्किल"
 

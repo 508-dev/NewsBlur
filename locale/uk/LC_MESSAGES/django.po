@@ -679,6 +679,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Фільтр зображень на основі ШІ"
 
+msgid "AI model misconfigured"
+msgstr "Модель ШІ налаштовано неправильно"
+
+msgid "AI model not configured"
+msgstr "Модель ШІ не налаштована"
+
 msgid "AI skill"
 msgstr "Навичка ШІ"
 

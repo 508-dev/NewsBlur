@@ -623,6 +623,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Bộ lọc hình ảnh AI"
 
+msgid "AI model misconfigured"
+msgstr "Mô hình AI được cấu hình sai"
+
+msgid "AI model not configured"
+msgstr "Mô hình AI chưa được cấu hình"
+
 msgid "AI skill"
 msgstr "Kỹ năng AI"
 

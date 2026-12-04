@@ -753,6 +753,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "مرشح الصور بالذكاء الاصطناعي"
 
+msgid "AI model misconfigured"
+msgstr "تم تكوين نموذج الذكاء الاصطناعي بشكل غير صحيح"
+
+msgid "AI model not configured"
+msgstr "لم يتم تكوين نموذج الذكاء الاصطناعي"
+
 msgid "AI skill"
 msgstr "مهارة الذكاء الاصطناعي"
 
