@@ -4598,6 +4598,9 @@ msgstr "Otwarte oprogramowanie oznacza brak uzależnienia od dostawcy"
 msgid "Open the trainer for any feed"
 msgstr "Otwórz trenera dla dowolnego kanału"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Otwarte wyszukiwanie internetowe nie jest dostępne w tym modelu; wyświetlanie wyników z indeksu kanałów."
+
 msgid "OpenAI API key not configured"
 msgstr "Nie skonfigurowano klucza API OpenAI"
 

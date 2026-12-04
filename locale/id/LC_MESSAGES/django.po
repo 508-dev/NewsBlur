@@ -4508,6 +4508,9 @@ msgstr "Sumber terbuka berarti bebas dari ketergantungan"
 msgid "Open the trainer for any feed"
 msgstr "Buka pelatih untuk feed apa pun"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Pencarian web terbuka tidak tersedia dengan model ini; menampilkan hasil indeks feed."
+
 msgid "OpenAI API key not configured"
 msgstr "Kunci API OpenAI belum dikonfigurasi"
 

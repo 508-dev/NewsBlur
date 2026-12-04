@@ -4587,6 +4587,9 @@ msgstr "Открытый исходный код — без привязки к 
 msgid "Open the trainer for any feed"
 msgstr "Откройте обучающий режим для любой ленты"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Открытый веб-поиск недоступен в этой модели; отображаются результаты из индекса каналов."
+
 msgid "OpenAI API key not configured"
 msgstr "Ключ API OpenAI не настроен"
 

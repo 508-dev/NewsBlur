@@ -4074,6 +4074,9 @@ msgstr "開放原始碼，沒有綁定限制"
 msgid "Open the trainer for any feed"
 msgstr "開啟任一訂閱來源的訓練器"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "此模型不支援開放網路搜尋；顯示來自訂閱來源索引的結果。"
+
 msgid "OpenAI API key not configured"
 msgstr "尚未設定 OpenAI API 金鑰"
 

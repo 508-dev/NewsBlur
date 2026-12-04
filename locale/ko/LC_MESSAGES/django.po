@@ -4167,6 +4167,9 @@ msgstr "오픈 소스이므로 종속되지 않습니다"
 msgid "Open the trainer for any feed"
 msgstr "피드에서 트레이너 열기"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "오픈 웹 검색은 이 모델에서 사용할 수 없습니다. 피드 색인 결과를 표시합니다."
+
 msgid "OpenAI API key not configured"
 msgstr "OpenAI API 키가 설정되지 않았습니다"
 

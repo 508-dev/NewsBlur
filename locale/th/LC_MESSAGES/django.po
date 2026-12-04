@@ -4382,6 +4382,9 @@ msgstr "โอเพนซอร์สหมายถึงไม่ถูกผ
 msgid "Open the trainer for any feed"
 msgstr "เปิดเครื่องมือฝึกสำหรับฟีดใดก็ได้"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "การค้นหาเว็บแบบเปิดไม่พร้อมใช้งานกับโมเดลนี้; แสดงผลลัพธ์จากดัชนีฟีด"
+
 msgid "OpenAI API key not configured"
 msgstr "ยังไม่ได้ตั้งค่า OpenAI API key"
 

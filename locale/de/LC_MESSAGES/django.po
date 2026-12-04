@@ -4553,6 +4553,9 @@ msgstr "Open Source bedeutet keine Abhängigkeit"
 msgid "Open the trainer for any feed"
 msgstr "Öffne den Trainer für einen beliebigen Feed"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Die offene Websuche ist mit diesem Modell nicht verfügbar; Feed-Indexergebnisse werden angezeigt."
+
 msgid "OpenAI API key not configured"
 msgstr "OpenAI-API-Schlüssel nicht konfiguriert"
 

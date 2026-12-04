@@ -4535,6 +4535,9 @@ msgstr "Código abierto: sin ataduras"
 msgid "Open the trainer for any feed"
 msgstr "Abrir el entrenador para cualquier feed"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "La búsqueda web abierta no está disponible con este modelo; mostrando resultados del índice de feeds."
+
 msgid "OpenAI API key not configured"
 msgstr "La clave de API de OpenAI no está configurada"
 

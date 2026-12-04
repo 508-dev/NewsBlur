@@ -4020,6 +4020,9 @@ msgstr "オープンソースなら乗り換えを妨げられません"
 msgid "Open the trainer for any feed"
 msgstr "任意のフィードでトレーナーを開く"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "オープンウェブ検索はこのモデルでは利用できません。フィードインデックスの結果を表示しています。"
+
 msgid "OpenAI API key not configured"
 msgstr "OpenAI APIキーが設定されていません"
 

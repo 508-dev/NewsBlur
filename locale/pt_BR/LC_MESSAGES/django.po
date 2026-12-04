@@ -4507,6 +4507,9 @@ msgstr "Código aberto significa que você não fica preso a um fornecedor"
 msgid "Open the trainer for any feed"
 msgstr "Abra o treinador em qualquer feed"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "A pesquisa web aberta não está disponível com este modelo; mostrando resultados do índice de feeds."
+
 msgid "OpenAI API key not configured"
 msgstr "Chave da API da OpenAI não configurada"
 

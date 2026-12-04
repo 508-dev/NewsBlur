@@ -4345,6 +4345,9 @@ msgstr "קוד פתוח פירושו שאין תלות בספק"
 msgid "Open the trainer for any feed"
 msgstr "פתיחת כלי האימון לכל פיד"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "חיפוש אינטרנט פתוח אינו זמון עם מודל זה; מציג תוצאות ממדד הזנות."
+
 msgid "OpenAI API key not configured"
 msgstr "מפתח API של OpenAI לא הוגדר"
 

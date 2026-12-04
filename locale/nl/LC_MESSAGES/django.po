@@ -4499,6 +4499,9 @@ msgstr "Open source betekent geen vendor lock-in"
 msgid "Open the trainer for any feed"
 msgstr "Open de trainer voor een feed"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Open websurfen is niet beschikbaar met dit model; resultaten van de feed-index worden weergegeven."
+
 msgid "OpenAI API key not configured"
 msgstr "OpenAI API-sleutel niet ingesteld"
 

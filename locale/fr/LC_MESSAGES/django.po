@@ -4604,6 +4604,9 @@ msgstr "L’open source évite toute dépendance à un fournisseur"
 msgid "Open the trainer for any feed"
 msgstr "Ouvrir l’entraîneur pour n’importe quel flux"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "La recherche Web ouverte n'est pas disponible avec ce modèle ; affichage des résultats de l'index des flux."
+
 msgid "OpenAI API key not configured"
 msgstr "Clé API OpenAI non configurée"
 

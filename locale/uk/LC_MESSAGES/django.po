@@ -4567,6 +4567,9 @@ msgstr "Відкритий код означає відсутність зале
 msgid "Open the trainer for any feed"
 msgstr "Відкрийте навчальний режим для будь-якої стрічки"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Відкритий веб-пошук недоступний у цій моделі; відображаються результати з індексу стрічок."
+
 msgid "OpenAI API key not configured"
 msgstr "Ключ API OpenAI не налаштовано"
 

@@ -4473,6 +4473,9 @@ msgstr "ओपन सोर्स होने का मतलब है कि
 msgid "Open the trainer for any feed"
 msgstr "किसी भी फ़ीड के लिए ट्रेनर खोलें"
 
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "खुला वेब खोज इस मॉडल के साथ उपलब्ध नहीं है; फ़ीड इंडेक्स परिणाम दिखाए जा रहे हैं।"
+
 msgid "OpenAI API key not configured"
 msgstr "OpenAI API कुंजी कॉन्फ़िगर नहीं है"
 
