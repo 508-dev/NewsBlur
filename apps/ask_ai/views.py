@@ -15,6 +15,7 @@ from utils.llm_costs import LLMCostTracker
 from utils.user_functions import ajax_login_required
 from utils.view_functions import required_params
 
+from . import providers
 from .prompts import get_prompt
 from .providers import MODEL_ALIASES, VALID_MODELS
 from .tasks import AskAIQuestion
@@ -61,7 +62,11 @@ def ask_ai_question(request):
 
     # Validate model (optional, defaults to server setting if not provided).
     # Older mobile clients still send legacy keys ("opus") — map them to vendor keys.
-    if model:
+    if settings.ASK_AI_UNAVAILABLE_MODEL_FALLBACK:
+        model = providers.resolve_available_model(model)
+        if model is None:
+            return {"code": -1, "message": gettext("The default Ask AI model is not configured")}
+    elif model:
         model = MODEL_ALIASES.get(model, model)
         if model not in VALID_MODELS:
             return {"code": -1, "message": f"Invalid model. Valid options: {', '.join(VALID_MODELS)}"}
@@ -127,7 +132,15 @@ def ask_ai_question(request):
         "request_id": request_id,
         "story_hash": story_hash,
         "question_id": question_id,
+        "resolved_model": model or providers.DEFAULT_MODEL,
     }
+
+
+@ajax_login_required
+@require_http_methods(["GET"])
+@json.json_view
+def ask_ai_models(request):
+    return {"code": 1, "models": providers.get_available_models()}
 
 
 @ajax_login_required

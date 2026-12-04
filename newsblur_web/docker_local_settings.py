@@ -213,3 +213,5 @@ IMAGES_SECRET_KEY = "0000000000000000000000000000000"
 # APNS settings for token-based authentication
 APNS_TEAM_ID = "XXXXXXXXXX"  # Apple Developer Team ID (10 characters)
 APNS_KEY_ID = "XXXXXXXXXX"  # APNS Key ID (10 characters)
+# --- T5: local phone models ---
+# ASK_AI_UNAVAILABLE_MODEL_FALLBACK = True
