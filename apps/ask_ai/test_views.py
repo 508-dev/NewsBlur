@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import redis
+from django.conf import settings
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.utils import translation
 
@@ -175,19 +177,33 @@ class Test_AskAIModelCompatibility(SimpleTestCase):
         from apps.ask_ai.tasks import AskAIWarmup
 
         client = redis_client.return_value
-        client.get.return_value = b"token"
-        config = {**self.local, "warmup": True}
+        client.get.return_value = "token"
+        config = {**self.local, "warmup": True, "max_tokens_parameter": "max_completion_tokens"}
         with patch.object(providers, "MODELS", {"local": config}):
             AskAIWarmup.run("local", "token")
         completion = provider_client.return_value.with_options.return_value.chat.completions.create
         self.assertEqual(completion.call_args.kwargs["model"], "local-model")
         self.assertEqual(completion.call_args.kwargs["extra_body"], {"private_option": True})
-        self.assertEqual(completion.call_args.kwargs["max_tokens"], 1)
-        client.get.return_value = b"different-token"
+        self.assertEqual(completion.call_args.kwargs["max_completion_tokens"], 1)
+        client.get.return_value = "different-token"
         completion.reset_mock()
         with patch.object(providers, "MODELS", {"local": config}):
             AskAIWarmup.run("local", "token")
         completion.assert_not_called()
+
+    @patch.object(providers.OpenAICompatibleProvider, "_client")
+    def test_warmup_task_reads_a_decoded_string_from_real_redis(self, provider_client):
+        from apps.ask_ai.tasks import AskAIWarmup
+
+        client = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
+        token = "test-decoded-string-token"
+        self.assertTrue(client.set("ask-ai:warmup:lock", token, nx=True, ex=30))
+        self.assertIsInstance(client.get("ask-ai:warmup:lock"), str)
+        config = {**self.local, "warmup": True}
+        with patch.object(providers, "MODELS", {"local": config}):
+            AskAIWarmup.run("local", token)
+        completion = provider_client.return_value.with_options.return_value.chat.completions.create
+        completion.assert_called_once()
 
     def test_models_endpoint_requires_authentication(self):
         from apps.ask_ai.views import ask_ai_models

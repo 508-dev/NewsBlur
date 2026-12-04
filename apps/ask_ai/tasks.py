@@ -33,7 +33,7 @@ def AskAIWarmup(model, token):
 
     client = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
     try:
-        if client.get("ask-ai:warmup:lock") != token.encode():
+        if client.get("ask-ai:warmup:lock") != token:
             return
         config = providers.MODELS.get(model)
         if (
@@ -45,12 +45,15 @@ def AskAIWarmup(model, token):
         provider = config["provider_class"](config)
         if not provider.is_configured():
             return
+        token_limit = provider._token_limit(1)
+        logging.info(f"Ask AI warm-up: requesting {token_limit} for {model}")
         provider._client().with_options(timeout=90, max_retries=0).chat.completions.create(
             model=config["model_id"],
             messages=[{"role": "user", "content": "Hi"}],
-            max_tokens=1,
             extra_body=provider._merged_extra_body(),
+            **token_limit,
         )
+        logging.info(f"Ask AI warm-up: completion received for {model}")
     except Exception:
         # tasks.py: Avoid logging provider exceptions, which may contain private URLs.
         logging.error("Ask AI warm-up failed")
