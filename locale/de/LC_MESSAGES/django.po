@@ -653,6 +653,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "KI-Bildfilter"
 
+msgid "AI model misconfigured"
+msgstr "KI-Modell falsch konfiguriert"
+
+msgid "AI model not configured"
+msgstr "KI-Modell nicht konfiguriert"
+
 msgid "AI skill"
 msgstr "KI-Skill"
 

@@ -11,6 +11,7 @@ import redis
 from celery import shared_task
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.utils.translation import gettext
 
 from apps.ask_ai.providers import get_task_model
 from utils import json_functions as json
@@ -198,7 +199,9 @@ def _categorize_single_archive(archive, user_categories=None):
     try:
         task = get_task_model("archive_categorize")
         if not task.provider.is_configured():
-            logging.warning("AI model not configured, falling back to domain-based categorization")
+            logging.warning(
+                gettext("AI model not configured") + ", falling back to domain-based categorization"
+            )
             return _fallback_categorize(archive)
 
         prompt = _build_categorization_prompt(

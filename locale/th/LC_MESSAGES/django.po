@@ -618,6 +618,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "ตัวกรองรูปภาพ AI"
 
+msgid "AI model misconfigured"
+msgstr "การตั้งค่าโมเดล AI ไม่ถูกต้อง"
+
+msgid "AI model not configured"
+msgstr "ไม่ได้กำหนดค่าโมเดล AI"
+
 msgid "AI skill"
 msgstr "ทักษะ AI"
 

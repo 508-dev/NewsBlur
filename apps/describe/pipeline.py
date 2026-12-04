@@ -24,6 +24,7 @@ from urllib.parse import urlparse
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext
 from openai import OpenAI, OpenAIError
 
@@ -148,7 +149,12 @@ class DescribeFeedSearch:
         self.search = search
         self.user = user
         self.publish = publish or (lambda event_type, extra=None: None)
-        self.task_model = get_task_model("describe")
+        self.task_model_error = None
+        try:
+            self.task_model = get_task_model("describe")
+        except ImproperlyConfigured as error:
+            self.task_model = None
+            self.task_model_error = error
         self.results = []
         self.rows_by_feed_id = {}
         self.headlines = {}
@@ -172,6 +178,12 @@ class DescribeFeedSearch:
     # Orchestration ------------------------------------------------------------
 
     def run(self):
+        if self.task_model_error:
+            logging.error("Describe model is misconfigured: %s" % self.task_model_error)
+            message = gettext("AI model misconfigured")
+            self.search.mark_error(message)
+            self.publish("error", {"error": message})
+            return self.search
         self.search.mark_running()
         self.publish("start", {"prompt": self.search.prompt})
         sub_queries = self.expand_prompt()

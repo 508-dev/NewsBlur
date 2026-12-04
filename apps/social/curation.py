@@ -319,9 +319,15 @@ def parse_picks(response_text, candidate_count):
 
 def select_with_llm(candidates, max_picks=MAX_PICKS):
     """Ask the task model which candidates are worth the river. Returns None when the API is unusable."""
+    from django.core.exceptions import ImproperlyConfigured
+
     from apps.ask_ai.providers import TASK_MODEL_ERRORS, get_task_model
 
-    task = get_task_model("global_shared")
+    try:
+        task = get_task_model("global_shared")
+    except ImproperlyConfigured as error:
+        logging.error("Global Shared model is misconfigured: %s" % error)
+        return None
     provider = task.provider
     if not provider.is_configured():
         logging.debug(" ---> ~FRGlobal shared: ~FYModel not configured, using fallback")
@@ -340,22 +346,29 @@ def select_with_llm(candidates, max_picks=MAX_PICKS):
     ]
 
     try:
-        response = provider.complete_task(messages, task.model_id, max_tokens=1024)
+        if "text" in task.capabilities:
+            response = provider.complete_task(messages, task.model_id, max_tokens=1024)
+            response_text = response.text
+            usage = response.usage
+            input_tokens, output_tokens = (usage.input_tokens, usage.output_tokens) if usage else (0, 0)
+        else:
+            # curation.py: Gemini and xAI keep the pre-task-model generate() path.
+            response_text = provider.generate(messages, task.model_id, max_tokens=1024)
+            input_tokens, output_tokens = provider.get_last_usage()
     except TASK_MODEL_ERRORS as e:
         logging.debug(" ---> ~FRGlobal shared: ~FYModel failed (%s), using fallback" % e)
         return None
 
-    usage = response.usage
     LLMCostTracker.record_usage(
         provider=task.vendor,
         model=task.model_id,
         feature="global_shared",
-        input_tokens=usage.input_tokens if usage else 0,
-        output_tokens=usage.output_tokens if usage else 0,
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
         metadata={"candidates": len(candidates)},
     )
 
-    return parse_picks(response.text, len(candidates))
+    return parse_picks(response_text, len(candidates))
 
 
 def select_by_heuristic(candidates, max_picks=MAX_PICKS):

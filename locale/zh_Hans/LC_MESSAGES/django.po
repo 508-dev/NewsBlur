@@ -600,6 +600,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "AI 图片筛选器"
 
+msgid "AI model misconfigured"
+msgstr "AI 模型配置错误"
+
+msgid "AI model not configured"
+msgstr "未配置 AI 模型"
+
 msgid "AI skill"
 msgstr "AI 技能"
 

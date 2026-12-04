@@ -7,11 +7,13 @@ from unittest.mock import MagicMock, patch
 import redis
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 from django.test.client import Client
 from django.urls import reverse
 from django.utils import timezone as django_tz
 
+from apps.ask_ai.providers import OpenAIProvider
 from apps.rss_feeds.models import MStory
 from apps.social import curation
 from apps.social.curation import (
@@ -210,6 +212,7 @@ class Test_GlobalSharedStories(TestCase):
         )
         task.model_id = "qwen36-35b"
         task.vendor = "openai_compatible"
+        task.capabilities = frozenset({"text"})
         with patch("apps.ask_ai.providers.get_task_model", return_value=task), patch(
             "apps.social.curation.LLMCostTracker.record_usage"
         ) as record:
@@ -219,6 +222,65 @@ class Test_GlobalSharedStories(TestCase):
         self.assertEqual(task.provider.complete_task.call_args.args[1], "qwen36-35b")
         self.assertEqual(record.call_args.kwargs["provider"], "openai_compatible")
         self.assertEqual(record.call_args.kwargs["model"], "qwen36-35b")
+
+    def test_select_with_llm_supports_hosted_openai(self):
+        task = SimpleNamespace(
+            provider=OpenAIProvider(),
+            model_id="gpt-test",
+            vendor="openai",
+            capabilities=frozenset({"text"}),
+        )
+        response = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    message=SimpleNamespace(content='{"picks":[{"id":0,"reason":"hosted"}]}', tool_calls=[]),
+                    finish_reason="stop",
+                )
+            ],
+            usage=SimpleNamespace(prompt_tokens=100, completion_tokens=20),
+        )
+        with patch("apps.ask_ai.providers.get_task_model", return_value=task), patch(
+            "apps.ask_ai.providers.OpenAIProvider.is_configured", return_value=True
+        ), patch("apps.ask_ai.providers.openai.OpenAI") as client, patch(
+            "apps.social.curation.LLMCostTracker.record_usage"
+        ) as record:
+            client.return_value.chat.completions.create.return_value = response
+            picks = select_with_llm([self._candidate_for_model()])
+
+        self.assertEqual(picks, [{"index": 0, "reason": "hosted"}])
+        request = client.return_value.chat.completions.create.call_args.kwargs
+        self.assertEqual(request["model"], "gpt-test")
+        self.assertIn("max_completion_tokens", request)
+        self.assertEqual(record.call_args.kwargs["provider"], "openai")
+
+    def test_select_with_llm_keeps_gemini_and_xai_generate_paths(self):
+        for vendor in ("google", "xai"):
+            with self.subTest(vendor=vendor):
+                task = MagicMock()
+                task.provider.is_configured.return_value = True
+                task.provider.generate.return_value = '{"picks":[{"id":0,"reason":"legacy"}]}'
+                task.provider.get_last_usage.return_value = (100, 20)
+                task.model_id = vendor + "-model"
+                task.vendor = vendor
+                task.capabilities = frozenset()
+                with patch("apps.ask_ai.providers.get_task_model", return_value=task), patch(
+                    "apps.social.curation.LLMCostTracker.record_usage"
+                ) as record:
+                    picks = select_with_llm([self._candidate_for_model()])
+
+                self.assertEqual(picks, [{"index": 0, "reason": "legacy"}])
+                task.provider.generate.assert_called_once()
+                task.provider.complete_task.assert_not_called()
+                self.assertEqual(record.call_args.kwargs["provider"], vendor)
+
+    def test_select_with_llm_falls_back_on_a_configuration_error(self):
+        with patch(
+            "apps.ask_ai.providers.get_task_model", side_effect=ImproperlyConfigured("bad registry")
+        ), patch("apps.social.curation.logging.error") as log_error:
+            picks = select_with_llm([self._candidate_for_model()])
+
+        self.assertIsNone(picks)
+        self.assertIn("bad registry", log_error.call_args.args[0])
 
     def test_curate_adds_the_models_picks_to_the_river(self):
         story = self.make_story(title="Chosen story")
