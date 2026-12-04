@@ -98,6 +98,7 @@ class Test_EmbeddingBackend(SimpleTestCase):
     @override_settings(EMBEDDINGS_BACKEND="openai", OPENAI_API_KEY="test-key")
     def test_default_story_uses_original_openai_model_and_projection(self):
         from apps.search.models import DiscoverStory
+        from apps.search.projection_matrix import project_vector
 
         story = MagicMock(
             story_title="Title",
@@ -112,7 +113,7 @@ class Test_EmbeddingBackend(SimpleTestCase):
         with patch("apps.rss_feeds.models.MStory.objects") as objects, patch(
             "apps.search.models.setup_openai_model"
         ) as tokenizer, patch("apps.search.models.OpenAI") as client, patch(
-            "apps.search.models.project_vector"
+            "apps.search.models.project_vector", wraps=project_vector
         ) as projection, patch(
             "apps.search.models.LLMCostTracker.record_embedding"
         ):
@@ -120,7 +121,6 @@ class Test_EmbeddingBackend(SimpleTestCase):
             tokenizer.return_value.encode.return_value = [1, 2]
             tokenizer.return_value.decode.return_value = "title content"
             client.return_value.embeddings.create.return_value = response
-            projection.return_value.tolist.return_value = [0.5] * 256
             self.assertEqual(len(DiscoverStory.generate_story_content_vector("1:abc")), 256)
             client.return_value.embeddings.create.assert_called_once_with(
                 model="text-embedding-3-small", input="title content"
