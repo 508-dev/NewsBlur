@@ -9,6 +9,7 @@ from django.test import SimpleTestCase, override_settings
 from apps.ask_ai import providers
 from apps.ask_ai.providers import (
     AnthropicProvider,
+    GeminiProvider,
     OpenAICompatibleProvider,
     OpenAIProvider,
     TaskModelError,
@@ -202,7 +203,7 @@ class Test_TaskModelResolution(SimpleTestCase):
 
     def test_other_providers_report_unsupported_task_capabilities(self):
         with self.assertRaises(UnsupportedTaskCapability):
-            OpenAIProvider().complete_task([], "gpt-test")
+            GeminiProvider().complete_task([], "gemini-test")
 
 
 class Test_AnthropicTaskWireContracts(SimpleTestCase):
@@ -354,6 +355,19 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
         self.client = patch("apps.ask_ai.providers.openai.OpenAI").start()
         self.addCleanup(patch.stopall)
         self.provider = OpenAICompatibleProvider(_registry_model())
+
+    def test_hosted_openai_supports_task_completion(self):
+        self.client.return_value.chat.completions.create.return_value = _openai_response("hosted")
+        provider = OpenAIProvider()
+        response = provider.complete_task(
+            messages=[{"role": "user", "content": "test"}], model_id="gpt-test", max_tokens=200
+        )
+        self.assertEqual(response.text, "hosted")
+        self.client.assert_called_once_with(api_key=settings.OPENAI_API_KEY)
+        request = self.client.return_value.chat.completions.create.call_args.kwargs
+        self.assertEqual(request["model"], "gpt-test")
+        self.assertEqual(request["max_completion_tokens"], 16384)
+        self.assertNotIn("max_tokens", request)
 
     def test_forced_tool_request_usage_and_continuation(self):
         call = _openai_tool_call("call_1", "describe_filter", '{"description":"sports"}')
