@@ -370,6 +370,7 @@ class AskAiViewModel
             if (questionId.isBlank() || questionText.isBlank()) return
 
             val requestId = UUID.randomUUID().toString()
+            streamingTimeoutJob?.cancel()
             val selectedModel = _uiState.value.selectedModel
             requestModel = selectedModel
             val requestConversationHistory =
@@ -413,7 +414,7 @@ class AskAiViewModel
                         )
                     }
 
-                if (response.code != 1) {
+                if (response.code != 1 && _uiState.value.currentRequestId == requestId) {
                     timeoutJob?.cancel()
                     pendingHistoryQuestion = null
                     _uiState.update {
