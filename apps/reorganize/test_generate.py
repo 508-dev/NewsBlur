@@ -20,6 +20,7 @@ from django.contrib.auth.models import User
 from django.db import DatabaseError
 from django.test import TestCase, override_settings
 
+from apps.ask_ai.providers import OpenAICompatibleProvider, TaskModel
 from apps.discover.models import PopularFeed
 from apps.monitor.models import MLLMCost
 from apps.reader.models import MFolderIcon, UserSubscription, UserSubscriptionFolders
@@ -742,10 +743,15 @@ class Test_Requests(GenerateTestCase):
             """Stands in for anthropic.Anthropic, so the run goes through call_model() and reads the
             response the way it reads the SDK's."""
 
+            options = []
+            requests = []
+
             def __init__(self, **options):
                 self.messages = self
+                type(self).options.append(options)
 
             def create(self, **request):
+                type(self).requests.append(request)
                 schema = request["extra_body"]["output_config"]["format"]["schema"]
                 if "icons" in schema["properties"]:
                     reply = json.dumps(
@@ -779,6 +785,101 @@ class Test_Requests(GenerateTestCase):
         self.assertEqual(
             [(record.input_tokens, record.output_tokens) for record in self.new_cost_records()],
             [(1_200, 300)] * 2,
+        )
+        self.assertEqual(len(Client.requests), 2)
+        for request in Client.requests:
+            self.assertEqual(request["model"], ANTHROPIC_MODEL)
+            self.assertEqual(request["max_tokens"], generate.MAX_TOKENS)
+            self.assertEqual(request["system"][0]["cache_control"], {"type": "ephemeral"})
+            self.assertEqual(request["extra_body"]["output_config"]["format"]["type"], "json_schema")
+            self.assertEqual(request["extra_body"]["output_config"]["effort"], "low")
+        for options in Client.options:
+            self.assertEqual(options["max_retries"], 1)
+            self.assertEqual(options["timeout"].as_dict()["connect"], generate.CONNECT_TIMEOUT)
+
+
+class Test_LocalTaskModel(GenerateTestCase):
+    def test_local_model_uses_json_schema_and_one_worker(self):
+        gadgets = self.add_site("Gadget Blog")
+        self.set_tree([{"Inbox": [gadgets]}, {"Tech": []}])
+        config = {
+            "provider": "openai_compatible",
+            "model_id": "qwen36-35b",
+            "base_url": "http://host-llm:8090/v1",
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+            "vendor": "openai_compatible",
+        }
+        provider = OpenAICompatibleProvider(config)
+        task = TaskModel(
+            feature="reorganize",
+            registry_key="qwen36",
+            provider=provider,
+            model_id="qwen36-35b",
+            vendor="openai_compatible",
+            capabilities=provider.task_capabilities,
+            max_concurrency=1,
+        )
+
+        class Client:
+            active = 0
+            max_active = 0
+            requests = []
+            lock = threading.Lock()
+
+            def __init__(self, **options):
+                self.chat = self
+                self.completions = self
+
+            def create(self, **request):
+                with self.lock:
+                    type(self).active += 1
+                    type(self).max_active = max(type(self).max_active, type(self).active)
+                type(self).requests.append(request)
+                time.sleep(0.01)
+                schema = request["response_format"]["json_schema"]["schema"]
+                if "icons" in schema["properties"]:
+                    reply = json.dumps(
+                        {"icons": [{"folder": "e1", "set": "lucide", "icon": "cpu", "color": "#1e88e5"}]}
+                    )
+                else:
+                    reply = json.dumps({"assignments": [assign(gadgets, "e1")]})
+                with self.lock:
+                    type(self).active -= 1
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(content=reply, tool_calls=[]),
+                            finish_reason="stop",
+                        )
+                    ],
+                    usage=SimpleNamespace(
+                        prompt_tokens=1200,
+                        completion_tokens=300,
+                        prompt_tokens_details=SimpleNamespace(cached_tokens=0),
+                    ),
+                )
+
+        with patch("apps.reorganize.generate.get_task_model", return_value=task), patch(
+            "apps.ask_ai.providers.openai.OpenAI", Client
+        ):
+            result = generate_proposal(self.user, "tidy", False, "", NO_LOCKS)
+
+        self.wait_for_workers()
+        self.assertEqual(moves_of(result["proposal"]), [(gadgets, "e0", "e1")])
+        self.assertEqual(Client.max_active, 1)
+        self.assertEqual(len(Client.requests), 2)
+        for request in Client.requests:
+            self.assertEqual(request["model"], "qwen36-35b")
+            self.assertTrue(request["response_format"]["json_schema"]["strict"])
+            self.assertNotIn("cache_control", json.dumps(request))
+            self.assertEqual(request["extra_body"], {"chat_template_kwargs": {"enable_thinking": False}})
+        records = self.new_cost_records()
+        self.assertEqual(
+            [(record.provider, record.model, record.cost_usd) for record in records],
+            [
+                ("openai_compatible", "qwen36-35b", 0.0),
+                ("openai_compatible", "qwen36-35b", 0.0),
+            ],
         )
 
 
