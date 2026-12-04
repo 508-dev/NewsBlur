@@ -8202,6 +8202,9 @@ msgstr "AI hiện không khả dụng. Vui lòng thử lại sau."
 msgid "The AI leaves this folder and its sites alone."
 msgstr "AI sẽ không tác động đến thư mục này và các trang web trong đó."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "Dịch vụ AI phản hồi quá lâu. Vui lòng thử lại."
 
