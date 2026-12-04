@@ -938,6 +938,7 @@ class Test_ListenUsageWindows(SimpleTestCase):
     LISTEN_TTS_BASE_URL="http://speaches:8000/v1",
     LISTEN_TTS_MODEL="speaches-ai/Kokoro-82M-v1.0-ONNX",
     LISTEN_STORAGE="local",
+    LISTEN_URL_SIGNING_KEY="test-signing-key",
 )
 class Test_ListenLocalProvider(ListenTestCase):
     """LISTEN_TTS_PROVIDER=openai_compatible switches Listen to a local server and a fixed local voice list."""
@@ -1081,3 +1082,12 @@ class Test_ListenProviderValidation(SimpleTestCase):
         with override_settings(LISTEN_TTS_PROVIDER="typo"):
             with self.assertRaises(ImproperlyConfigured):
                 provider.tts_provider()
+
+    def test_local_storage_without_a_signing_key_raises(self):
+        from django.core.exceptions import ImproperlyConfigured
+
+        from apps.listen import storage
+
+        with override_settings(LISTEN_STORAGE="local", LISTEN_URL_SIGNING_KEY=None):
+            with self.assertRaises(ImproperlyConfigured):
+                storage.segment_url("abc123", "listen/segments/abc123.mp3")

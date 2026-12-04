@@ -127,7 +127,7 @@
   // node/newsblur.coffee calls listen(app). node/tests/listen_stream.test.js also passes a fake redis_client, fetch
   // and timing so the handler runs without Redis, ElevenLabs or S3.
   listen = (app, options = {}) => {
-    var API_KEY, DJANGO_SECRET_KEY, ENV_DEV, ENV_DOCKER, ENV_PROD, LOCAL_DIR, LOCAL_TTL_SECONDS, REDIS_PORT, REDIS_SERVER, TTS_API_KEY, TTS_BASE_URL, TTS_PROVIDER, can_generate, claim_segment, client, count, create_redis_client, generation_refusal, http_fetch, is_elevenlabs, is_library_refusal, is_local_tts, redis_del, redis_get, redis_incr, redis_set, redis_ttl, relay_audio, request_speech, sleep, start_speech, start_watchdog, stream_segment, sweep_local, timing, until_aborted, upload, upload_local, upload_s3;
+    var API_KEY, ENV_DEV, ENV_DOCKER, ENV_PROD, LOCAL_DIR, LOCAL_TTL_SECONDS, REDIS_PORT, REDIS_SERVER, SIGNING_KEY, TTS_API_KEY, TTS_BASE_URL, TTS_PROVIDER, can_generate, claim_segment, client, count, create_redis_client, generation_refusal, http_fetch, is_elevenlabs, is_library_refusal, is_local_tts, redis_del, redis_get, redis_incr, redis_set, redis_ttl, relay_audio, request_speech, sleep, start_speech, start_watchdog, stream_segment, sweep_local, timing, until_aborted, upload, upload_local, upload_s3;
     ENV_DEV = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'debug';
     ENV_PROD = process.env.NODE_ENV === 'production';
     ENV_DOCKER = process.env.NODE_ENV === 'docker';
@@ -148,8 +148,9 @@
     TTS_API_KEY = process.env.LISTEN_TTS_API_KEY;
     LOCAL_DIR = process.env.LISTEN_LOCAL_DIR || 'listen_audio';
     LOCAL_TTL_SECONDS = Number(process.env.LISTEN_LOCAL_TTL_SECONDS) || null;
-    // The secret for verifying locally cached audio URLs, shared with Django (settings.SECRET_KEY).
-    DJANGO_SECRET_KEY = process.env.DJANGO_SECRET_KEY;
+    // The key for verifying locally cached audio URLs, shared with Django (LISTEN_URL_SIGNING_KEY). It is a
+    // dedicated key, not Django's SECRET_KEY, so a node compromise never leaks the session/password key.
+    SIGNING_KEY = process.env.LISTEN_URL_SIGNING_KEY;
     is_elevenlabs = TTS_PROVIDER === 'elevenlabs';
     is_local_tts = TTS_PROVIDER === 'openai_compatible';
     log.debug("Starting NewsBlur Listen stream server...");
@@ -674,16 +675,16 @@
     });
     // Locally cached audio (LISTEN_STORAGE=local). Players are redirected here once a segment is cached, so
     // audio bytes still never pass through Django. The URL is HMAC-signed and expiring (apps/listen/storage.py
-    // segment_url), so a leaked, expired or forged URL is refused. Requires DJANGO_SECRET_KEY in node/.env,
-    // set to the same value as Django's SECRET_KEY.
+    // segment_url), so a leaked, expired or forged URL is refused. Requires LISTEN_URL_SIGNING_KEY in node/.env,
+    // set to the same value as Django's LISTEN_URL_SIGNING_KEY.
     return app.get(/^\/listen\/audio\/([a-f0-9]{40})\.mp3$/, async(req, res) => {
       var audio, err, expected, expires, file, key, q, sig, valid;
       key = req.params[0];
       q = req.query || {};
       expires = Number(q.expires);
       sig = q.sig || '';
-      if (DJANGO_SECRET_KEY) {
-        expected = crypto.createHmac('sha256', DJANGO_SECRET_KEY).update(`${key}:${expires}`).digest('hex');
+      if (SIGNING_KEY) {
+        expected = crypto.createHmac('sha256', SIGNING_KEY).update(`${key}:${expires}`).digest('hex');
         valid = /^[a-f0-9]{64}$/.test(sig) && expires > Date.now() / 1000 && crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'));
       } else {
         valid = false;

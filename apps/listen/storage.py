@@ -6,8 +6,8 @@ and players download through presigned GETs. Bucket names contain dots, so URLs 
 
 With LISTEN_STORAGE = "local" (self-hosted, no S3) the node stream server instead writes each segment to
 LISTEN_LOCAL_DIR and serves it at /listen/audio/<cache_key>.mp3, protected by an HMAC-signed, expiring URL
-signed with settings.SECRET_KEY (node verifies with the same secret). Local audio is kept by default; an
-opt-in LISTEN_LOCAL_TTL_SECONDS is the only cleanup.
+signed with LISTEN_URL_SIGNING_KEY (a dedicated key, verified by node with the same value). Local audio is
+kept by default; an opt-in LISTEN_LOCAL_TTL_SECONDS is the only cleanup.
 
 Storage only decides where audio lives. The TTS provider decides the wire format and cache-key semantics
 (apps/listen/provider.py output_format / is_local).
@@ -22,6 +22,7 @@ import boto3
 import redis
 from botocore.config import Config
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 from apps.listen import provider
 
@@ -120,9 +121,22 @@ def presigned_put(s3_key):
 
 def _signature(key, expires):
     """HMAC-SHA256 over the cache key and expiry, so a local URL can't be forged or extended. Signed with
-    settings.SECRET_KEY; node verifies with the same secret (DJANGO_SECRET_KEY in node/.env)."""
-    secret = getattr(settings, "LISTEN_SIGNING_SECRET", None) or settings.SECRET_KEY
+    LISTEN_URL_SIGNING_KEY (a dedicated key, not SECRET_KEY); node verifies with the same value from node/.env.
+    """
+    secret = signing_key()
     return hmac.new(secret.encode("utf-8"), f"{key}:{expires}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def signing_key():
+    """The key that signs local audio URLs. Local storage is unsafe without it, so it fails loudly."""
+    key = getattr(settings, "LISTEN_URL_SIGNING_KEY", None)
+    if not key:
+        raise ImproperlyConfigured(
+            "LISTEN_STORAGE is 'local' but LISTEN_URL_SIGNING_KEY is not set. Generate one with "
+            'python -c "import secrets; print(secrets.token_hex(32))" and set it in both Django '
+            "settings and node/.env."
+        )
+    return key
 
 
 def segment_url(key, s3_key):

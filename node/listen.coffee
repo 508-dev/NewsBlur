@@ -111,8 +111,9 @@ listen = (app, options = {}) =>
     TTS_API_KEY = process.env.LISTEN_TTS_API_KEY
     LOCAL_DIR = process.env.LISTEN_LOCAL_DIR or 'listen_audio'
     LOCAL_TTL_SECONDS = Number(process.env.LISTEN_LOCAL_TTL_SECONDS) or null
-    # The secret for verifying locally cached audio URLs, shared with Django (settings.SECRET_KEY).
-    DJANGO_SECRET_KEY = process.env.DJANGO_SECRET_KEY
+    # The key for verifying locally cached audio URLs, shared with Django (LISTEN_URL_SIGNING_KEY). It is a
+    # dedicated key, not Django's SECRET_KEY, so a node compromise never leaks the session/password key.
+    SIGNING_KEY = process.env.LISTEN_URL_SIGNING_KEY
     is_elevenlabs = TTS_PROVIDER is 'elevenlabs'
     is_local_tts = TTS_PROVIDER is 'openai_compatible'
 
@@ -447,15 +448,15 @@ listen = (app, options = {}) =>
 
     # Locally cached audio (LISTEN_STORAGE=local). Players are redirected here once a segment is cached, so
     # audio bytes still never pass through Django. The URL is HMAC-signed and expiring (apps/listen/storage.py
-    # segment_url), so a leaked, expired or forged URL is refused. Requires DJANGO_SECRET_KEY in node/.env,
-    # set to the same value as Django's SECRET_KEY.
+    # segment_url), so a leaked, expired or forged URL is refused. Requires LISTEN_URL_SIGNING_KEY in node/.env,
+    # set to the same value as Django's LISTEN_URL_SIGNING_KEY.
     app.get /^\/listen\/audio\/([a-f0-9]{40})\.mp3$/, (req, res) =>
         key = req.params[0]
         q = req.query or {}
         expires = Number(q.expires)
         sig = q.sig or ''
-        if DJANGO_SECRET_KEY
-            expected = crypto.createHmac('sha256', DJANGO_SECRET_KEY).update("#{key}:#{expires}").digest('hex')
+        if SIGNING_KEY
+            expected = crypto.createHmac('sha256', SIGNING_KEY).update("#{key}:#{expires}").digest('hex')
             valid = /^[a-f0-9]{64}$/.test(sig) and expires > Date.now() / 1000 and crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'))
         else
             valid = false

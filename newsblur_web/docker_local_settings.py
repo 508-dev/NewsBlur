@@ -158,9 +158,7 @@ ELEVENLABS_API_KEY = "sk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"  # Li
 # server (e.g. speaches, which serves both /v1/audio/transcriptions and
 # /v1/audio/speech) instead of OpenAI Whisper and ElevenLabs. Leave all of these
 # commented out to keep today's behaviour. The node stream server
-# (node/listen.coffee) reads the matching LISTEN_* values from node/.env, and
-# needs DJANGO_SECRET_KEY set to this project's SECRET_KEY to serve locally
-# cached audio (/listen/audio/<key>.mp3) through signed, expiring URLs.
+# (node/listen.coffee) reads the matching LISTEN_* values from node/.env.
 # TRANSCRIPTION_BASE_URL = "http://speaches:8000/v1"  # voice questions (STT)
 # TRANSCRIPTION_MODEL = "Systran/faster-whisper-small"
 # TRANSCRIPTION_LANGUAGE = ""  # empty lets the model auto-detect
@@ -170,6 +168,10 @@ ELEVENLABS_API_KEY = "sk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"  # Li
 # LISTEN_STORAGE = "local"  # keep generated MP3s on the node server instead of S3
 # LISTEN_LOCAL_DIR = "listen_audio"
 # LISTEN_LOCAL_TTL_SECONDS = None  # optional cleanup, off by default
+# # Required when LISTEN_STORAGE is "local": signs /listen/audio/<key>.mp3 URLs.
+# # A dedicated key, not SECRET_KEY, and node must get the same value from node/.env.
+# # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
+# LISTEN_URL_SIGNING_KEY = "put_the_same_64_hex_chars_in_node_.env"
 ASK_AI_MODEL = "anthropic"  # Options: anthropic, openai, google, xai
 BRIEFING_MODEL = "openai"  # Options: anthropic, openai, google, xai
 WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai

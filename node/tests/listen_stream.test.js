@@ -550,7 +550,7 @@ const FUTURE = Math.floor(Date.now() / 1000) + 3600;
 
 const LOCAL_ENV = [
     'LISTEN_TTS_PROVIDER', 'LISTEN_TTS_BASE_URL', 'LISTEN_STORAGE',
-    'LISTEN_LOCAL_DIR', 'LISTEN_LOCAL_TTL_SECONDS', 'DJANGO_SECRET_KEY'
+    'LISTEN_LOCAL_DIR', 'LISTEN_LOCAL_TTL_SECONDS', 'LISTEN_URL_SIGNING_KEY'
 ];
 
 function clear_local_env() {
@@ -621,7 +621,7 @@ test('local backend streams, caches locally with a real duration, and serves a s
     process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
     process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
     process.env.LISTEN_LOCAL_DIR = dir;
-    process.env.DJANGO_SECRET_KEY = SIGNING_SECRET;
+    process.env.LISTEN_URL_SIGNING_KEY = SIGNING_SECRET;
     const server = make_server({ redis: make_redis({ [JOB_KEY]: local_job_record(url) }), speech: [speech.audio_buffer(mp3(3))] });
     try {
         const first = await server.request();
@@ -685,7 +685,7 @@ test('local audio URLs verify signature and expiry', async function () {
     process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
     process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
     process.env.LISTEN_LOCAL_DIR = dir;
-    process.env.DJANGO_SECRET_KEY = SIGNING_SECRET;
+    process.env.LISTEN_URL_SIGNING_KEY = SIGNING_SECRET;
     fs.writeFileSync(path.join(dir, `${LOCAL_CACHE_KEY}.mp3`), mp3(2));
     const server = make_server({ redis: make_redis(), speech: [] });
     try {
