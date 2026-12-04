@@ -27,6 +27,42 @@ from .providers import (
 from .usage import AskAIUsageTracker
 
 
+@app.task(name="ask-ai-warmup", time_limit=100, soft_time_limit=95)
+def AskAIWarmup(model, token):
+    from . import providers
+
+    client = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
+    try:
+        if client.get("ask-ai:warmup:lock") != token.encode():
+            return
+        config = providers.MODELS.get(model)
+        if (
+            not config
+            or config.get("warmup") is not True
+            or config["provider_class"] is not providers.OpenAICompatibleProvider
+        ):
+            return
+        provider = config["provider_class"](config)
+        if not provider.is_configured():
+            return
+        provider._client().with_options(timeout=90, max_retries=0).chat.completions.create(
+            model=config["model_id"],
+            messages=[{"role": "user", "content": "Hi"}],
+            max_tokens=1,
+            extra_body=provider._merged_extra_body(),
+        )
+    except Exception:
+        # tasks.py: Avoid logging provider exceptions, which may contain private URLs.
+        logging.error("Ask AI warm-up failed")
+    finally:
+        client.eval(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end",
+            1,
+            "ask-ai:warmup:lock",
+            token,
+        )
+
+
 @app.task(name="ask-ai-question", time_limit=120, soft_time_limit=110)
 def AskAIQuestion(
     user_id,

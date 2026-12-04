@@ -134,6 +134,23 @@ class Test_AskAIModelCompatibility(SimpleTestCase):
         for secret in ("private-server", "secret-key", "private_option"):
             self.assertNotIn(secret, response.content.decode())
 
+    @patch("apps.ask_ai.views.AskAIWarmup.apply_async")
+    @patch("apps.ask_ai.views.redis.Redis")
+    def test_warmup_requires_opt_in_and_deduplicates(self, redis_client, enqueue):
+        from apps.ask_ai.views import ask_ai_warmup
+
+        request = self.factory.post("/ask-ai/warmup", {"model": "local"})
+        request.user = self.user
+        client = redis_client.return_value
+        with patch.object(providers, "MODELS", {"local": self.local}):
+            self.assertEqual(json.decode(ask_ai_warmup(request).content)["code"], -1)
+            enqueue.assert_not_called()
+            self.local["warmup"] = True
+            client.set.side_effect = [True, True, False]
+            self.assertEqual(json.decode(ask_ai_warmup(request).content)["code"], 1)
+            self.assertEqual(json.decode(ask_ai_warmup(request).content)["code"], 1)
+            self.assertEqual(enqueue.call_count, 1)
+
     def test_models_endpoint_requires_authentication(self):
         from apps.ask_ai.views import ask_ai_models
 

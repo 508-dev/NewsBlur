@@ -23,12 +23,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Before
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +41,54 @@ class AskAiViewModelTest {
     private val askAiApi = mockk<AskAiApi>()
     private val prefsRepo = mockk<PrefsRepo>()
     private val socketClient = mockk<NewsBlurSocketClient>(relaxed = true)
+
+    @Before
+    fun setupServer() {
+        every { prefsRepo.getCustomServer() } returns null
+        coEvery { askAiApi.getModels() } returns null
+    }
+
+    @Test
+    fun firstResponseMayTakeNinetySecondsEvenAfterStart() = runTest {
+        val startHandler = slot<(Any?) -> Unit>()
+        every { prefsRepo.getAskAiModel() } returns null
+        every { prefsRepo.isShowAskAi() } returns true
+        every { prefsRepo.getIsArchive() } returns false
+        every { prefsRepo.getIsPro() } returns false
+        every { prefsRepo.getUserName() } returns "reader"
+        every { socketClient.subscribe("ask_ai:start", capture(startHandler)) } just runs
+        coEvery { askAiApi.sendQuestion(any()) } returns AskAiQuestionResponse(code = 1)
+        val viewModel = AskAiViewModel(askAiApi, prefsRepo, socketClient).apply { ioDispatcher = dispatcherRule.dispatcher }
+        viewModel.initialize("story", "Title")
+        viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+        runCurrent()
+        startHandler.captured(mapOf("story_hash" to "story", "request_id" to viewModel.uiState.value.currentRequestId))
+        dispatcherRule.dispatcher.scheduler.advanceTimeBy(89_000)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isStreaming)
+        dispatcherRule.dispatcher.scheduler.advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("Request timed out", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun delayedModelListDoesNotOverwriteNewSelection() = runTest {
+        val result = CompletableDeferred<List<AskAiProvider>?>()
+        coEvery { askAiApi.getModels() } coAnswers { result.await() }
+        every { prefsRepo.getAskAiModel() } returns null
+        every { prefsRepo.isShowAskAi() } returns true
+        every { prefsRepo.getIsArchive() } returns false
+        every { prefsRepo.getIsPro() } returns false
+        every { prefsRepo.getUserName() } returns "reader"
+        every { prefsRepo.setAskAiModel(any()) } just runs
+        val viewModel = AskAiViewModel(askAiApi, prefsRepo, socketClient).apply { ioDispatcher = dispatcherRule.dispatcher }
+        viewModel.initialize("story", "Title")
+        runCurrent()
+        viewModel.selectModel(AskAiProvider.OPENAI)
+        result.complete(listOf(AskAiProvider.ANTHROPIC.copy(isDefault = true), AskAiProvider.OPENAI))
+        runCurrent()
+        assertEquals(AskAiProvider.OPENAI.rawValue, viewModel.uiState.value.selectedModel.rawValue)
+    }
 
     @Test
     fun sendQuestionCompletesStreamingConversation() =
@@ -151,7 +201,7 @@ class AskAiViewModelTest {
         }
 
     @Test
-    fun streamingTimeoutCompletesWhenTextAlreadyArrived() =
+    fun streamingTimeoutReportsInterruptedResponse() =
         runTest {
             val chunkHandler = slot<(Any?) -> Unit>()
 
@@ -188,10 +238,11 @@ class AskAiViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertTrue(state.isComplete)
+            assertFalse(state.isComplete)
             assertFalse(state.isStreaming)
-            assertEquals(1, state.completedBlocks.size)
-            assertEquals("The main argument is margin pressure.", state.completedBlocks.first().responseText)
+            assertTrue(state.completedBlocks.isEmpty())
+            assertEquals("Stream interrupted", state.errorMessage)
+            assertEquals("The main argument is margin pressure.", state.currentResponseText)
         }
 
     @Test

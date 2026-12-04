@@ -45,13 +45,21 @@ class AskAiViewModel
         private var socketSubscribed = false
         private var timeoutJob: Job? = null
         private var streamingTimeoutJob: Job? = null
+        private var modelFetchGeneration = 0
+        private var selectionGeneration = 0
+        private var requestModel = AskAiProvider.ANTHROPIC
+        private var initializedScope: Pair<String?, String?>? = null
 
         fun initialize(
             storyHash: String,
             storyTitle: String,
         ) {
             val currentStory = _uiState.value.story
-            if (currentStory?.storyHash == storyHash) return
+            val scope = prefsRepo.getCustomServer() to prefsRepo.getUserName()
+            if (currentStory?.storyHash == storyHash && initializedScope == scope) return
+            initializedScope = scope
+            timeoutJob?.cancel()
+            streamingTimeoutJob?.cancel()
 
             conversationHistory.clear()
             pendingHistoryQuestion = null
@@ -67,15 +75,20 @@ class AskAiViewModel
             prefsRepo.getUserName()?.let { socketClient.connect(username = it) }
             val server = prefsRepo.getCustomServer()
             val user = prefsRepo.getUserName()
+            val fetchGeneration = ++modelFetchGeneration
+            val initialSelectionGeneration = selectionGeneration
             viewModelScope.launch {
                 val models = try {
                     withContext(ioDispatcher) { askAiApi.getModels() }
                 } catch (_: Exception) {
                     null
                 } ?: return@launch
-                if (prefsRepo.getCustomServer() != server || prefsRepo.getUserName() != user) return@launch
+                if (prefsRepo.getCustomServer() != server || prefsRepo.getUserName() != user ||
+                    fetchGeneration != modelFetchGeneration) return@launch
                 val saved = prefsRepo.getAskAiModel()
-                val selected = models.firstOrNull { it.rawValue == saved }
+                val current = _uiState.value.selectedModel.rawValue
+                val selected = models.firstOrNull { selectionGeneration != initialSelectionGeneration && it.rawValue == current }
+                    ?: models.firstOrNull { it.rawValue == saved }
                     ?: models.firstOrNull { it.isDefault }
                     ?: models.firstOrNull()
                 _uiState.update {
@@ -90,6 +103,7 @@ class AskAiViewModel
         }
 
         fun selectModel(model: AskAiProvider) {
+            selectionGeneration++
             prefsRepo.setAskAiModel(model.rawValue)
             _uiState.update { it.copy(selectedModel = model) }
             if (model.warmup) warmup(model)
@@ -282,7 +296,7 @@ class AskAiViewModel
             val block =
                 AskAiResponseBlock(
                     questionText = state.currentQuestionText,
-                    model = state.selectedModel,
+                    model = requestModel,
                     responseText = state.currentResponseText,
                     isFollowUp = state.completedBlocks.isNotEmpty(),
                 )
@@ -329,16 +343,12 @@ class AskAiViewModel
                     val state = _uiState.value
                     if (!state.isStreaming) return@launch
 
-                    if (state.currentResponseText.isNotBlank()) {
-                        completeCurrentResponse()
-                    } else {
-                        pendingHistoryQuestion = null
-                        _uiState.update {
-                            it.copy(
-                                isStreaming = false,
-                                errorMessage = "Stream interrupted",
-                            )
-                        }
+                    pendingHistoryQuestion = null
+                    _uiState.update {
+                        it.copy(
+                            isStreaming = false,
+                            errorMessage = "Stream interrupted",
+                        )
                     }
                 }
         }
@@ -361,6 +371,7 @@ class AskAiViewModel
 
             val requestId = UUID.randomUUID().toString()
             val selectedModel = _uiState.value.selectedModel
+            requestModel = selectedModel
             val requestConversationHistory =
                 if (conversationHistory.isNotEmpty()) {
                     val userMessage = AskAiMessage(role = "user", content = questionText)

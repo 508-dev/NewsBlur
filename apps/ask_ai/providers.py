@@ -516,6 +516,7 @@ OPTIONAL_MODEL_SETTINGS = (
     "extra_body",
     "max_tokens_parameter",
     "max_tokens_multiplier",
+    "warmup",
 )
 
 
@@ -696,7 +697,11 @@ def get_models_for_frontend() -> list:
 def get_available_models() -> list:
     """Return public model details only for providers configured on this server."""
     return [
-        entry
+        {
+            **entry,
+            "warmup": MODELS[entry["key"]].get("warmup") is True
+            and MODELS[entry["key"]]["provider_class"] is OpenAICompatibleProvider,
+        }
         for entry in get_models_for_frontend()
         if MODELS[entry["key"]]["provider_class"](MODELS[entry["key"]]).is_configured()
     ]

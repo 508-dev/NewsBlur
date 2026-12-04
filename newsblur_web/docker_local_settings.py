@@ -170,6 +170,7 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 #     "extra_body": {"top_k": 40},  # optional request fields
 #     "max_tokens_parameter": "max_tokens",  # optional non-streaming token limit field
 #     "max_tokens_multiplier": 1,  # optional, work around thinking tokens included in max_tokens
+#     "warmup": True,  # optional: allow speculative warm-up when a mobile client selects this model
 # }
 # ASK_AI_MODELS = {"local": LOCAL_MODEL}
 # Route unavailable mobile model choices to the configured default.
