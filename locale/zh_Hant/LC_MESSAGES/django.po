@@ -5561,6 +5561,9 @@ msgstr "此使用者名稱尚未註冊。請再試一次。"
 msgid "The AI model made too many tool calls. Please try again."
 msgstr ""
 
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "部落格"
 

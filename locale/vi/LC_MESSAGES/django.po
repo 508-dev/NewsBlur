@@ -6013,6 +6013,9 @@ msgstr "Tên người dùng này chưa được đăng ký. Vui lòng thử lạ
 msgid "The AI model made too many tool calls. Please try again."
 msgstr ""
 
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "Blog"
 

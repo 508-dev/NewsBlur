@@ -6041,6 +6041,9 @@ msgstr "यह उपयोगकर्ता नाम पंजीकृत �
 msgid "The AI model made too many tool calls. Please try again."
 msgstr ""
 
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "ब्लॉग"
 
