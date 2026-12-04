@@ -175,6 +175,20 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
 
+# --- T2: local embeddings ---
+# EMBEDDINGS_BACKEND = "openai_compatible"
+# EMBEDDINGS_MODEL = "qwen3-embedding-cpu:0.6b"
+# EMBEDDINGS_BASE_URL = "http://ollama.internal:11434/v1"
+# EMBEDDINGS_API_KEY = "local"
+# EMBEDDINGS_DIMS = 1024
+# EMBEDDINGS_MAX_INPUT_TOKENS = 8192
+# EMBEDDINGS_QUERY_PREFIX = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
+# EMBEDDINGS_DOCUMENT_PREFIX = ""
+# EMBEDDINGS_SPACE_ID = "qwen3-embedding-cpu-0.6b-v1"
+# EMBEDDINGS_STORY_INDEX = "discover-stories-local-v1"
+# EMBEDDINGS_FEED_INDEX = "discover-feeds-local-v1"
+# EMBEDDINGS_SINGLE_SUBSCRIBER = True
+
 # ===========
 # = Logging =
 # ===========
@@ -213,16 +227,3 @@ IMAGES_SECRET_KEY = "0000000000000000000000000000000"
 # APNS settings for token-based authentication
 APNS_TEAM_ID = "XXXXXXXXXX"  # Apple Developer Team ID (10 characters)
 APNS_KEY_ID = "XXXXXXXXXX"  # APNS Key ID (10 characters)
-# --- T2: local embeddings ---
-# EMBEDDINGS_BACKEND = "openai_compatible"
-# EMBEDDINGS_MODEL = "qwen3-embedding-cpu:0.6b"
-# EMBEDDINGS_BASE_URL = "http://ollama.internal:11434/v1"
-# EMBEDDINGS_API_KEY = "local"
-# EMBEDDINGS_DIMS = 1024
-# EMBEDDINGS_MAX_INPUT_TOKENS = 8192
-# EMBEDDINGS_QUERY_PREFIX = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
-# EMBEDDINGS_DOCUMENT_PREFIX = ""
-# EMBEDDINGS_SPACE_ID = "qwen3-embedding-cpu-0.6b-v1"
-# EMBEDDINGS_STORY_INDEX = "discover-stories-local-v1"
-# EMBEDDINGS_FEED_INDEX = "discover-feeds-local-v1"
-# EMBEDDINGS_SINGLE_SUBSCRIBER = True

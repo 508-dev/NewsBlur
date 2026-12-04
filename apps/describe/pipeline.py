@@ -617,7 +617,7 @@ class DescribeFeedSearch:
 
     def embed(self, text):
         """Embed a search phrase with the same model that indexed the feeds."""
-        if settings.EMBEDDINGS_BACKEND != "openai":
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
             from apps.search.embeddings import embed_text
 
             try:

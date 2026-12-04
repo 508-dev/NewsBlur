@@ -1,7 +1,8 @@
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 
 from apps.search.embeddings import EmbeddingSpaceMismatch, embed_text, embedding_fingerprint, validate_index
@@ -49,8 +50,6 @@ class Test_EmbeddingBackend(SimpleTestCase):
         EMBEDDINGS_SPACE_ID="space-a",
     )
     def test_stale_worker_refuses_same_dimension_new_model(self):
-        from unittest.mock import MagicMock
-
         client = MagicMock()
         client.indices.get_mapping.return_value = {
             "index": {
@@ -64,3 +63,82 @@ class Test_EmbeddingBackend(SimpleTestCase):
         with override_settings(EMBEDDINGS_MODEL="model-b"):
             with self.assertRaises(EmbeddingSpaceMismatch):
                 validate_index(client, "index", 3)
+
+    @override_settings(
+        EMBEDDINGS_BACKEND="openai_compatible",
+        EMBEDDINGS_MODEL="new-model",
+        EMBEDDINGS_DIMS=3,
+        EMBEDDINGS_SPACE_ID="new-space",
+    )
+    def test_stale_worker_cannot_write_to_new_index(self):
+        from apps.search.models import DiscoverStory
+
+        client = MagicMock()
+        client.indices.get_mapping.return_value = {
+            "index": {
+                "mappings": {
+                    "properties": {"content_vector": {"dims": 3}},
+                    "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                }
+            }
+        }
+        with override_settings(EMBEDDINGS_MODEL="old-model", EMBEDDINGS_SPACE_ID="old-space"):
+            with patch.object(DiscoverStory, "ES", return_value=client), patch.object(
+                DiscoverStory, "create_elasticsearch_mapping"
+            ):
+                with self.assertRaises(EmbeddingSpaceMismatch):
+                    DiscoverStory.index("1:abc", 1, "2026-01-01", [1.0, 0.0, 0.0])
+                client.create.assert_not_called()
+
+    @override_settings(EMBEDDINGS_BACKEND="openai", OPENAI_API_KEY="test-key")
+    def test_default_story_uses_original_openai_model_and_projection(self):
+        from apps.search.models import DiscoverStory
+
+        story = MagicMock(
+            story_title="Title",
+            story_tags=[],
+            story_original_content_z=None,
+            story_content_z=None,
+            story_content="Content",
+        )
+        response = SimpleNamespace(
+            data=[SimpleNamespace(embedding=[1.0] * 1536)], usage=SimpleNamespace(total_tokens=2)
+        )
+        with patch("apps.rss_feeds.models.MStory.objects") as objects, patch(
+            "apps.search.models.setup_openai_model"
+        ) as tokenizer, patch("apps.search.models.OpenAI") as client, patch(
+            "apps.search.models.project_vector"
+        ) as projection, patch(
+            "apps.search.models.LLMCostTracker.record_embedding"
+        ):
+            objects.get.return_value = story
+            tokenizer.return_value.encode.return_value = [1, 2]
+            tokenizer.return_value.decode.return_value = "title content"
+            client.return_value.embeddings.create.return_value = response
+            projection.return_value.tolist.return_value = [0.5] * 256
+            self.assertEqual(len(DiscoverStory.generate_story_content_vector("1:abc")), 256)
+            client.return_value.embeddings.create.assert_called_once_with(
+                model="text-embedding-3-small", input="title content"
+            )
+            projection.assert_called_once_with(response.data[0].embedding)
+
+    def test_rebuild_refuses_to_run_without_stopped_workers(self):
+        from apps.search.management.commands.rebuild_embeddings import Command
+
+        with self.assertRaisesMessage(CommandError, "Stop discover indexing workers"):
+            Command().handle(workers_stopped=False)
+
+    @override_settings(DEBUG=False)
+    def test_single_subscriber_feed_requires_opt_in(self):
+        from apps.rss_feeds.models import Feed
+        from apps.search.models import SearchFeed
+
+        feed = Feed(pk=42, num_subscribers=1, feed_title="Example", feed_address="https://example.org/feed")
+        with patch.object(SearchFeed, "generate_feed_content_vector", return_value=[1.0]), patch.object(
+            SearchFeed, "index"
+        ) as index:
+            feed.index_feed_for_search()
+            index.assert_not_called()
+            with override_settings(EMBEDDINGS_SINGLE_SUBSCRIBER=True):
+                feed.index_feed_for_search()
+            index.assert_called_once()

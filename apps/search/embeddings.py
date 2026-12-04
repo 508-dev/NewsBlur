@@ -17,13 +17,13 @@ class EmbeddingSpaceMismatch(ImproperlyConfigured):
 
 def embedding_fingerprint():
     values = [
-        settings.EMBEDDINGS_BACKEND,
-        settings.EMBEDDINGS_MODEL,
-        settings.EMBEDDINGS_DIMS,
-        settings.EMBEDDINGS_SPACE_ID,
-        settings.EMBEDDINGS_QUERY_PREFIX,
-        settings.EMBEDDINGS_DOCUMENT_PREFIX,
-        settings.EMBEDDINGS_MAX_INPUT_TOKENS,
+        getattr(settings, "EMBEDDINGS_BACKEND", "openai"),
+        getattr(settings, "EMBEDDINGS_MODEL", "text-embedding-3-small"),
+        getattr(settings, "EMBEDDINGS_DIMS", 1536),
+        getattr(settings, "EMBEDDINGS_SPACE_ID", "openai-text-embedding-3-small-v1"),
+        getattr(settings, "EMBEDDINGS_QUERY_PREFIX", ""),
+        getattr(settings, "EMBEDDINGS_DOCUMENT_PREFIX", ""),
+        getattr(settings, "EMBEDDINGS_MAX_INPUT_TOKENS", 8191),
     ]
     return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
 
@@ -36,13 +36,14 @@ def validate_index(client, index, dims):
     actual_dims = mapping.get("properties", {}).get("content_vector", {}).get("dims")
     fingerprint = mapping.get("_meta", {}).get("embedding_fingerprint")
     legacy = (
-        settings.EMBEDDINGS_BACKEND == "openai"
-        and settings.EMBEDDINGS_MODEL == "text-embedding-3-small"
-        and settings.EMBEDDINGS_DIMS == 1536
-        and settings.EMBEDDINGS_SPACE_ID == "openai-text-embedding-3-small-v1"
-        and not settings.EMBEDDINGS_QUERY_PREFIX
-        and not settings.EMBEDDINGS_DOCUMENT_PREFIX
-        and settings.EMBEDDINGS_MAX_INPUT_TOKENS == 8191
+        getattr(settings, "EMBEDDINGS_BACKEND", "openai") == "openai"
+        and getattr(settings, "EMBEDDINGS_MODEL", "text-embedding-3-small") == "text-embedding-3-small"
+        and getattr(settings, "EMBEDDINGS_DIMS", 1536) == 1536
+        and getattr(settings, "EMBEDDINGS_SPACE_ID", "openai-text-embedding-3-small-v1")
+        == "openai-text-embedding-3-small-v1"
+        and not getattr(settings, "EMBEDDINGS_QUERY_PREFIX", "")
+        and not getattr(settings, "EMBEDDINGS_DOCUMENT_PREFIX", "")
+        and getattr(settings, "EMBEDDINGS_MAX_INPUT_TOKENS", 8191) == 8191
     )
     if actual_dims != dims or (
         fingerprint != embedding_fingerprint() and not (legacy and fingerprint is None)
@@ -73,7 +74,7 @@ def embed_text(text, *, role, feature, metadata=None, user_id=None, request_id=N
             settings, "EMBEDDINGS_QUERY_PREFIX" if role == "query" else "EMBEDDINGS_DOCUMENT_PREFIX", ""
         )
         # apps/search/embeddings.py: bound UTF-8 bytes conservatively, including the prefix.
-        limit = settings.EMBEDDINGS_MAX_INPUT_TOKENS - len(prefix.encode("utf-8")) - 16
+        limit = getattr(settings, "EMBEDDINGS_MAX_INPUT_TOKENS", 8191) - len(prefix.encode("utf-8")) - 16
         if limit <= 0:
             raise ImproperlyConfigured("Embedding prefix exceeds the configured context limit")
         text = text.encode("utf-8")[:limit].decode("utf-8", errors="ignore")

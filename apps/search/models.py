@@ -933,11 +933,15 @@ class DiscoverStory:
 
     @classmethod
     def index_name(cls):
-        return settings.EMBEDDINGS_STORY_INDEX or "%s-index" % cls.name
+        return getattr(settings, "EMBEDDINGS_STORY_INDEX", None) or "%s-index" % cls.name
 
     @classmethod
     def vector_dims(cls):
-        return 256 if settings.EMBEDDINGS_BACKEND == "openai" else settings.EMBEDDINGS_DIMS
+        return (
+            256
+            if getattr(settings, "EMBEDDINGS_BACKEND", "openai") == "openai"
+            else getattr(settings, "EMBEDDINGS_DIMS", 1536)
+        )
 
     @classmethod
     def validate_vector_index(cls):
@@ -1051,6 +1055,7 @@ class DiscoverStory:
 
     @classmethod
     def remove(cls, story_hash):
+        cls.validate_vector_index()
         if not cls.ES().exists(index=cls.index_name(), id=story_hash, doc_type=cls.doc_type()):
             return
 
@@ -1195,7 +1200,7 @@ class DiscoverStory:
         # Remove extra whitespace
         story_text = " ".join(story_text.split())
 
-        if settings.EMBEDDINGS_BACKEND != "openai":
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
             return embed_text(
                 story_text,
                 role="document",
@@ -1313,11 +1318,11 @@ class SearchFeed:
     @classmethod
     def index_name(cls):
         # feeds-index
-        return settings.EMBEDDINGS_FEED_INDEX or "%s-index" % cls.name
+        return getattr(settings, "EMBEDDINGS_FEED_INDEX", None) or "%s-index" % cls.name
 
     @classmethod
     def validate_vector_index(cls):
-        validate_index(cls.ES(), cls.index_name(), settings.EMBEDDINGS_DIMS)
+        validate_index(cls.ES(), cls.index_name(), getattr(settings, "EMBEDDINGS_DIMS", 1536))
 
     @classmethod
     def doc_type(cls):
@@ -1395,7 +1400,7 @@ class SearchFeed:
             },
             "content_vector": {
                 "type": "dense_vector",
-                "dims": settings.EMBEDDINGS_DIMS,
+                "dims": getattr(settings, "EMBEDDINGS_DIMS", 1536),
             },
         }
         cls.ES().indices.put_mapping(
@@ -1408,7 +1413,7 @@ class SearchFeed:
         cls.ES().indices.flush(cls.index_name())
 
     @classmethod
-    def index(cls, feed_id, title, address, link, num_subscribers, content_vector):
+    def index(cls, feed_id, title, address, link, num_subscribers, content_vector, replace=False):
         cls.validate_vector_index()
         doc = {
             "feed_id": feed_id,
@@ -1419,7 +1424,12 @@ class SearchFeed:
             "content_vector": content_vector,
         }
         try:
-            cls.ES().create(index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type(), ignore=409)
+            if replace:
+                cls.ES().index(index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type())
+            else:
+                cls.ES().create(
+                    index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type(), ignore=409
+                )
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for feed indexing: {e}")
 
@@ -1441,6 +1451,7 @@ class SearchFeed:
         - Wildcard matching on link
         - function_score to boost results by subscriber count while preserving relevance
         """
+        cls.validate_vector_index()
         # Escape all Elasticsearch query_string reserved characters
         escaped_text = re.sub(r'([+\-=&|!(){}\[\]^"~*?:\\/])', r"\\\1", text)
 
@@ -1602,7 +1613,7 @@ class SearchFeed:
             # half only refines the text results gathered above. Cap the embedding call
             # instead of using the client defaults (600s read timeout, two retries), which
             # leave a typeahead request hanging when OpenAI is slow or unreachable.
-            if settings.EMBEDDINGS_BACKEND != "openai":
+            if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
                 query_vector = embed_text(
                     text.lower(),
                     role="query",
@@ -1818,7 +1829,7 @@ class SearchFeed:
         # Remove extra whitespace
         text = " ".join(text.split())
 
-        if settings.EMBEDDINGS_BACKEND != "openai":
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
             return embed_text(
                 text, role="document", feature="search_feed_embedding", metadata={"feed_id": feed_id}
             )
@@ -1863,7 +1874,7 @@ class SearchFeed:
         if not text.strip():
             return None
 
-        if settings.EMBEDDINGS_BACKEND != "openai":
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
             return embed_text(text, role="document", feature=feature, metadata=metadata)
 
         model_name = "text-embedding-3-small"
