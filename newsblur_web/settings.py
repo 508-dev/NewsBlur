@@ -46,6 +46,20 @@ from sentry_sdk.integrations.redis import RedisIntegration
 
 from utils.mongo_command_monitor import MongoCommandLogger
 
+# --- T2: local embeddings ---
+EMBEDDINGS_BACKEND = "openai"
+EMBEDDINGS_MODEL = "text-embedding-3-small"
+EMBEDDINGS_BASE_URL = None
+EMBEDDINGS_API_KEY = None
+EMBEDDINGS_DIMS = 1536
+EMBEDDINGS_MAX_INPUT_TOKENS = 8191
+EMBEDDINGS_QUERY_PREFIX = ""
+EMBEDDINGS_DOCUMENT_PREFIX = ""
+EMBEDDINGS_SPACE_ID = "openai-text-embedding-3-small-v1"
+EMBEDDINGS_STORY_INDEX = None
+EMBEDDINGS_FEED_INDEX = None
+EMBEDDINGS_SINGLE_SUBSCRIBER = False
+
 # ===================
 # = Server Settings =
 # ===================
