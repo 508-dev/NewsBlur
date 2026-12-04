@@ -8,6 +8,7 @@
 log    = require './log.js'
 fs     = require 'fs'
 path   = require 'path'
+crypto = require 'crypto'
 
 ELEVENLABS_STREAM_URL = "https://api.elevenlabs.io/v1/text-to-speech"
 LOCK_SECONDS = 90
@@ -54,7 +55,9 @@ mp3_duration_seconds = (buffer) ->
     offset = 0
     if buffer.length >= 10 and buffer.toString('ascii', 0, 3) is 'ID3'
         size = ((buffer[6] & 0x7f) << 21) | ((buffer[7] & 0x7f) << 14) | ((buffer[8] & 0x7f) << 7) | (buffer[9] & 0x7f)
-        offset = 10 + size
+        # ID3v2.4 flag bit 0x10 marks a 10-byte footer appended after the tag body.
+        footer = (buffer[5] & 0x10) isnt 0
+        offset = (if footer then 20 else 10) + size
     total_samples = 0
     sample_rate = 0
     while offset + 4 <= buffer.length
@@ -66,7 +69,8 @@ mp3_duration_seconds = (buffer) ->
         bitrate_index = (buffer[offset + 2] >> 4) & 0x0f
         sample_index = (buffer[offset + 2] >> 2) & 0x03
         padding = (buffer[offset + 2] >> 1) & 0x01
-        break unless layer is 1 and bitrate_index not in [0, 15]
+        # Reject reserved MPEG version 1, reserved sample-rate index 3, non-Layer-III and free/invalid bitrates.
+        break unless layer is 1 and version isnt 1 and sample_index isnt 3 and bitrate_index not in [0, 15]
         if version is 3
             bitrate = BITRATES_V1[bitrate_index] * 1000
             sample_rate = SAMPLE_RATES_V1[sample_index]
@@ -81,7 +85,9 @@ mp3_duration_seconds = (buffer) ->
         total_samples += samples
         offset += frame_length
     return 0 if sample_rate is 0
-    total_samples / sample_rate
+    duration = total_samples / sample_rate
+    return 0 unless isFinite(duration) and duration > 0
+    duration
 
 # node/newsblur.coffee calls listen(app). node/tests/listen_stream.test.js also passes a fake redis_client, fetch
 # and timing so the handler runs without Redis, ElevenLabs or S3.
@@ -97,19 +103,34 @@ listen = (app, options = {}) =>
     REDIS_PORT = if ENV_DOCKER then 6579 else 6383
     API_KEY = process.env.ELEVENLABS_API_KEY
     # Local speech backend (T4): an OpenAI-compatible /v1/audio/speech server instead of ElevenLabs, and
-    # optionally a filesystem cache instead of S3. Unset, everything behaves as before.
+    # optionally a filesystem cache instead of S3. Unset, everything behaves as before. The job Django
+    # hands over carries the authoritative provider and storage mode; the node's own env must agree with
+    # them or generation fails closed (X4: never send story text to a server it wasn't configured for).
     TTS_PROVIDER = process.env.LISTEN_TTS_PROVIDER or 'elevenlabs'
     TTS_BASE_URL = process.env.LISTEN_TTS_BASE_URL
     TTS_API_KEY = process.env.LISTEN_TTS_API_KEY
-    STORAGE = process.env.LISTEN_STORAGE or 's3'
     LOCAL_DIR = process.env.LISTEN_LOCAL_DIR or 'listen_audio'
     LOCAL_TTL_SECONDS = Number(process.env.LISTEN_LOCAL_TTL_SECONDS) or null
+    # The secret for verifying locally cached audio URLs, shared with Django (settings.SECRET_KEY).
+    DJANGO_SECRET_KEY = process.env.DJANGO_SECRET_KEY
+    is_elevenlabs = TTS_PROVIDER is 'elevenlabs'
     is_local_tts = TTS_PROVIDER is 'openai_compatible'
-    is_local_storage = STORAGE is 'local'
 
     log.debug "Starting NewsBlur Listen stream server..."
-    if not API_KEY and not is_local_tts
+    if not API_KEY and is_elevenlabs
         log.debug "Listen: ELEVENLABS_API_KEY isn't set in node/.env, so uncached segments will fail"
+
+    # A job is generated only when its provider matches the node's own configured provider, and that
+    # provider has what it needs (an ElevenLabs key, or a local base URL). Any mismatch or an unknown node
+    # provider fails closed rather than sending story text somewhere it wasn't configured for (X4).
+    can_generate = (job) ->
+        if is_elevenlabs
+            return false unless API_KEY
+            return job.provider is 'elevenlabs'
+        if is_local_tts
+            return false unless TTS_BASE_URL
+            return job.provider is 'openai_compatible'
+        false
 
     timing = Object.assign {}, DEFAULT_TIMING, options.timing
     http_fetch = options.fetch or fetch
@@ -198,7 +219,7 @@ listen = (app, options = {}) =>
         null
 
     request_speech = (job, voice_id, signal) ->
-        if is_local_tts
+        if job.provider is 'openai_compatible'
             # OpenAI-compatible /v1/audio/speech (speaches, Kokoro-FastAPI). The voice id is the local voice
             # name (e.g. "af_heart") and the model id is the server's model (e.g. "speaches-ai/Kokoro-82M-v1.0-ONNX").
             body =
@@ -245,7 +266,7 @@ listen = (app, options = {}) =>
         response = await watchdog.wait request_speech(job, voice_id, watchdog.signal), timing.speech_response_ms
         return { response, voice_id, used_fallback: false } if response.ok
         # The local backend has no library-voice refusal to fall back from.
-        return { response, voice_id, detail: '', used_fallback: false } if is_local_tts
+        return { response, voice_id, detail: '', used_fallback: false } if job.provider is 'openai_compatible'
         detail = await watchdog.wait response.text(), timing.speech_response_ms
         if is_library_refusal(response.status, detail) and job.fallback_voice_id and not job.is_premade_voice
             log.debug "Listen: library voice #{voice_id} refused (#{response.status}), using #{job.fallback_voice_id}"
@@ -289,9 +310,14 @@ listen = (app, options = {}) =>
     upload = (job, chunks) ->
         audio = Buffer.concat chunks
         return if audio.length == 0
-        if is_local_storage then await upload_local job, audio else await upload_s3 job, audio
+        # Duration follows the provider: ElevenLabs' fixed 64kbps, or the actual MP3 frames for the local backend.
+        duration = if job.provider is 'elevenlabs'
+            Math.round(audio.length / BYTES_PER_SECOND * 100) / 100
+        else
+            Math.round(mp3_duration_seconds(audio) * 100) / 100
+        if job.storage is 'local' then await upload_local job, audio, duration else await upload_s3 job, audio, duration
 
-    upload_s3 = (job, audio) ->
+    upload_s3 = (job, audio, duration) ->
         watchdog = start_watchdog 'S3', timing.s3_upload_ms
         try
             response = await watchdog.wait http_fetch(job.s3_put_url,
@@ -309,20 +335,23 @@ listen = (app, options = {}) =>
             log.debug "Listen: S3 upload failed (#{response.status}) for #{job.cache_key}"
             return
         marker = JSON.stringify
-            duration: Math.round(audio.length / BYTES_PER_SECOND * 100) / 100
+            duration: duration
             bytes: audio.length
         await redis_set "listen:cached:#{job.cache_key}", marker, 'EX', CACHED_MARKER_SECONDS
 
     # Writes a generated segment to the node server's local filesystem (LISTEN_LOCAL_DIR) and marks it cached.
-    # Duration comes from the actual MP3, not the ElevenLabs 64kbps BYTES_PER_SECOND constant.
-    upload_local = (job, audio) ->
+    # The write is atomic: a temp file in the same directory is renamed over the final name, so a concurrent
+    # read never sees partial bytes.
+    upload_local = (job, audio, duration) ->
         try
             await fs.promises.mkdir LOCAL_DIR, { recursive: true }
+            tmp = path.join LOCAL_DIR, "#{job.cache_key}.#{process.pid}.tmp"
             file = path.join LOCAL_DIR, "#{job.cache_key}.mp3"
-            await fs.promises.writeFile file, audio
+            await fs.promises.writeFile tmp, audio
+            await fs.promises.rename tmp, file
             await sweep_local()
             marker = JSON.stringify
-                duration: Math.round(mp3_duration_seconds(audio) * 100) / 100
+                duration: duration
                 bytes: audio.length
             await redis_set "listen:cached:#{job.cache_key}", marker, 'EX', CACHED_MARKER_SECONDS
         catch err
@@ -330,7 +359,8 @@ listen = (app, options = {}) =>
             return
 
     # Optional, off-by-default cleanup of locally cached audio. Only runs when LISTEN_LOCAL_TTL_SECONDS is
-    # set, and only deletes the .mp3 files the node server itself wrote to LISTEN_LOCAL_DIR.
+    # set, and only deletes the .mp3 files the node server itself wrote to LISTEN_LOCAL_DIR, together with
+    # their Redis cached markers so a deleted file never leaves a persistent 404.
     sweep_local = ->
         return unless LOCAL_TTL_SECONDS
         try
@@ -341,7 +371,9 @@ listen = (app, options = {}) =>
                 file = path.join LOCAL_DIR, name
                 try
                     stat = await fs.promises.stat file
-                    await fs.promises.unlink file if now - stat.mtimeMs > LOCAL_TTL_SECONDS * 1000
+                    continue unless now - stat.mtimeMs > LOCAL_TTL_SECONDS * 1000
+                    await fs.promises.unlink file
+                    await redis_del "listen:cached:#{name.slice(0, -4)}"
                 catch err
                     # another process may have removed or locked the file; ignore
         catch err
@@ -391,7 +423,9 @@ listen = (app, options = {}) =>
             if req.method == 'HEAD'
                 res.writeHead 200, { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'none' }
                 return res.end()
-            return res.status(503).json(error: "Listen isn't configured") unless API_KEY or is_local_tts
+            unless can_generate(job)
+                log.debug "Listen: refusing job #{job_id}, provider #{job.provider} doesn't match configured #{TTS_PROVIDER}"
+                return res.status(503).json(error: "Listen isn't configured")
 
             claim = await claim_segment job_id, job.cache_key
             return res.redirect 302, job.s3_get_url if claim == 'cached'
@@ -412,14 +446,26 @@ listen = (app, options = {}) =>
             if res.headersSent then res.destroy() else res.status(500).json(error: "Listen stream failed")
 
     # Locally cached audio (LISTEN_STORAGE=local). Players are redirected here once a segment is cached, so
-    # audio bytes still never pass through Django (node/listen.coffee).
+    # audio bytes still never pass through Django. The URL is HMAC-signed and expiring (apps/listen/storage.py
+    # segment_url), so a leaked, expired or forged URL is refused. Requires DJANGO_SECRET_KEY in node/.env,
+    # set to the same value as Django's SECRET_KEY.
     app.get /^\/listen\/audio\/([a-f0-9]{40})\.mp3$/, (req, res) =>
-        file = path.join LOCAL_DIR, "#{req.params[0]}.mp3"
+        key = req.params[0]
+        q = req.query or {}
+        expires = Number(q.expires)
+        sig = q.sig or ''
+        if DJANGO_SECRET_KEY
+            expected = crypto.createHmac('sha256', DJANGO_SECRET_KEY).update("#{key}:#{expires}").digest('hex')
+            valid = /^[a-f0-9]{64}$/.test(sig) and expires > Date.now() / 1000 and crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected, 'hex'))
+        else
+            valid = false
+        return res.status(403).json(error: "Unknown or expired audio") unless valid
+        file = path.join LOCAL_DIR, "#{key}.mp3"
         try
             audio = await fs.promises.readFile file
         catch err
             return res.status(404).json(error: "Unknown or expired audio")
-        res.writeHead 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000', 'Accept-Ranges': 'none' }
+        res.writeHead 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private', 'Accept-Ranges': 'none' }
         res.write audio
         res.end()
 
