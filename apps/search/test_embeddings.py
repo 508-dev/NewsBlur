@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, override_settings
 
-from apps.search.embeddings import embed_text
+from apps.search.embeddings import EmbeddingSpaceMismatch, embed_text, embedding_fingerprint, validate_index
 
 
 class Test_EmbeddingBackend(SimpleTestCase):
@@ -41,3 +41,26 @@ class Test_EmbeddingBackend(SimpleTestCase):
             with self.assertRaises(ImproperlyConfigured):
                 embed_text("private", role="query", feature="test")
             client.assert_not_called()
+
+    @override_settings(
+        EMBEDDINGS_BACKEND="openai_compatible",
+        EMBEDDINGS_MODEL="model-a",
+        EMBEDDINGS_DIMS=3,
+        EMBEDDINGS_SPACE_ID="space-a",
+    )
+    def test_stale_worker_refuses_same_dimension_new_model(self):
+        from unittest.mock import MagicMock
+
+        client = MagicMock()
+        client.indices.get_mapping.return_value = {
+            "index": {
+                "mappings": {
+                    "properties": {"content_vector": {"dims": 3}},
+                    "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                }
+            }
+        }
+        validate_index(client, "index", 3)
+        with override_settings(EMBEDDINGS_MODEL="model-b"):
+            with self.assertRaises(EmbeddingSpaceMismatch):
+                validate_index(client, "index", 3)

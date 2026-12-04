@@ -1,5 +1,7 @@
 """Embedding requests shared by search and Describe in apps/describe/pipeline.py."""
 
+import hashlib
+import json
 import math
 
 from django.conf import settings
@@ -7,6 +9,47 @@ from django.core.exceptions import ImproperlyConfigured
 from openai import OpenAI
 
 from utils.llm_costs import LLMCostTracker
+
+
+class EmbeddingSpaceMismatch(ImproperlyConfigured):
+    """An index cannot safely be used with the configured embedding space."""
+
+
+def embedding_fingerprint():
+    values = [
+        settings.EMBEDDINGS_BACKEND,
+        settings.EMBEDDINGS_MODEL,
+        settings.EMBEDDINGS_DIMS,
+        settings.EMBEDDINGS_SPACE_ID,
+        settings.EMBEDDINGS_QUERY_PREFIX,
+        settings.EMBEDDINGS_DOCUMENT_PREFIX,
+        settings.EMBEDDINGS_MAX_INPUT_TOKENS,
+    ]
+    return hashlib.sha256(json.dumps(values, ensure_ascii=False).encode()).hexdigest()
+
+
+def validate_index(client, index, dims):
+    mappings = client.indices.get_mapping(index=index)
+    if len(mappings) != 1:
+        raise EmbeddingSpaceMismatch("Embedding index must resolve to exactly one index")
+    mapping = next(iter(mappings.values()))["mappings"]
+    actual_dims = mapping.get("properties", {}).get("content_vector", {}).get("dims")
+    fingerprint = mapping.get("_meta", {}).get("embedding_fingerprint")
+    legacy = (
+        settings.EMBEDDINGS_BACKEND == "openai"
+        and settings.EMBEDDINGS_MODEL == "text-embedding-3-small"
+        and settings.EMBEDDINGS_DIMS == 1536
+        and settings.EMBEDDINGS_SPACE_ID == "openai-text-embedding-3-small-v1"
+        and not settings.EMBEDDINGS_QUERY_PREFIX
+        and not settings.EMBEDDINGS_DOCUMENT_PREFIX
+        and settings.EMBEDDINGS_MAX_INPUT_TOKENS == 8191
+    )
+    if actual_dims != dims or (
+        fingerprint != embedding_fingerprint() and not (legacy and fingerprint is None)
+    ):
+        raise EmbeddingSpaceMismatch(
+            f"Embedding index {index} has incompatible dimensions or fingerprint; rebuild embeddings offline"
+        )
 
 
 def embed_text(text, *, role, feature, metadata=None, user_id=None, request_id=None, timeout=None):

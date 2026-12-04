@@ -617,6 +617,25 @@ class DescribeFeedSearch:
 
     def embed(self, text):
         """Embed a search phrase with the same model that indexed the feeds."""
+        if settings.EMBEDDINGS_BACKEND != "openai":
+            from apps.search.embeddings import embed_text
+
+            try:
+                vector = embed_text(
+                    text.lower()[:2000],
+                    role="query",
+                    feature="describe_query_embedding",
+                    user_id=self.user.pk,
+                    request_id=self.search.request_id,
+                    metadata={"query": text[:100], "search_id": str(self.search.id)},
+                    timeout=20.0,
+                )
+            except OpenAIError as e:
+                self.stats["model_errors"] += 1
+                logging.user(self.user, f"~FBDescribe: ~FRembedding failed~SN for {text[:60]!r}: {e}")
+                return None
+            self.stats["embeddings"] += 1
+            return vector
         client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=20.0, max_retries=1)
         try:
             response = client.embeddings.create(model=EMBEDDING_MODEL, input=text.lower()[:2000])
