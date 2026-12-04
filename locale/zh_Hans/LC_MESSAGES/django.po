@@ -5560,6 +5560,9 @@ msgstr "该文章模式与当前页面上的具体条目绑定，因此永远无
 msgid "That username is not registered. Please try again."
 msgstr "该用户名尚未注册。请重试。"
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "博客"
 

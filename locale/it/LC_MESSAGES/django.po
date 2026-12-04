@@ -6113,6 +6113,9 @@ msgstr ""
 msgid "That username is not registered. Please try again."
 msgstr "Questo nome utente non è registrato. Riprova."
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "Il blog"
 

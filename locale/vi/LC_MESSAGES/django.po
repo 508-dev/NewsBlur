@@ -6010,6 +6010,9 @@ msgstr ""
 msgid "That username is not registered. Please try again."
 msgstr "Tên người dùng này chưa được đăng ký. Vui lòng thử lại."
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "Blog"
 

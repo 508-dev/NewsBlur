@@ -6073,6 +6073,9 @@ msgstr ""
 msgid "That username is not registered. Please try again."
 msgstr "Deze gebruikersnaam is niet geregistreerd. Probeer het opnieuw."
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "De blog"
 

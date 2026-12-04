@@ -5918,6 +5918,9 @@ msgstr "รูปแบบบทความนี้ผูกกับราย
 msgid "That username is not registered. Please try again."
 msgstr "ไม่มีชื่อผู้ใช้นี้ในระบบ โปรดลองอีกครั้ง"
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "บล็อก"
 
