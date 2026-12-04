@@ -1630,7 +1630,10 @@ class DiscoverIndexMixin:
     @classmethod
     def tearDownClass(cls):
         SearchFeed.drop()
-        SearchFeed.index_name = cls.real_index_name
+        # Read the raw classmethod back off the class dict: `cls.real_index_name` would invoke the
+        # classmethod descriptor and hand back a bound method, leaving SearchFeed.index_name bound to
+        # this test class and breaking every later test that resolves the default index name.
+        SearchFeed.index_name = cls.__dict__["real_index_name"]
         super().tearDownClass()
 
     def setUp(self):
