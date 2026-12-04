@@ -901,10 +901,6 @@ S3_LISTEN_BUCKET_NAME = "listen.newsblur.com"
 # = Configurations =
 # ==================
 
-# --- T3a: local task models ---
-# Optional per-feature registry keys. Empty preserves each feature's legacy provider and model.
-AI_FEATURE_MODELS = {}
-
 if DOCKERBUILD:
     from newsblur_web.docker_local_settings import *
 
