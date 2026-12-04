@@ -3,44 +3,45 @@ package com.newsblur.askai
 // AskAiModels.kt: Android's single place to update when AI models change.
 // Raw values are stable vendor keys understood by the backend registry in
 // apps/ask_ai/providers.py — only the display/short names change on upgrades.
-enum class AskAiProvider(
+data class AskAiProvider(
     val rawValue: String,
     val displayName: String,
     val shortName: String,
     val providerName: String,
     val colorHex: Long,
+    val isDefault: Boolean = false,
+    val warmup: Boolean = false,
 ) {
-    ANTHROPIC(
+    companion object {
+    val ANTHROPIC = AskAiProvider(
         rawValue = "anthropic",
         displayName = "Anthropic Claude Sonnet 5.5",
         shortName = "Sonnet 5.5",
         providerName = "anthropic",
         colorHex = 0xFFD9735F,
-    ),
-    OPENAI(
+    )
+    val OPENAI = AskAiProvider(
         rawValue = "openai",
         displayName = "OpenAI GPT-6 Luna",
         shortName = "GPT-6 Luna",
         providerName = "openai",
         colorHex = 0xFF33A673,
-    ),
-    GOOGLE(
+    )
+    val GOOGLE = AskAiProvider(
         rawValue = "google",
         displayName = "Google Gemini 3.8 Flash",
         shortName = "Gemini 3.8",
         providerName = "google",
         colorHex = 0xFF4384F5,
-    ),
-    XAI(
+    )
+    val XAI = AskAiProvider(
         rawValue = "xai",
         displayName = "SpaceXSI Grok 4.7",
         shortName = "Grok 4.7",
         providerName = "xai",
         colorHex = 0xFF171717,
-    ),
-    ;
-
-    companion object {
+    )
+        val entries = listOf(ANTHROPIC, OPENAI, GOOGLE, XAI)
         // Legacy model-specific keys ("opus", "gpt-5.2", ...) saved before
         // keys became vendor slugs (Aug 2026).
         private val legacyKeys =
@@ -135,6 +136,7 @@ data class AskAiStory(
 data class AskAiUiState(
     val story: AskAiStory? = null,
     val selectedModel: AskAiProvider = AskAiProvider.ANTHROPIC,
+    val availableModels: List<AskAiProvider> = AskAiProvider.entries,
     val customQuestion: String = "",
     val completedBlocks: List<AskAiResponseBlock> = emptyList(),
     val currentQuestionId: String = "",

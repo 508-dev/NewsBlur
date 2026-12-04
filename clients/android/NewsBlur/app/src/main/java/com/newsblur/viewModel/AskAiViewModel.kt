@@ -65,6 +65,24 @@ class AskAiViewModel
 
             setupSocketHandlers()
             prefsRepo.getUserName()?.let { socketClient.connect(username = it) }
+            val server = prefsRepo.getCustomServer()
+            val user = prefsRepo.getUserName()
+            viewModelScope.launch {
+                val models = try {
+                    withContext(ioDispatcher) { askAiApi.getModels() }
+                } catch (_: Exception) {
+                    null
+                } ?: return@launch
+                if (prefsRepo.getCustomServer() != server || prefsRepo.getUserName() != user) return@launch
+                val saved = prefsRepo.getAskAiModel()
+                val selected = models.firstOrNull { it.rawValue == saved }
+                    ?: models.firstOrNull { it.isDefault }
+                    ?: models.firstOrNull()
+                _uiState.update {
+                    it.copy(availableModels = models, selectedModel = selected ?: it.selectedModel)
+                }
+                if (selected?.warmup == true) warmup(selected)
+            }
         }
 
         fun updateCustomQuestion(question: String) {
@@ -74,6 +92,17 @@ class AskAiViewModel
         fun selectModel(model: AskAiProvider) {
             prefsRepo.setAskAiModel(model.rawValue)
             _uiState.update { it.copy(selectedModel = model) }
+            if (model.warmup) warmup(model)
+        }
+
+        private fun warmup(model: AskAiProvider) {
+            viewModelScope.launch {
+                try {
+                    withContext(ioDispatcher) { askAiApi.warmup(model.rawValue) }
+                } catch (_: Exception) {
+                    // AskAiViewModel.kt: warm-up is optional and never blocks a question.
+                }
+            }
         }
 
         fun sendQuestion(type: AskAiQuestionType) {
@@ -197,7 +226,6 @@ class AskAiViewModel
             if (!matchesCurrentRequest(payload)) return
 
             _uiState.update { it.copy(errorMessage = null) }
-            startStreamingTimeout()
         }
 
         private fun handleChunk(data: Any?) {
@@ -205,6 +233,7 @@ class AskAiViewModel
             if (!matchesCurrentRequest(payload)) return
 
             val chunk = payload["chunk"] as? String ?: return
+            if (chunk.isNotEmpty()) timeoutJob?.cancel()
             _uiState.update {
                 it.copy(
                     currentResponseText = it.currentResponseText + chunk,
@@ -212,7 +241,7 @@ class AskAiViewModel
                     isStreaming = true,
                 )
             }
-            startStreamingTimeout()
+            if (chunk.isNotEmpty()) startStreamingTimeout()
         }
 
         private fun handleComplete(data: Any?) {
@@ -327,6 +356,7 @@ class AskAiViewModel
             clearCustomQuestion: Boolean,
         ) {
             val story = _uiState.value.story ?: return
+            if (_uiState.value.availableModels.isEmpty()) return
             if (questionId.isBlank() || questionText.isBlank()) return
 
             val requestId = UUID.randomUUID().toString()
@@ -395,7 +425,7 @@ class AskAiViewModel
             private const val EVENT_USAGE = "ask_ai:usage"
             private const val EVENT_ERROR = "ask_ai:error"
 
-            private const val REQUEST_TIMEOUT_MS = 15_000L
+            private const val REQUEST_TIMEOUT_MS = 90_000L
             private const val STREAMING_TIMEOUT_MS = 20_000L
         }
     }
