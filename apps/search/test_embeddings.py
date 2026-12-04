@@ -1,19 +1,32 @@
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import elasticsearch
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 
 from apps.search.embeddings import (
     EmbeddingSpaceMismatch,
+    clear_validated_indexes,
     embed_text,
     embedding_fingerprint,
+    truncate_text,
     validate_index,
+    validate_index_cached,
 )
 
 
 class Test_EmbeddingBackend(SimpleTestCase):
+    def setUp(self):
+        clear_validated_indexes()
+
+    @staticmethod
+    def _connection_error():
+        # elasticsearch.exceptions.ConnectionError.__str__ reads args[1] (error) and args[2]
+        # (info), so build one that logs cleanly the way the client does.
+        return elasticsearch.exceptions.ConnectionError("N/A", "down", OSError("down"))
+
     @override_settings(
         EMBEDDINGS_BACKEND="openai_compatible",
         EMBEDDINGS_BASE_URL="http://embedding.test/v1",
@@ -147,3 +160,105 @@ class Test_EmbeddingBackend(SimpleTestCase):
             with override_settings(EMBEDDINGS_SINGLE_SUBSCRIBER=True):
                 feed.index_feed_for_search()
             index.assert_called_once()
+
+    def test_index_degrades_gracefully_when_es_is_down(self):
+        from apps.search.models import DiscoverStory
+
+        client = MagicMock()
+        client.indices.get_mapping.side_effect = self._connection_error()
+        client.exists.side_effect = self._connection_error()
+        with patch.object(DiscoverStory, "ES", return_value=client), patch.object(
+            DiscoverStory, "create_elasticsearch_mapping"
+        ):
+            self.assertFalse(DiscoverStory.index("1:abc", 1, "2026-01-01", [1.0, 0.0, 0.0]))
+        client.create.assert_not_called()
+
+    def test_vector_query_degrades_gracefully_when_es_is_down(self):
+        from apps.search.models import SearchFeed
+
+        client = MagicMock()
+        client.indices.get_mapping.side_effect = self._connection_error()
+        client.search.side_effect = self._connection_error()
+        with patch.object(SearchFeed, "ES", return_value=client):
+            self.assertEqual(SearchFeed.vector_query([1.0, 0.0, 0.0]), [])
+
+    def test_legacy_default_mapping_without_meta_is_accepted(self):
+        client = MagicMock()
+        client.indices.get_mapping.return_value = {
+            "index": {"mappings": {"properties": {"content_vector": {"dims": 1536}}}}
+            # No _meta: the pre-embedding legacy index.
+        }
+        # Default (unset) config reproduces the OpenAI legacy space, so a _meta-less index passes.
+        validate_index(client, "index", 1536)
+
+    def test_default_index_names_and_story_dims_are_unchanged(self):
+        from apps.search.models import DiscoverStory, SearchFeed
+
+        self.assertEqual(DiscoverStory.index_name(), "discover-stories-openai-index")
+        self.assertEqual(SearchFeed.index_name(), "discover-feeds-openai-index")
+        self.assertEqual(DiscoverStory.vector_dims(), 256)
+        # The feed index keeps the OpenAI 1536-d space: a legacy 1536-d mapping validates.
+        client = MagicMock()
+        client.indices.get_mapping.return_value = {
+            "index": {"mappings": {"properties": {"content_vector": {"dims": 1536}}}}
+        }
+        with patch.object(SearchFeed, "ES", return_value=client):
+            SearchFeed.validate_vector_index()
+
+    @override_settings(EMBEDDINGS_BACKEND="openai_compatible", EMBEDDINGS_MODEL="model-a", EMBEDDINGS_DIMS=3)
+    def test_validate_is_cached_within_ttl(self):
+        client = MagicMock()
+        client.indices.get_mapping.return_value = {
+            "index": {
+                "mappings": {
+                    "properties": {"content_vector": {"dims": 3}},
+                    "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                }
+            }
+        }
+        validate_index_cached(client, "index", 3)
+        validate_index_cached(client, "index", 3)
+        self.assertEqual(client.indices.get_mapping.call_count, 1)
+
+    def test_validate_revalidates_after_config_change(self):
+        client = MagicMock()
+        with override_settings(
+            EMBEDDINGS_BACKEND="openai_compatible", EMBEDDINGS_MODEL="model-a", EMBEDDINGS_DIMS=3
+        ):
+            client.indices.get_mapping.return_value = {
+                "index": {
+                    "mappings": {
+                        "properties": {"content_vector": {"dims": 3}},
+                        "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                    }
+                }
+            }
+            validate_index_cached(client, "index", 3)
+        with override_settings(
+            EMBEDDINGS_BACKEND="openai_compatible", EMBEDDINGS_MODEL="model-b", EMBEDDINGS_DIMS=3
+        ):
+            client.indices.get_mapping.return_value = {
+                "index": {
+                    "mappings": {
+                        "properties": {"content_vector": {"dims": 3}},
+                        "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                    }
+                }
+            }
+            validate_index_cached(client, "index", 3)
+        self.assertEqual(client.indices.get_mapping.call_count, 2)
+
+    @override_settings(EMBEDDINGS_BACKEND="openai_compatible", EMBEDDINGS_BASE_URL=None)
+    def test_hybrid_query_reraises_misconfiguration(self):
+        from apps.search.models import SearchFeed
+
+        with patch.object(SearchFeed, "query", return_value=[]):
+            with self.assertRaises(ImproperlyConfigured):
+                SearchFeed.hybrid_query("cooking")
+
+    def test_truncation_never_splits_a_multibyte_character(self):
+        # Each CJK character encodes as 3 UTF-8 bytes; a byte budget of 10 holds 3 whole characters.
+        self.assertEqual(truncate_text("你" * 100, 10), "你" * 3)
+        self.assertEqual(len(truncate_text("你" * 100, 10).encode("utf-8")), 9)
+        self.assertEqual(truncate_text("你好", 3), "你")
+        self.assertEqual(truncate_text("你", 3), "你")
