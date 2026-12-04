@@ -55,7 +55,10 @@ data class AskAiProvider(
             )
 
         fun fromRawValue(value: String?): AskAiProvider =
-            entries.firstOrNull { it.rawValue == value } ?: legacyKeys[value] ?: ANTHROPIC
+            entries.firstOrNull { it.rawValue == value } ?: legacyKeys[value]
+                ?: value?.takeIf { it.isNotBlank() }?.let {
+                    AskAiProvider(it, it, it, "", 0xFF526A83)
+                } ?: ANTHROPIC
     }
 }
 

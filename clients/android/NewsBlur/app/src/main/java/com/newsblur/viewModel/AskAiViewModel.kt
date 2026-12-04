@@ -63,10 +63,15 @@ class AskAiViewModel
 
             conversationHistory.clear()
             pendingHistoryQuestion = null
+            val savedModel = AskAiProvider.fromRawValue(prefsRepo.getAskAiModel())
+            val fallbackModels = AskAiProvider.entries.let { models ->
+                if (models.any { it.rawValue == savedModel.rawValue }) models else listOf(savedModel) + models
+            }
             _uiState.value =
                 AskAiUiState(
                     story = AskAiStory(storyHash = storyHash, storyTitle = storyTitle),
-                    selectedModel = AskAiProvider.fromRawValue(prefsRepo.getAskAiModel()),
+                    selectedModel = savedModel,
+                    availableModels = fallbackModels,
                     showAskAi = prefsRepo.isShowAskAi(),
                     isArchiveTier = prefsRepo.getIsArchive() || prefsRepo.getIsPro(),
                 )

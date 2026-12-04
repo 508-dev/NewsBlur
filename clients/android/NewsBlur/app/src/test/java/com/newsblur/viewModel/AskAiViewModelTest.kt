@@ -383,4 +383,117 @@ class AskAiViewModelTest {
 
             assertNotSame(testThread, apiThread.await())
         }
+
+    @Test
+    fun savedOpaqueModelSurvivesPendingDiscoveryAndLegacyFailure() =
+        runTest {
+            val discovery = CompletableDeferred<List<AskAiProvider>?>()
+            val requests = mutableListOf<AskAiQuestionRequest>()
+            coEvery { askAiApi.getModels() } coAnswers { discovery.await() }
+            coEvery { askAiApi.sendQuestion(capture(requests)) } returns AskAiQuestionResponse(code = 1)
+            every { prefsRepo.getAskAiModel() } returns "qwen38"
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+            viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+            runCurrent()
+            assertEquals("qwen38", requests.single().model)
+
+            discovery.complete(null)
+            runCurrent()
+            viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+            runCurrent()
+            assertEquals(listOf("qwen38", "qwen38"), requests.map { it.model })
+        }
+
+    @Test
+    fun legacyFailureKeepsBuiltinsButAuthoritativeEmptyListDoesNot() =
+        runTest {
+            every { prefsRepo.getAskAiModel() } returns null
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val legacyViewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+            legacyViewModel.initialize("story", "Title")
+            runCurrent()
+            assertEquals(AskAiProvider.entries, legacyViewModel.uiState.value.availableModels)
+
+            coEvery { askAiApi.getModels() } returns emptyList()
+            val emptyViewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+            emptyViewModel.initialize("story", "Title")
+            runCurrent()
+            assertTrue(emptyViewModel.uiState.value.availableModels.isEmpty())
+        }
+
+    @Test
+    fun vanishedSavedModelResolvesToAdvertisedServerDefault() =
+        runTest {
+            val local = AskAiProvider("local", "Local", "Local", "openai_compatible", 0xFF526A83, isDefault = true)
+            coEvery { askAiApi.getModels() } returns listOf(local, AskAiProvider.OPENAI)
+            every { prefsRepo.getAskAiModel() } returns "vanished-local"
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+
+            assertEquals("local", viewModel.uiState.value.selectedModel.rawValue)
+            assertEquals(listOf(local, AskAiProvider.OPENAI), viewModel.uiState.value.availableModels)
+        }
+
+    @Test
+    fun warmupRunsOnlyForModelsThatAdvertiseIt() =
+        runTest {
+            val plain = AskAiProvider("plain", "Plain", "Plain", "openai_compatible", 0xFF526A83, isDefault = true)
+            val warm = plain.copy(rawValue = "warm", displayName = "Warm", shortName = "Warm", warmup = true)
+            coEvery { askAiApi.getModels() } returns listOf(plain, warm)
+            coEvery { askAiApi.warmup(any()) } just runs
+            every { prefsRepo.getAskAiModel() } returns "plain"
+            every { prefsRepo.setAskAiModel(any()) } just runs
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+            coVerify(exactly = 0) { askAiApi.warmup(any()) }
+
+            viewModel.selectModel(warm)
+            runCurrent()
+            coVerify(exactly = 1) { askAiApi.warmup("warm") }
+
+            viewModel.selectModel(plain)
+            runCurrent()
+            coVerify(exactly = 1) { askAiApi.warmup(any()) }
+        }
 }
