@@ -868,19 +868,19 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 yield TaskStreamEvent(type="text", text=delta.content)
             for delta_call in delta.tool_calls or []:
                 index = delta_call.index
-                if index not in tool_parts:
-                    tool_parts[index] = {"id": "", "name": "", "arguments": ""}
-                    yield TaskStreamEvent(
-                        type="tool_call_start",
-                        tool_call=TaskToolCall(id=delta_call.id or "", name="", arguments=None),
-                    )
-                part = tool_parts[index]
+                is_new_call = index not in tool_parts
+                part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": ""})
                 part["id"] = delta_call.id or part["id"]
                 function = delta_call.function
                 if function.name:
                     part["name"] += function.name
                 if function.arguments:
                     part["arguments"] += function.arguments
+                if is_new_call:
+                    yield TaskStreamEvent(
+                        type="tool_call_start",
+                        tool_call=TaskToolCall(id=part["id"], name=part["name"], arguments=None),
+                    )
         tool_calls = []
         raw_tool_calls = []
         for index, part in sorted(tool_parts.items()):

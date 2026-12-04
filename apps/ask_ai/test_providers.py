@@ -405,7 +405,7 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
             _openai_stream_chunk(content="Working"),
             _openai_stream_chunk(
                 tool_calls=[
-                    _openai_tool_call("call_1", "describe_", '{"des', index=0),
+                    _openai_tool_call("call_1", "describe_filter", '{"des', index=0),
                     _openai_tool_call("call_2", "other", "{", index=1),
                 ]
             ),
@@ -431,6 +431,7 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
             [event.type for event in emitted],
             ["text", "tool_call_start", "tool_call_start", "tool_call", "tool_call", "done"],
         )
+        self.assertEqual(emitted[1].tool_call.name, "describe_filter")
         response = emitted[-1].response
         self.assertEqual(response.text, "Working")
         self.assertEqual(response.stop_reason, "tool_use")
