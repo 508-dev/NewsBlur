@@ -3,9 +3,12 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 
 const log = require('../log.js');
-const { listen } = require('../listen.js');
+const { listen, mp3_duration_seconds } = require('../listen.js');
 
 const JOB_ID = 'a'.repeat(32);
 const CACHE_KEY = 'segment-key';
@@ -125,6 +128,15 @@ const speech = {
                     parts.forEach(function (part) { controller.enqueue(bytes(part)); });
                     controller.close();
                 }
+            });
+            return Promise.resolve(new Response(body, { status: 200 }));
+        };
+    },
+    // Raw binary audio (e.g. synthetic MP3 frames), enqueued as one chunk.
+    audio_buffer: function (buf) {
+        return function () {
+            const body = new ReadableStream({
+                start: function (controller) { controller.enqueue(buf); controller.close(); }
             });
             return Promise.resolve(new Response(body, { status: 200 }));
         };
@@ -257,7 +269,7 @@ function make_server(options) {
     const script = (options.speech || []).slice();
     const calls = { speech: [], s3: [] };
     const fetch = function (url, init) {
-        if (url.startsWith('https://api.elevenlabs.io/')) {
+        if (url.startsWith('https://api.elevenlabs.io/') || url.endsWith('/audio/speech')) {
             calls.speech.push({ url: url, init: init || {} });
             const next = script.shift();
             if (!next) return Promise.reject(new Error(`Unscripted ElevenLabs request to ${url}`));
@@ -284,7 +296,19 @@ function make_server(options) {
         await within(route.handler(req, res), HANDLER_LIMIT_MS, 'the stream handler never finished');
         return res;
     };
-    return { redis: redis, calls: calls, request: request };
+    const request_audio = async function (key) {
+        key = key || CACHE_KEY;
+        const path = `/listen/audio/${key}.mp3`;
+        const route = routes.find(function (candidate) { return candidate.pattern.test(path); });
+        assert.ok(route, 'no /listen/audio/ route');
+        const req = new EventEmitter();
+        req.method = 'GET';
+        req.params = route.pattern.exec(path).slice(1);
+        const res = make_response();
+        await within(route.handler(req, res), HANDLER_LIMIT_MS, 'the audio handler never finished');
+        return res;
+    };
+    return { redis: redis, calls: calls, request: request, request_audio: request_audio };
 }
 
 // =============================================================
@@ -497,4 +521,91 @@ test('releases the lock when it refuses a job that has used its generations', as
     assert.equal(res.statusCode, 429);
     assert.equal(server.calls.speech.length, 0);
     assert.equal(redis.store.has(LOCK_KEY), false, 'a refused job kept the generation lock');
+});
+
+// =============================================================
+// = Local backend (node/listen.coffee: T4)                     =
+// =============================================================
+
+// A single MPEG-1 Layer III frame, 128 kbps, 44.1 kHz, no padding (417 bytes, 1152 samples).
+function mp3_frame() {
+    const frame = Buffer.alloc(417);
+    Buffer.from([0xFF, 0xFB, 0x90, 0x00]).copy(frame, 0);
+    return frame;
+}
+
+function mp3(frames) {
+    return Buffer.concat(Array.from({ length: frames }, mp3_frame));
+}
+
+// The real cache key is a 40-char sha1 hex digest (apps/listen/storage.py cache_key).
+const LOCAL_CACHE_KEY = 'f'.repeat(40);
+
+function local_job_record() {
+    return job_record({
+        model_id: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+        voice_id: 'af_heart',
+        output_format: 'mp3',
+        storage: 'local',
+        cache_key: LOCAL_CACHE_KEY,
+        s3_put_url: null,
+        s3_get_url: `/listen/audio/${LOCAL_CACHE_KEY}.mp3`
+    });
+}
+
+test('mp3_duration_seconds sums frame samples over the sample rate', function () {
+    assert.ok(Math.abs(mp3_duration_seconds(mp3(3)) - (3 * 1152 / 44100)) < 1e-6);
+});
+
+test('mp3_duration_seconds skips a leading ID3v2 tag', function () {
+    const tag = Buffer.alloc(10);
+    tag.write('ID3', 0, 'ascii');
+    // ID3v2 size is 28-bit syncsafe, little payload here: 0 bytes -> total tag = 10.
+    tag[6] = 0; tag[7] = 0; tag[8] = 0; tag[9] = 0;
+    const audio = Buffer.concat([tag, mp3(2)]);
+    assert.ok(Math.abs(mp3_duration_seconds(audio) - (2 * 1152 / 44100)) < 1e-6);
+});
+
+test('local backend streams, caches locally with a real duration, and serves /listen/audio/', async function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-listen-'));
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
+    process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
+    process.env.LISTEN_STORAGE = 'local';
+    process.env.LISTEN_LOCAL_DIR = dir;
+    const server = make_server({ redis: make_redis({ [JOB_KEY]: local_job_record() }), speech: [speech.audio_buffer(mp3(3))] });
+    try {
+        const first = await server.request();
+        assert.equal(first.statusCode, 200);
+        assert.ok(Buffer.concat(first.chunks).equals(mp3(3)), 'the player did not receive the mp3 bytes');
+
+        // The segment was cached locally with a duration read from the actual MP3, not a byte-rate constant.
+        assert.equal(server.calls.speech.length, 1);
+        assert.equal(server.calls.speech[0].url, 'http://speaches.test/audio/speech');
+        assert.deepEqual(JSON.parse(server.calls.speech[0].init.body), {
+            model: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+            input: 'A paragraph of the story.',
+            voice: 'af_heart',
+            response_format: 'mp3'
+        });
+        assert.equal(server.calls.s3.length, 0, 'local storage still tried an S3 upload');
+        const marker = JSON.parse(server.redis.store.get(`listen:cached:${LOCAL_CACHE_KEY}`));
+        assert.ok(Math.abs(marker.duration - (3 * 1152 / 44100)) < 0.01, `wrong duration ${marker.duration}`);
+        assert.ok(fs.existsSync(path.join(dir, `${LOCAL_CACHE_KEY}.mp3`)), 'the mp3 was not written to the local dir');
+
+        // A second request redirects to the local audio URL.
+        const second = await server.request();
+        assert.equal(second.statusCode, 302);
+        assert.equal(second.redirected_to, `/listen/audio/${LOCAL_CACHE_KEY}.mp3`);
+
+        // The /listen/audio/ route serves the cached bytes.
+        const audio = await server.request_audio(LOCAL_CACHE_KEY);
+        assert.equal(audio.statusCode, 200);
+        assert.ok(Buffer.concat(audio.chunks).equals(mp3(3)), 'the local audio route served the wrong bytes');
+    } finally {
+        delete process.env.LISTEN_TTS_PROVIDER;
+        delete process.env.LISTEN_TTS_BASE_URL;
+        delete process.env.LISTEN_STORAGE;
+        delete process.env.LISTEN_LOCAL_DIR;
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });

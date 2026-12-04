@@ -6,6 +6,8 @@
 # cached so later requests (other devices, rewinds, other listeners) redirect to S3 instead.
 { promisify } = require 'util'
 log    = require './log.js'
+fs     = require 'fs'
+path   = require 'path'
 
 ELEVENLABS_STREAM_URL = "https://api.elevenlabs.io/v1/text-to-speech"
 LOCK_SECONDS = 90
@@ -39,6 +41,48 @@ DEFAULT_TIMING =
     speech_deadline_ms: 60000
     s3_upload_ms: 15000
 
+# Duration of an MP3 buffer in seconds, by walking its frames. MPEG-1 Layer III frames carry 1152 samples
+# (MPEG-2/2.5 carry 576), so summing samples over the sample rate is exact for CBR and VBR alike. Skips a
+# leading ID3v2 tag and stops at a trailing ID3v1 "TAG" (node/listen.coffee). Local audio durations come
+# from the actual bytes rather than the ElevenLabs 64kbps BYTES_PER_SECOND constant.
+mp3_duration_seconds = (buffer) ->
+    BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
+    BITRATES_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+    SAMPLE_RATES_V1 = [44100, 48000, 32000]
+    SAMPLE_RATES_V2 = [22050, 24000, 16000]
+    SAMPLE_RATES_V25 = [11025, 12000, 8000]
+    offset = 0
+    if buffer.length >= 10 and buffer.toString('ascii', 0, 3) is 'ID3'
+        size = ((buffer[6] & 0x7f) << 21) | ((buffer[7] & 0x7f) << 14) | ((buffer[8] & 0x7f) << 7) | (buffer[9] & 0x7f)
+        offset = 10 + size
+    total_samples = 0
+    sample_rate = 0
+    while offset + 4 <= buffer.length
+        if buffer.length - offset is 128 and buffer.toString('ascii', offset, offset + 3) is 'TAG'
+            break
+        break unless buffer[offset] is 0xff and (buffer[offset + 1] & 0xe0) is 0xe0
+        version = (buffer[offset + 1] >> 3) & 0x03
+        layer = (buffer[offset + 1] >> 1) & 0x03
+        bitrate_index = (buffer[offset + 2] >> 4) & 0x0f
+        sample_index = (buffer[offset + 2] >> 2) & 0x03
+        padding = (buffer[offset + 2] >> 1) & 0x01
+        break unless layer is 1 and bitrate_index not in [0, 15]
+        if version is 3
+            bitrate = BITRATES_V1[bitrate_index] * 1000
+            sample_rate = SAMPLE_RATES_V1[sample_index]
+            samples = 1152
+            frame_length = Math.floor(144 * bitrate / sample_rate) + padding
+        else
+            bitrate = BITRATES_V2[bitrate_index] * 1000
+            sample_rate = if version is 2 then SAMPLE_RATES_V2[sample_index] else SAMPLE_RATES_V25[sample_index]
+            samples = 576
+            frame_length = Math.floor(72 * bitrate / sample_rate) + padding
+        break if frame_length < 4 or offset + frame_length > buffer.length
+        total_samples += samples
+        offset += frame_length
+    return 0 if sample_rate is 0
+    total_samples / sample_rate
+
 # node/newsblur.coffee calls listen(app). node/tests/listen_stream.test.js also passes a fake redis_client, fetch
 # and timing so the handler runs without Redis, ElevenLabs or S3.
 listen = (app, options = {}) =>
@@ -52,9 +96,19 @@ listen = (app, options = {}) =>
         REDIS_SERVER = 'db-redis-pubsub.service.nyc1.consul'
     REDIS_PORT = if ENV_DOCKER then 6579 else 6383
     API_KEY = process.env.ELEVENLABS_API_KEY
+    # Local speech backend (T4): an OpenAI-compatible /v1/audio/speech server instead of ElevenLabs, and
+    # optionally a filesystem cache instead of S3. Unset, everything behaves as before.
+    TTS_PROVIDER = process.env.LISTEN_TTS_PROVIDER or 'elevenlabs'
+    TTS_BASE_URL = process.env.LISTEN_TTS_BASE_URL
+    TTS_API_KEY = process.env.LISTEN_TTS_API_KEY
+    STORAGE = process.env.LISTEN_STORAGE or 's3'
+    LOCAL_DIR = process.env.LISTEN_LOCAL_DIR or 'listen_audio'
+    LOCAL_TTL_SECONDS = Number(process.env.LISTEN_LOCAL_TTL_SECONDS) or null
+    is_local_tts = TTS_PROVIDER is 'openai_compatible'
+    is_local_storage = STORAGE is 'local'
 
     log.debug "Starting NewsBlur Listen stream server..."
-    if not API_KEY
+    if not API_KEY and not is_local_tts
         log.debug "Listen: ELEVENLABS_API_KEY isn't set in node/.env, so uncached segments will fail"
 
     timing = Object.assign {}, DEFAULT_TIMING, options.timing
@@ -144,23 +198,40 @@ listen = (app, options = {}) =>
         null
 
     request_speech = (job, voice_id, signal) ->
-        body =
-            text: job.text
-            model_id: job.model_id
-            voice_settings: job.voice_settings
-        body.language_code = job.language_code if job.language_code
-        body.previous_text = job.previous_text if job.previous_text
-        body.next_text = job.next_text if job.next_text
-        # Django only stores well-formed voice ids (apps/listen/voices.py is_known_voice); encode anyway so a voice id
-        # can never steer the request to another ElevenLabs endpoint with our key.
-        http_fetch "#{ELEVENLABS_STREAM_URL}/#{encodeURIComponent(voice_id)}/stream?output_format=#{encodeURIComponent(job.output_format)}",
-            method: 'POST'
-            headers:
-                'xi-api-key': API_KEY
-                'Content-Type': 'application/json'
-                'Accept': 'audio/mpeg'
-            body: JSON.stringify body
-            signal: signal
+        if is_local_tts
+            # OpenAI-compatible /v1/audio/speech (speaches, Kokoro-FastAPI). The voice id is the local voice
+            # name (e.g. "af_heart") and the model id is the server's model (e.g. "speaches-ai/Kokoro-82M-v1.0-ONNX").
+            body =
+                model: job.model_id
+                input: job.text
+                voice: voice_id
+                response_format: job.output_format or 'mp3'
+            http_fetch "#{TTS_BASE_URL}/audio/speech",
+                method: 'POST'
+                headers:
+                    'Authorization': "Bearer #{TTS_API_KEY or 'unused'}"
+                    'Content-Type': 'application/json'
+                    'Accept': 'audio/mpeg'
+                body: JSON.stringify body
+                signal: signal
+        else
+            body =
+                text: job.text
+                model_id: job.model_id
+                voice_settings: job.voice_settings
+            body.language_code = job.language_code if job.language_code
+            body.previous_text = job.previous_text if job.previous_text
+            body.next_text = job.next_text if job.next_text
+            # Django only stores well-formed voice ids (apps/listen/voices.py is_known_voice); encode anyway so a voice id
+            # can never steer the request to another ElevenLabs endpoint with our key.
+            http_fetch "#{ELEVENLABS_STREAM_URL}/#{encodeURIComponent(voice_id)}/stream?output_format=#{encodeURIComponent(job.output_format)}",
+                method: 'POST'
+                headers:
+                    'xi-api-key': API_KEY
+                    'Content-Type': 'application/json'
+                    'Accept': 'audio/mpeg'
+                body: JSON.stringify body
+                signal: signal
 
     # A free ElevenLabs plan can't use library voices over the API. Remember that so Django substitutes a
     # premade voice up front (apps/listen/voices.py library_voices_blocked), and retry this request with one.
@@ -173,6 +244,8 @@ listen = (app, options = {}) =>
         voice_id = job.voice_id
         response = await watchdog.wait request_speech(job, voice_id, watchdog.signal), timing.speech_response_ms
         return { response, voice_id, used_fallback: false } if response.ok
+        # The local backend has no library-voice refusal to fall back from.
+        return { response, voice_id, detail: '', used_fallback: false } if is_local_tts
         detail = await watchdog.wait response.text(), timing.speech_response_ms
         if is_library_refusal(response.status, detail) and job.fallback_voice_id and not job.is_premade_voice
             log.debug "Listen: library voice #{voice_id} refused (#{response.status}), using #{job.fallback_voice_id}"
@@ -216,6 +289,9 @@ listen = (app, options = {}) =>
     upload = (job, chunks) ->
         audio = Buffer.concat chunks
         return if audio.length == 0
+        if is_local_storage then await upload_local job, audio else await upload_s3 job, audio
+
+    upload_s3 = (job, audio) ->
         watchdog = start_watchdog 'S3', timing.s3_upload_ms
         try
             response = await watchdog.wait http_fetch(job.s3_put_url,
@@ -236,6 +312,40 @@ listen = (app, options = {}) =>
             duration: Math.round(audio.length / BYTES_PER_SECOND * 100) / 100
             bytes: audio.length
         await redis_set "listen:cached:#{job.cache_key}", marker, 'EX', CACHED_MARKER_SECONDS
+
+    # Writes a generated segment to the node server's local filesystem (LISTEN_LOCAL_DIR) and marks it cached.
+    # Duration comes from the actual MP3, not the ElevenLabs 64kbps BYTES_PER_SECOND constant.
+    upload_local = (job, audio) ->
+        try
+            await fs.promises.mkdir LOCAL_DIR, { recursive: true }
+            file = path.join LOCAL_DIR, "#{job.cache_key}.mp3"
+            await fs.promises.writeFile file, audio
+            await sweep_local()
+            marker = JSON.stringify
+                duration: Math.round(mp3_duration_seconds(audio) * 100) / 100
+                bytes: audio.length
+            await redis_set "listen:cached:#{job.cache_key}", marker, 'EX', CACHED_MARKER_SECONDS
+        catch err
+            log.debug "Listen: local cache write failed (#{err}) for #{job.cache_key}"
+            return
+
+    # Optional, off-by-default cleanup of locally cached audio. Only runs when LISTEN_LOCAL_TTL_SECONDS is
+    # set, and only deletes the .mp3 files the node server itself wrote to LISTEN_LOCAL_DIR.
+    sweep_local = ->
+        return unless LOCAL_TTL_SECONDS
+        try
+            names = await fs.promises.readdir LOCAL_DIR
+            now = Date.now()
+            for name in names
+                continue unless name.endsWith '.mp3'
+                file = path.join LOCAL_DIR, name
+                try
+                    stat = await fs.promises.stat file
+                    await fs.promises.unlink file if now - stat.mtimeMs > LOCAL_TTL_SECONDS * 1000
+                catch err
+                    # another process may have removed or locked the file; ignore
+        catch err
+            # the directory may not exist yet; ignore
 
     stream_segment = (req, res, job_id, job) ->
         watchdog = start_watchdog 'ElevenLabs', timing.speech_deadline_ms
@@ -281,7 +391,7 @@ listen = (app, options = {}) =>
             if req.method == 'HEAD'
                 res.writeHead 200, { 'Content-Type': 'audio/mpeg', 'Accept-Ranges': 'none' }
                 return res.end()
-            return res.status(503).json(error: "Listen isn't configured") unless API_KEY
+            return res.status(503).json(error: "Listen isn't configured") unless API_KEY or is_local_tts
 
             claim = await claim_segment job_id, job.cache_key
             return res.redirect 302, job.s3_get_url if claim == 'cached'
@@ -301,4 +411,17 @@ listen = (app, options = {}) =>
             log.debug "Listen: job #{job_id} failed: #{err}"
             if res.headersSent then res.destroy() else res.status(500).json(error: "Listen stream failed")
 
+    # Locally cached audio (LISTEN_STORAGE=local). Players are redirected here once a segment is cached, so
+    # audio bytes still never pass through Django (node/listen.coffee).
+    app.get /^\/listen\/audio\/([a-f0-9]{40})\.mp3$/, (req, res) =>
+        file = path.join LOCAL_DIR, "#{req.params[0]}.mp3"
+        try
+            audio = await fs.promises.readFile file
+        catch err
+            return res.status(404).json(error: "Unknown or expired audio")
+        res.writeHead 200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=31536000', 'Accept-Ranges': 'none' }
+        res.write audio
+        res.end()
+
 exports.listen = listen
+exports.mp3_duration_seconds = mp3_duration_seconds

@@ -6,11 +6,15 @@
   // Redis under an unguessable id. This handler reads the job, streams the MP3 from ElevenLabs straight to the
   // player while buffering it, then uploads the buffer to S3 through the job's presigned PUT URL and marks it
   // cached so later requests (other devices, rewinds, other listeners) redirect to S3 instead.
-  var BUSY_RETRY_SECONDS, BYTES_PER_SECOND, CACHED_MARKER_SECONDS, DEFAULT_TIMING, ELEVENLABS_STREAM_URL, FAILURE_WINDOW_SECONDS, JOB_SECONDS, LIBRARY_BLOCKED_SECONDS, LOCK_SECONDS, MAX_FAILURES_PER_WINDOW, MAX_GENERATIONS_PER_JOB, listen, log, promisify;
+  var BUSY_RETRY_SECONDS, BYTES_PER_SECOND, CACHED_MARKER_SECONDS, DEFAULT_TIMING, ELEVENLABS_STREAM_URL, FAILURE_WINDOW_SECONDS, JOB_SECONDS, LIBRARY_BLOCKED_SECONDS, LOCK_SECONDS, MAX_FAILURES_PER_WINDOW, MAX_GENERATIONS_PER_JOB, fs, listen, log, mp3_duration_seconds, path, promisify;
 
   ({promisify} = require('util'));
 
   log = require('./log.js');
+
+  fs = require('fs');
+
+  path = require('path');
 
   ELEVENLABS_STREAM_URL = "https://api.elevenlabs.io/v1/text-to-speech";
 
@@ -55,10 +59,66 @@
     s3_upload_ms: 15000
   };
 
+  // Duration of an MP3 buffer in seconds, by walking its frames. MPEG-1 Layer III frames carry 1152 samples
+  // (MPEG-2/2.5 carry 576), so summing samples over the sample rate is exact for CBR and VBR alike. Skips a
+  // leading ID3v2 tag and stops at a trailing ID3v1 "TAG" (node/listen.coffee). Local audio durations come
+  // from the actual bytes rather than the ElevenLabs 64kbps BYTES_PER_SECOND constant.
+  mp3_duration_seconds = function(buffer) {
+    var BITRATES_V1, BITRATES_V2, SAMPLE_RATES_V1, SAMPLE_RATES_V2, SAMPLE_RATES_V25, bitrate, bitrate_index, frame_length, layer, offset, padding, sample_index, sample_rate, samples, size, total_samples, version;
+    BITRATES_V1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+    BITRATES_V2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+    SAMPLE_RATES_V1 = [44100, 48000, 32000];
+    SAMPLE_RATES_V2 = [22050, 24000, 16000];
+    SAMPLE_RATES_V25 = [11025, 12000, 8000];
+    offset = 0;
+    if (buffer.length >= 10 && buffer.toString('ascii', 0, 3) === 'ID3') {
+      size = ((buffer[6] & 0x7f) << 21) | ((buffer[7] & 0x7f) << 14) | ((buffer[8] & 0x7f) << 7) | (buffer[9] & 0x7f);
+      offset = 10 + size;
+    }
+    total_samples = 0;
+    sample_rate = 0;
+    while (offset + 4 <= buffer.length) {
+      if (buffer.length - offset === 128 && buffer.toString('ascii', offset, offset + 3) === 'TAG') {
+        break;
+      }
+      if (!(buffer[offset] === 0xff && (buffer[offset + 1] & 0xe0) === 0xe0)) {
+        break;
+      }
+      version = (buffer[offset + 1] >> 3) & 0x03;
+      layer = (buffer[offset + 1] >> 1) & 0x03;
+      bitrate_index = (buffer[offset + 2] >> 4) & 0x0f;
+      sample_index = (buffer[offset + 2] >> 2) & 0x03;
+      padding = (buffer[offset + 2] >> 1) & 0x01;
+      if (!(layer === 1 && (bitrate_index !== 0 && bitrate_index !== 15))) {
+        break;
+      }
+      if (version === 3) {
+        bitrate = BITRATES_V1[bitrate_index] * 1000;
+        sample_rate = SAMPLE_RATES_V1[sample_index];
+        samples = 1152;
+        frame_length = Math.floor(144 * bitrate / sample_rate) + padding;
+      } else {
+        bitrate = BITRATES_V2[bitrate_index] * 1000;
+        sample_rate = version === 2 ? SAMPLE_RATES_V2[sample_index] : SAMPLE_RATES_V25[sample_index];
+        samples = 576;
+        frame_length = Math.floor(72 * bitrate / sample_rate) + padding;
+      }
+      if (frame_length < 4 || offset + frame_length > buffer.length) {
+        break;
+      }
+      total_samples += samples;
+      offset += frame_length;
+    }
+    if (sample_rate === 0) {
+      return 0;
+    }
+    return total_samples / sample_rate;
+  };
+
   // node/newsblur.coffee calls listen(app). node/tests/listen_stream.test.js also passes a fake redis_client, fetch
   // and timing so the handler runs without Redis, ElevenLabs or S3.
   listen = (app, options = {}) => {
-    var API_KEY, ENV_DEV, ENV_DOCKER, ENV_PROD, REDIS_PORT, REDIS_SERVER, claim_segment, client, count, create_redis_client, generation_refusal, http_fetch, is_library_refusal, redis_del, redis_get, redis_incr, redis_set, redis_ttl, relay_audio, request_speech, sleep, start_speech, start_watchdog, stream_segment, timing, until_aborted, upload;
+    var API_KEY, ENV_DEV, ENV_DOCKER, ENV_PROD, LOCAL_DIR, LOCAL_TTL_SECONDS, REDIS_PORT, REDIS_SERVER, STORAGE, TTS_API_KEY, TTS_BASE_URL, TTS_PROVIDER, claim_segment, client, count, create_redis_client, generation_refusal, http_fetch, is_library_refusal, is_local_storage, is_local_tts, redis_del, redis_get, redis_incr, redis_set, redis_ttl, relay_audio, request_speech, sleep, start_speech, start_watchdog, stream_segment, sweep_local, timing, until_aborted, upload, upload_local, upload_s3;
     ENV_DEV = process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'debug';
     ENV_PROD = process.env.NODE_ENV === 'production';
     ENV_DOCKER = process.env.NODE_ENV === 'docker';
@@ -70,8 +130,18 @@
     }
     REDIS_PORT = ENV_DOCKER ? 6579 : 6383;
     API_KEY = process.env.ELEVENLABS_API_KEY;
+    // Local speech backend (T4): an OpenAI-compatible /v1/audio/speech server instead of ElevenLabs, and
+    // optionally a filesystem cache instead of S3. Unset, everything behaves as before.
+    TTS_PROVIDER = process.env.LISTEN_TTS_PROVIDER || 'elevenlabs';
+    TTS_BASE_URL = process.env.LISTEN_TTS_BASE_URL;
+    TTS_API_KEY = process.env.LISTEN_TTS_API_KEY;
+    STORAGE = process.env.LISTEN_STORAGE || 's3';
+    LOCAL_DIR = process.env.LISTEN_LOCAL_DIR || 'listen_audio';
+    LOCAL_TTL_SECONDS = Number(process.env.LISTEN_LOCAL_TTL_SECONDS) || null;
+    is_local_tts = TTS_PROVIDER === 'openai_compatible';
+    is_local_storage = STORAGE === 'local';
     log.debug("Starting NewsBlur Listen stream server...");
-    if (!API_KEY) {
+    if (!API_KEY && !is_local_tts) {
       log.debug("Listen: ELEVENLABS_API_KEY isn't set in node/.env, so uncached segments will fail");
     }
     timing = Object.assign({}, DEFAULT_TIMING, options.timing);
@@ -218,32 +288,53 @@
     };
     request_speech = function(job, voice_id, signal) {
       var body;
-      body = {
-        text: job.text,
-        model_id: job.model_id,
-        voice_settings: job.voice_settings
-      };
-      if (job.language_code) {
-        body.language_code = job.language_code;
+      if (is_local_tts) {
+        // OpenAI-compatible /v1/audio/speech (speaches, Kokoro-FastAPI). The voice id is the local voice
+        // name (e.g. "af_heart") and the model id is the server's model (e.g. "speaches-ai/Kokoro-82M-v1.0-ONNX").
+        body = {
+          model: job.model_id,
+          input: job.text,
+          voice: voice_id,
+          response_format: job.output_format || 'mp3'
+        };
+        return http_fetch(`${TTS_BASE_URL}/audio/speech`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${TTS_API_KEY || 'unused'}`,
+            'Content-Type': 'application/json',
+            'Accept': 'audio/mpeg'
+          },
+          body: JSON.stringify(body),
+          signal: signal
+        });
+      } else {
+        body = {
+          text: job.text,
+          model_id: job.model_id,
+          voice_settings: job.voice_settings
+        };
+        if (job.language_code) {
+          body.language_code = job.language_code;
+        }
+        if (job.previous_text) {
+          body.previous_text = job.previous_text;
+        }
+        if (job.next_text) {
+          body.next_text = job.next_text;
+        }
+        // Django only stores well-formed voice ids (apps/listen/voices.py is_known_voice); encode anyway so a voice id
+        // can never steer the request to another ElevenLabs endpoint with our key.
+        return http_fetch(`${ELEVENLABS_STREAM_URL}/${encodeURIComponent(voice_id)}/stream?output_format=${encodeURIComponent(job.output_format)}`, {
+          method: 'POST',
+          headers: {
+            'xi-api-key': API_KEY,
+            'Content-Type': 'application/json',
+            'Accept': 'audio/mpeg'
+          },
+          body: JSON.stringify(body),
+          signal: signal
+        });
       }
-      if (job.previous_text) {
-        body.previous_text = job.previous_text;
-      }
-      if (job.next_text) {
-        body.next_text = job.next_text;
-      }
-      // Django only stores well-formed voice ids (apps/listen/voices.py is_known_voice); encode anyway so a voice id
-      // can never steer the request to another ElevenLabs endpoint with our key.
-      return http_fetch(`${ELEVENLABS_STREAM_URL}/${encodeURIComponent(voice_id)}/stream?output_format=${encodeURIComponent(job.output_format)}`, {
-        method: 'POST',
-        headers: {
-          'xi-api-key': API_KEY,
-          'Content-Type': 'application/json',
-          'Accept': 'audio/mpeg'
-        },
-        body: JSON.stringify(body),
-        signal: signal
-      });
     };
     // A free ElevenLabs plan can't use library voices over the API. Remember that so Django substitutes a
     // premade voice up front (apps/listen/voices.py library_voices_blocked), and retry this request with one.
@@ -260,6 +351,15 @@
         return {
           response,
           voice_id,
+          used_fallback: false
+        };
+      }
+      if (is_local_tts) {
+        return {
+          // The local backend has no library-voice refusal to fall back from.
+          response,
+          voice_id,
+          detail: '',
           used_fallback: false
         };
       }
@@ -331,11 +431,19 @@
       return chunks;
     };
     upload = async function(job, chunks) {
-      var audio, err, marker, response, watchdog;
+      var audio;
       audio = Buffer.concat(chunks);
       if (audio.length === 0) {
         return;
       }
+      if (is_local_storage) {
+        return (await upload_local(job, audio));
+      } else {
+        return (await upload_s3(job, audio));
+      }
+    };
+    upload_s3 = async function(job, audio) {
+      var err, marker, response, watchdog;
       watchdog = start_watchdog('S3', timing.s3_upload_ms);
       try {
         response = (await watchdog.wait(http_fetch(job.s3_put_url, {
@@ -363,6 +471,62 @@
       });
       return (await redis_set(`listen:cached:${job.cache_key}`, marker, 'EX', CACHED_MARKER_SECONDS));
     };
+    // Writes a generated segment to the node server's local filesystem (LISTEN_LOCAL_DIR) and marks it cached.
+    // Duration comes from the actual MP3, not the ElevenLabs 64kbps BYTES_PER_SECOND constant.
+    upload_local = async function(job, audio) {
+      var err, file, marker;
+      try {
+        await fs.promises.mkdir(LOCAL_DIR, {
+          recursive: true
+        });
+        file = path.join(LOCAL_DIR, `${job.cache_key}.mp3`);
+        await fs.promises.writeFile(file, audio);
+        await sweep_local();
+        marker = JSON.stringify({
+          duration: Math.round(mp3_duration_seconds(audio) * 100) / 100,
+          bytes: audio.length
+        });
+        return (await redis_set(`listen:cached:${job.cache_key}`, marker, 'EX', CACHED_MARKER_SECONDS));
+      } catch (error) {
+        err = error;
+        log.debug(`Listen: local cache write failed (${err}) for ${job.cache_key}`);
+      }
+    };
+    // Optional, off-by-default cleanup of locally cached audio. Only runs when LISTEN_LOCAL_TTL_SECONDS is
+    // set, and only deletes the .mp3 files the node server itself wrote to LISTEN_LOCAL_DIR.
+    sweep_local = async function() {
+      var err, file, i, len, name, names, now, results, stat;
+      if (!LOCAL_TTL_SECONDS) {
+        return;
+      }
+      try {
+        names = (await fs.promises.readdir(LOCAL_DIR));
+        now = Date.now();
+        results = [];
+        for (i = 0, len = names.length; i < len; i++) {
+          name = names[i];
+          if (!name.endsWith('.mp3')) {
+            continue;
+          }
+          file = path.join(LOCAL_DIR, name);
+          try {
+            stat = (await fs.promises.stat(file));
+            if (now - stat.mtimeMs > LOCAL_TTL_SECONDS * 1000) {
+              results.push((await fs.promises.unlink(file)));
+            } else {
+              results.push(void 0);
+            }
+          } catch (error) {
+            err = error;
+          }
+        }
+        return results;
+      } catch (error) {
+        // another process may have removed or locked the file; ignore
+        err = error;
+      }
+    };
+    // the directory may not exist yet; ignore
     stream_segment = async function(req, res, job_id, job) {
       var chunks, detail, err, response, used_fallback, voice_id, watchdog;
       watchdog = start_watchdog('ElevenLabs', timing.speech_deadline_ms);
@@ -407,7 +571,7 @@
       log.debug(`Listen: streamed job ${job_id} (${Math.round(Buffer.concat(chunks).length / 1024)}KB, voice ${voice_id}${used_fallback ? '' : ', cached'})`);
       return true;
     };
-    return app.get(/^\/listen\/stream\/([a-f0-9]{32})\.mp3$/, async(req, res) => {
+    app.get(/^\/listen\/stream\/([a-f0-9]{32})\.mp3$/, async(req, res) => {
       var claim, err, job, job_id, raw, refusal;
       job_id = req.params[0];
       try {
@@ -429,7 +593,7 @@
           });
           return res.end();
         }
-        if (!API_KEY) {
+        if (!(API_KEY || is_local_tts)) {
           return res.status(503).json({
             error: "Listen isn't configured"
           });
@@ -471,8 +635,31 @@
         }
       }
     });
+    // Locally cached audio (LISTEN_STORAGE=local). Players are redirected here once a segment is cached, so
+    // audio bytes still never pass through Django (node/listen.coffee).
+    return app.get(/^\/listen\/audio\/([a-f0-9]{40})\.mp3$/, async(req, res) => {
+      var audio, err, file;
+      file = path.join(LOCAL_DIR, `${req.params[0]}.mp3`);
+      try {
+        audio = (await fs.promises.readFile(file));
+      } catch (error) {
+        err = error;
+        return res.status(404).json({
+          error: "Unknown or expired audio"
+        });
+      }
+      res.writeHead(200, {
+        'Content-Type': 'audio/mpeg',
+        'Cache-Control': 'public, max-age=31536000',
+        'Accept-Ranges': 'none'
+      });
+      res.write(audio);
+      return res.end();
+    });
   };
 
   exports.listen = listen;
+
+  exports.mp3_duration_seconds = mp3_duration_seconds;
 
 }).call(this);
