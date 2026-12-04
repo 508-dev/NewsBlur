@@ -78,10 +78,21 @@ from utils.llm_costs import LLMCostTracker
 
 READY = "ready"
 NO_API_KEY = "no_api_key"  # no Anthropic key is configured, so the model was never called
+NO_MODEL = "no_model"  # the task's local model has no server (base_url) configured, so it was never called
 NOTHING_TO_ORGANIZE = "nothing_to_organize"  # no site the model may see, or no folder to file into
 MODEL_DECLINED = "model_declined"  # the model declined or ran out of room before answering
 MODEL_FAILED = "model_failed"  # the call failed, or the answer was not in the expected shape
 UNCHANGED = "unchanged"  # a revision whose answer changes nothing the proposal does (_does_the_same)
+
+
+def _not_configured_code(task_model):
+    """The code a run fails with when its task model's provider is not configured.
+
+    A local (OpenAI-compatible) model points at a server rather than an API key, so a missing
+    server is NO_MODEL; every other provider keeps the legacy NO_API_KEY.
+    """
+    return NO_MODEL if task_model.vendor == "openai_compatible" else NO_API_KEY
+
 
 ASSIGN_BATCH_SIZE = 80
 # Assign calls out at once. One after another, a large account's batches outlast the task's
@@ -201,7 +212,7 @@ def generate_proposal(
     """
     task_model = get_task_model("reorganize")
     if not task_model.provider.is_configured():
-        return {"code": NO_API_KEY}
+        return {"code": _not_configured_code(task_model)}
     tidy = level == "tidy"
     instructions = (instructions or "").strip()[:INSTRUCTIONS_LIMIT]
 
@@ -215,7 +226,7 @@ def generate_proposal(
     batches = _batches(sites, ASSIGN_BATCH_SIZE) if files_sites else []
     run = _Run(
         user,
-        model_call or partial(call_model, task_model=task_model),
+        model_call or call_model,
         progress,
         # "sites", "icons" and "proposal", then the design, the batches and the new sites.
         total=3 + (0 if tidy else 1) + len(batches) + (1 + SUGGEST_CALLS if find_sites else 0),
@@ -373,7 +384,7 @@ def revise_proposal(
     """
     task_model = get_task_model("reorganize")
     if not task_model.provider.is_configured():
-        return {"code": NO_API_KEY}
+        return {"code": _not_configured_code(task_model)}
     tidy = level == "tidy"
     request = (request or "").strip()[:INSTRUCTIONS_LIMIT]
     instructions = (instructions or "").strip()[:INSTRUCTIONS_LIMIT]
@@ -386,7 +397,7 @@ def revise_proposal(
         return {"code": NOTHING_TO_ORGANIZE}
     run = _Run(
         user,
-        model_call or partial(call_model, task_model=task_model),
+        model_call or call_model,
         progress,
         total=len(REVISE_STEPS) + (1 + SUGGEST_CALLS if find_sites else 0),
         deadline=deadline,
@@ -1084,6 +1095,9 @@ def call_model(
         return result
 
     try:
+        # response.text concatenates every text block the provider returned. Reorganize's answer is
+        # one JSON text block, so this reads the same first-and-only text block the legacy Anthropic
+        # path read, and thinking/tool blocks are already excluded (apps/ask_ai/providers.py).
         data = json.loads(response.text) if response.text is not None else None
     except ValueError:
         data = None

@@ -882,6 +882,93 @@ class Test_LocalTaskModel(GenerateTestCase):
             ],
         )
 
+    def test_revise_and_suggest_schemas_go_over_the_local_strict_path(self):
+        config = {
+            "provider": "openai_compatible",
+            "model_id": "qwen36-35b",
+            "base_url": "http://host-llm:8090/v1",
+            "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+            "vendor": "openai_compatible",
+        }
+        provider = OpenAICompatibleProvider(config)
+        task = TaskModel(
+            feature="reorganize",
+            registry_key="qwen36",
+            provider=provider,
+            model_id="qwen36-35b",
+            vendor="openai_compatible",
+            capabilities=provider.task_capabilities,
+            max_concurrency=1,
+        )
+
+        class Client:
+            requests = []
+
+            def __init__(self, **options):
+                self.chat = self
+                self.completions = self
+
+            def create(self, **request):
+                type(self).requests.append(request)
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(content="{}", tool_calls=[]), finish_reason="stop"
+                        )
+                    ],
+                    usage=SimpleNamespace(
+                        prompt_tokens=100,
+                        completion_tokens=10,
+                        prompt_tokens_details=SimpleNamespace(cached_tokens=0),
+                    ),
+                )
+
+        with patch("apps.ask_ai.providers.openai.OpenAI", Client):
+            revise = generate.call_model(
+                prompts.revise_system(False, "Split Nerd", "", "en", DEFAULT_FOLDER_SIZE),
+                "<sites></sites>",
+                prompts.REVISE_SCHEMA,
+                generate.REVISE_EFFORT,
+                task_model=task,
+            )
+            suggest = generate.call_model(
+                prompts.suggest_system(3, 2, "", "en"),
+                "<folder></folder>",
+                prompts.SUGGEST_SCHEMA,
+                generate.SUGGEST_EFFORT,
+                task_model=task,
+            )
+
+        self.assertEqual(len(Client.requests), 2)
+        for request, schema in zip(Client.requests, (prompts.REVISE_SCHEMA, prompts.SUGGEST_SCHEMA)):
+            self.assertEqual(request["response_format"]["json_schema"]["name"], "reorganize")
+            self.assertTrue(request["response_format"]["json_schema"]["strict"])
+            self.assertEqual(request["response_format"]["json_schema"]["schema"], schema)
+        self.assertIsInstance(revise["data"], dict)
+        self.assertIsInstance(suggest["data"], dict)
+
+    def test_an_unconfigured_local_model_fails_with_no_model(self):
+        provider = OpenAICompatibleProvider({"provider": "openai_compatible", "model_id": "qwen36-35b"})
+        self.assertFalse(provider.is_configured())
+        task = TaskModel(
+            feature="reorganize",
+            registry_key="qwen36",
+            provider=provider,
+            model_id="qwen36-35b",
+            vendor="openai_compatible",
+            capabilities=provider.task_capabilities,
+            max_concurrency=1,
+        )
+        self.set_tree([{"Tech": [self.add_site("Gadget Blog")]}])
+        model = FakeModel()
+
+        with patch("apps.reorganize.generate.get_task_model", return_value=task):
+            result = self.generate("reorganize", model)
+
+        self.assertEqual(result, {"code": generate.NO_MODEL})
+        self.assertEqual(model.calls, [])
+        self.assertEqual(self.new_cost_records(), [])
+
 
 class Test_Batches(GenerateTestCase):
     def setUp(self):
