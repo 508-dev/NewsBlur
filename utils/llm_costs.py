@@ -172,7 +172,9 @@ class LLMCostTracker:
     """
 
     @classmethod
-    def calculate_cost(cls, model, input_tokens=0, output_tokens=0, duration_minutes=0, characters=0):
+    def calculate_cost(
+        cls, model, input_tokens=0, output_tokens=0, duration_minutes=0, characters=0, provider=None
+    ):
         """
         Calculate the cost for a given model and token counts.
 
@@ -182,10 +184,15 @@ class LLMCostTracker:
             output_tokens: Number of output tokens
             duration_minutes: For audio models like Whisper, the duration in minutes
             characters: For text to speech models, the characters spoken
+            provider: Provider name; openai_compatible/local usage is free
 
         Returns:
             Cost in USD (float)
         """
+        # --- T3a: local task models ---
+        if provider in ("openai_compatible", "local"):
+            return 0.0
+
         pricing = MODEL_PRICING.get(model)
         if not pricing:
             logging.warning(f"Unknown model for pricing: {model}")
@@ -261,7 +268,9 @@ class LLMCostTracker:
         from apps.monitor.models import MLLMCost
         from apps.statistics.rllm_costs import RLLMCosts
 
-        cost_usd = cls.calculate_cost(model, input_tokens, output_tokens, duration_minutes, characters)
+        cost_usd = cls.calculate_cost(
+            model, input_tokens, output_tokens, duration_minutes, characters, provider=provider
+        )
         total_tokens = input_tokens + output_tokens
 
         # Record to Redis for fast Prometheus metrics
