@@ -20,8 +20,8 @@ from django.views.decorators.http import require_POST
 from apps.discover.models import PopularFeed
 from apps.reader.models import UserSubscription
 from apps.rss_feeds.models import Feed, MFeedIcon, MStory
-from apps.search.models import MUserSearch, SearchFeed
 from apps.search.embeddings import EmbeddingSpaceMismatch
+from apps.search.models import MUserSearch, SearchFeed
 from apps.statistics.rdiscover_usage import RDiscoverUsage
 from apps.statistics.rtrending import RTrendingStory
 from apps.statistics.rtrending_subscriptions import RTrendingSubscription

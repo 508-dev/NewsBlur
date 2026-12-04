@@ -25,8 +25,13 @@ from django.contrib.auth.models import User
 from mongoengine.queryset import NotUniqueError
 from openai import APITimeoutError, OpenAI
 
+from apps.search.embeddings import (
+    EmbeddingSpaceMismatch,
+    embed_text,
+    embedding_fingerprint,
+    validate_index,
+)
 from apps.search.projection_matrix import project_vector
-from apps.search.embeddings import EmbeddingSpaceMismatch, embed_text, embedding_fingerprint, validate_index
 from apps.search.tasks import (
     FinishIndexSubscriptionsForDiscover,
     FinishIndexSubscriptionsForSearch,

@@ -5,7 +5,12 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase, override_settings
 
-from apps.search.embeddings import EmbeddingSpaceMismatch, embed_text, embedding_fingerprint, validate_index
+from apps.search.embeddings import (
+    EmbeddingSpaceMismatch,
+    embed_text,
+    embedding_fingerprint,
+    validate_index,
+)
 
 
 class Test_EmbeddingBackend(SimpleTestCase):

@@ -15,7 +15,9 @@ class Test_CuratedSubset(TestCase):
         ]
         with patch(
             "apps.discover.management.commands.bootstrap_popular_feeds.os.path.exists", return_value=True
-        ), patch("apps.discover.management.commands.bootstrap_popular_feeds.open", mock_open(), create=True), patch(
+        ), patch(
+            "apps.discover.management.commands.bootstrap_popular_feeds.open", mock_open(), create=True
+        ), patch(
             "apps.discover.management.commands.bootstrap_popular_feeds.json.load", return_value=entries
         ):
             call_command("bootstrap_popular_feeds", type="rss", category="Science", limit=1, skip_fetch=True)
