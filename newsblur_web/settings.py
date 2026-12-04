@@ -3,9 +3,6 @@ import sys
 
 import yaml
 
-# --- T5: local phone models ---
-ASK_AI_UNAVAILABLE_MODEL_FALLBACK = False
-
 # ===========================
 # = Directory Declaractions =
 # ===========================

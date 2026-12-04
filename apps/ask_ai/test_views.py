@@ -79,6 +79,19 @@ class Test_AskAIModelCompatibility(SimpleTestCase):
     @patch("apps.ask_ai.views.AskAIQuestion.apply_async")
     @patch("apps.ask_ai.views.MStory.find_story", return_value=(object(), True))
     @patch("apps.ask_ai.views.AskAIUsageTracker")
+    @override_settings(ASK_AI_UNAVAILABLE_MODEL_FALLBACK=True)
+    def test_legacy_alias_resolves_to_configured_vendor(self, tracker, story, enqueue):
+        tracker.return_value.can_use.return_value = (True, None)
+        with patch.object(providers, "MODELS", {"anthropic": self.local, "local": self.local}), patch.object(
+            providers, "DEFAULT_MODEL", "local"
+        ):
+            result = json.decode(ask_ai_question(self.request("opus")).content)
+        self.assertEqual(result["resolved_model"], "anthropic")
+        self.assertEqual(enqueue.call_args.kwargs["kwargs"]["model"], "anthropic")
+
+    @patch("apps.ask_ai.views.AskAIQuestion.apply_async")
+    @patch("apps.ask_ai.views.MStory.find_story", return_value=(object(), True))
+    @patch("apps.ask_ai.views.AskAIUsageTracker")
     @override_settings(ASK_AI_UNAVAILABLE_MODEL_FALLBACK=True, OPENAI_API_KEY=None)
     def test_unconfigured_provider_falls_back_but_configured_choice_is_preserved(
         self, tracker, story, enqueue

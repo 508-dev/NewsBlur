@@ -62,7 +62,7 @@ def ask_ai_question(request):
 
     # Validate model (optional, defaults to server setting if not provided).
     # Older mobile clients still send legacy keys ("opus") — map them to vendor keys.
-    if settings.ASK_AI_UNAVAILABLE_MODEL_FALLBACK:
+    if getattr(settings, "ASK_AI_UNAVAILABLE_MODEL_FALLBACK", False):
         model = providers.resolve_available_model(model)
         if model is None:
             return {"code": -1, "message": gettext("The default Ask AI model is not configured")}
