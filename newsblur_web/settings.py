@@ -880,6 +880,33 @@ SCRAPINGBEE_API_KEY = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 ELEVENLABS_API_KEY = "sk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 LISTEN_MODEL = "eleven_v4_turbo"
 
+# --- T4: local speech -------------------------------------------------------
+# Voice questions (STT) and Listen (TTS) can run against an OpenAI-compatible
+# local speech server (e.g. speaches) instead of OpenAI Whisper and ElevenLabs.
+# Every setting is optional and unset reproduces upstream behaviour exactly.
+
+# STT (apps/ask_ai/views.py transcribe_audio)
+TRANSCRIPTION_BASE_URL = None  # OpenAI-compatible base URL, e.g. "http://speaches:8000/v1"
+TRANSCRIPTION_MODEL = "whisper-1"  # model id sent to the STT endpoint
+TRANSCRIPTION_API_KEY = None  # None falls back to OPENAI_API_KEY
+TRANSCRIPTION_LANGUAGE = "en"  # "en" matches OpenAI today; "" lets the model auto-detect
+
+# TTS (apps/listen/*)
+LISTEN_TTS_PROVIDER = "elevenlabs"  # "elevenlabs" (default) or "openai_compatible"
+LISTEN_TTS_BASE_URL = None  # OpenAI-compatible /v1/audio/speech base URL
+LISTEN_TTS_MODEL = None  # TTS model id, e.g. "speaches-ai/Kokoro-82M-v1.0-ONNX"
+LISTEN_TTS_API_KEY = None  # None uses a dummy key (servers without auth ignore it)
+LISTEN_VOICES = {}  # overrides the bundled apps/listen/local_voice_catalog.json
+
+# Local audio cache. "s3" (default) keeps today's presigned-S3 behaviour; "local"
+# stores generated MP3s under LISTEN_LOCAL_DIR, served by the node stream server
+# at /listen/audio/<cache_key>.mp3. Local audio is kept by default (no cleanup);
+# LISTEN_LOCAL_TTL_SECONDS is an opt-in maximum age after which the node server
+# deletes older files on its next write.
+LISTEN_STORAGE = "s3"
+LISTEN_LOCAL_DIR = "listen_audio"  # relative to the node server's working directory
+LISTEN_LOCAL_TTL_SECONDS = None
+
 # ===============
 # = AWS Backing =
 # ===============
