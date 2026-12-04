@@ -244,6 +244,59 @@ ARCHIVE_TOOLS = [
 ]
 
 
+def validate_tool_input(tool_name, arguments):
+    """Validate and coerce a tool call's arguments against its schema.
+
+    Returns (cleaned, None) on success, or (None, error_message) when the arguments are wrong: an
+    unknown tool name, a missing required argument, or a value of the wrong type. Extra keys the
+    model hallucinates are dropped rather than failing the call.
+    """
+    tool = next((t for t in ARCHIVE_TOOLS if t["function"]["name"] == tool_name), None)
+    if tool is None:
+        return None, "Unknown tool: %s" % tool_name
+    schema = tool["function"]["parameters"]
+    properties = schema.get("properties", {})
+    required = set(schema.get("required", []))
+    cleaned = {}
+    for key, value in arguments.items():
+        spec = properties.get(key)
+        if spec is None:
+            continue
+        coerced, error = _coerce_argument(key, value, spec)
+        if error:
+            return None, error
+        cleaned[key] = coerced
+    missing = [key for key in required if key not in cleaned]
+    if missing:
+        return None, "Missing required argument(s): %s" % ", ".join(sorted(missing))
+    return cleaned, None
+
+
+def _coerce_argument(key, value, spec):
+    """Coerce `value` to `spec`'s type. Returns (coerced, None) or (None, error_message)."""
+    expected = spec.get("type")
+    if expected == "integer":
+        if isinstance(value, bool):
+            return None, "Argument %r must be an integer, not a boolean" % key
+        try:
+            return int(value), None
+        except (TypeError, ValueError):
+            return None, "Argument %r must be an integer" % key
+    if expected == "string":
+        if isinstance(value, str):
+            return value, None
+        return None, "Argument %r must be a string" % key
+    if expected == "array":
+        if isinstance(value, list):
+            return value, None
+        return None, "Argument %r must be an array" % key
+    if expected == "object":
+        if isinstance(value, dict):
+            return value, None
+        return None, "Argument %r must be an object" % key
+    return value, None
+
+
 def execute_tool(tool_name, tool_input, user_id):
     """
     Execute a tool call and return the result.

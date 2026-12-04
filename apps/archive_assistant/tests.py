@@ -6,14 +6,18 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from bson import ObjectId
+from django.conf import settings
+from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 from django.test.client import Client
 
+from apps.archive_assistant.models import MArchiveAssistantUsage, MArchiveQuery
 from apps.archive_assistant.prompts import (
     ARCHIVE_ASSISTANT_SYSTEM_PROMPT,
     get_suggested_questions,
 )
-from apps.archive_assistant.tasks import _call_model_with_tools
+from apps.archive_assistant.tasks import ToolTurnLimitExceeded, _call_model_with_tools
 from apps.archive_assistant.tools import ARCHIVE_TOOLS, execute_tool
 from apps.ask_ai.providers import (
     AnthropicProvider,
@@ -274,6 +278,9 @@ class _FakeProvider:
         self.stream_calls = []
         self.result_calls = []
 
+    def is_configured(self):
+        return True
+
     def stream_task(self, messages, model_id, max_tokens, tools, **kwargs):
         self.stream_calls.append(
             {"messages": messages, "model_id": model_id, "max_tokens": max_tokens, "tools": tools}
@@ -285,12 +292,22 @@ class _FakeProvider:
         return [{"role": "assistant", "content": "assistant"}, {"role": "tool", "content": results}]
 
 
-def _local_task(provider, max_tool_turns=8):
+class _FakeRedis:
+    """Stands in for the Redis pubsub connection, recording published messages."""
+
+    def __init__(self):
+        self.published = []
+
+    def publish(self, channel, message):
+        self.published.append((channel, message))
+
+
+def _local_task(provider, max_tool_turns=8, model_id="qwen36-35b"):
     return TaskModel(
         feature="archive_assistant",
         registry_key="qwen36",
         provider=provider,
-        model_id="qwen36-35b",
+        model_id=model_id,
         vendor="openai_compatible",
         capabilities=frozenset({"text", "json_schema", "tools", "streaming"}),
         max_concurrency=1,
@@ -365,23 +382,39 @@ class Test_LegacyToolLoop(TestCase):
         self.assertEqual(tokens_used, 240)
         mock_execute.assert_called_once_with("search_archives", {"query": "python"}, 1)
 
-        # The legacy streaming request is unchanged: model, max_tokens, system and converted tools.
+        # The legacy streaming request is byte-for-byte unchanged: exact kwargs on both turns, so any
+        # added thinking, tool_choice or extra_body fails here.
+        expected_tools = [
+            {
+                "name": t["function"]["name"],
+                "description": t["function"]["description"],
+                "input_schema": t["function"]["parameters"],
+            }
+            for t in ARCHIVE_TOOLS
+        ]
         first_request = client.messages.stream.call_args_list[0].kwargs
+        self.assertEqual(set(first_request), {"model", "max_tokens", "system", "messages", "tools"})
         self.assertEqual(first_request["model"], ANTHROPIC_ARCHIVE_MODEL)
         self.assertEqual(first_request["max_tokens"], 4096)
         self.assertEqual(first_request["system"], "system")
-        self.assertEqual(len(first_request["tools"]), len(ARCHIVE_TOOLS))
-        for original, tool in zip(ARCHIVE_TOOLS, first_request["tools"]):
-            self.assertEqual(tool["name"], original["function"]["name"])
-            self.assertEqual(tool["description"], original["function"]["description"])
-            self.assertEqual(tool["input_schema"], original["function"]["parameters"])
+        self.assertEqual(first_request["messages"], [{"role": "user", "content": "Find python articles"}])
+        self.assertEqual(first_request["tools"], expected_tools)
 
         # The continuation replays the assistant turn (thinking blocks included) unchanged.
-        second_request_messages = client.messages.stream.call_args_list[1].kwargs["messages"]
-        assistant_turn, tool_result_turn = second_request_messages[-2:]
+        second_request = client.messages.stream.call_args_list[1].kwargs
+        self.assertEqual(set(second_request), {"model", "max_tokens", "system", "messages", "tools"})
+        self.assertEqual(second_request["model"], ANTHROPIC_ARCHIVE_MODEL)
+        self.assertEqual(second_request["max_tokens"], 4096)
+        self.assertEqual(second_request["system"], "system")
+        self.assertEqual(second_request["tools"], expected_tools)
+        assistant_turn, tool_result_turn = second_request["messages"][-2:]
         self.assertEqual(assistant_turn["role"], "assistant")
         self.assertEqual(assistant_turn["content"], [thinking_block, tool_use_block])
         self.assertEqual(tool_result_turn["content"][0]["tool_use_id"], "toolu_1")
+
+        # The client is built with only the API key (default timeouts and retries).
+        for client_call in mock_anthropic.call_args_list:
+            self.assertEqual(client_call.kwargs, {"api_key": settings.ANTHROPIC_API_KEY})
 
 
 class Test_LocalToolLoop(TestCase):
@@ -416,7 +449,7 @@ class Test_LocalToolLoop(TestCase):
             [result.tool_call_id for result in provider.result_calls[0][1]], ["call_1", "call_2"]
         )
 
-    def test_local_turns_stop_with_an_error_at_the_cap(self):
+    def test_local_turns_raise_at_the_cap_before_running_more_tools(self):
         tool = TaskToolCall(id="call_1", name="search_archives", arguments={"query": "python"})
         provider = _FakeProvider(
             turns=[
@@ -425,18 +458,21 @@ class Test_LocalToolLoop(TestCase):
                 [_tool_start("search_archives"), _done(tool_calls=[tool])],
             ]
         )
-        publish = MagicMock()
 
-        with patch("apps.archive_assistant.tasks.execute_tool", return_value={"count": 0}):
-            _call_model_with_tools(
-                1, [{"role": "user", "content": "q"}], _local_task(provider, max_tool_turns=2), publish, True
-            )
+        with patch("apps.archive_assistant.tasks.execute_tool", return_value={"count": 0}) as mock_execute:
+            with self.assertRaises(ToolTurnLimitExceeded):
+                _call_model_with_tools(
+                    1,
+                    [{"role": "user", "content": "q"}],
+                    _local_task(provider, max_tool_turns=2),
+                    MagicMock(),
+                    True,
+                )
 
-        # Two turns ran before the cap stopped the loop, and an error was published.
+        # Two turns streamed; the second turn's tool request hit the cap before executing, so only
+        # the first turn's tools ran (the last turn's results are never discarded).
         self.assertEqual(len(provider.stream_calls), 2)
-        self.assertEqual(
-            [call.args[0] for call in publish.call_args_list if call.args[0] == "error"], ["error"]
-        )
+        self.assertEqual(mock_execute.call_count, 1)
 
     def test_malformed_tool_arguments_are_not_executed(self):
         bad = TaskToolCall(id="call_1", name="search_archives", arguments=None)
@@ -459,6 +495,50 @@ class Test_LocalToolLoop(TestCase):
         self.assertEqual(result.tool_call_id, "call_1")
         self.assertIn("error", json.loads(result.content))
 
+    def test_invalid_arguments_become_error_results_not_exceptions(self):
+        # A feed-story search missing its required query, and an archive search whose limit is not an
+        # integer. Both are valid JSON objects that still must not reach execution.
+        missing_query = TaskToolCall(id="call_1", name="search_feed_stories", arguments={})
+        bad_int = TaskToolCall(id="call_2", name="search_archives", arguments={"limit": "lots"})
+        provider = _FakeProvider(
+            turns=[
+                [
+                    _tool_start("search_feed_stories"),
+                    _tool_start("search_archives"),
+                    _done(tool_calls=[missing_query, bad_int]),
+                ],
+                [_text("Done."), _done(text="Done.")],
+            ]
+        )
+
+        with patch("apps.archive_assistant.tasks.execute_tool") as mock_execute:
+            response_text, tool_calls, *_ = _call_model_with_tools(
+                1, [{"role": "user", "content": "q"}], _local_task(provider), MagicMock(), True
+            )
+
+        mock_execute.assert_not_called()
+        self.assertEqual(response_text, "Done.")
+        contents = [json.loads(result.content) for result in provider.result_calls[0][1]]
+        self.assertEqual(len(contents), 2)
+        self.assertTrue(all("error" in content for content in contents))
+
+    def test_a_tool_that_raises_becomes_an_error_result(self):
+        call = TaskToolCall(id="call_1", name="get_archive_content", arguments={"archive_id": "abc"})
+        provider = _FakeProvider(
+            turns=[
+                [_tool_start("get_archive_content"), _done(tool_calls=[call])],
+                [_text("Done."), _done(text="Done.")],
+            ]
+        )
+
+        with patch("apps.archive_assistant.tasks.execute_tool", side_effect=ValueError("boom")):
+            response_text, tool_calls, *_ = _call_model_with_tools(
+                1, [{"role": "user", "content": "q"}], _local_task(provider), MagicMock(), True
+            )
+
+        self.assertEqual(response_text, "Done.")
+        self.assertIn("error", json.loads(provider.result_calls[0][1][0].content))
+
     def test_non_premium_truncates_at_the_character_limit(self):
         provider = _FakeProvider(turns=[[_text("x" * 1000), _done(text="x" * 1000)]])
         publish = MagicMock()
@@ -471,3 +551,65 @@ class Test_LocalToolLoop(TestCase):
         self.assertEqual(
             [call.args[0] for call in publish.call_args_list if call.args[0] == "truncated"], ["truncated"]
         )
+
+
+class Test_ProcessArchiveQuery(TestCase):
+    """process_archive_query's failure handling and model storage."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(username="archive-qa", password="test")
+        self.conversation_id = ObjectId()
+
+    def tearDown(self):
+        MArchiveQuery.objects(user_id=self.user.pk).delete()
+        MArchiveAssistantUsage.objects(user_id=self.user.pk).delete()
+        self.user.delete()
+
+    def _query(self):
+        query = MArchiveQuery(user_id=self.user.pk, conversation_id=self.conversation_id, query_text="q")
+        query.save()
+        return query
+
+    def _published_types(self, fake_redis):
+        return [json.loads(message.split(":", 1)[1])["type"] for _, message in fake_redis.published]
+
+    def test_turn_cap_is_recorded_as_a_failed_query_and_counts_no_quota(self):
+        from apps.archive_assistant.tasks import process_archive_query
+
+        task = _local_task(_FakeProvider(turns=[]), max_tool_turns=2)
+        query = self._query()
+        fake_redis = _FakeRedis()
+
+        with patch(
+            "apps.archive_assistant.tasks.get_redis_pubsub_connection", return_value=fake_redis
+        ), patch("apps.archive_assistant.tasks.get_task_model", return_value=task), patch(
+            "apps.archive_assistant.tasks._call_model_with_tools", side_effect=ToolTurnLimitExceeded("cap")
+        ):
+            process_archive_query(self.user.pk, str(self.conversation_id), str(query.id), "q")
+
+        types = self._published_types(fake_redis)
+        self.assertIn("error", types)
+        self.assertNotIn("complete", types)
+        query.reload()
+        self.assertEqual(query.error, "cap")
+        self.assertEqual(query.get_response(), "")
+        self.assertEqual(MArchiveAssistantUsage.objects(user_id=self.user.pk).count(), 0)
+
+    def test_long_model_id_is_truncated_for_storage(self):
+        from apps.archive_assistant.tasks import process_archive_query
+
+        task = _local_task(_FakeProvider(turns=[]), model_id="m" * 100)
+        query = self._query()
+        fake_redis = _FakeRedis()
+        outcome = ("answer", [], 100, 50, 20, False)
+
+        with patch(
+            "apps.archive_assistant.tasks.get_redis_pubsub_connection", return_value=fake_redis
+        ), patch("apps.archive_assistant.tasks.get_task_model", return_value=task), patch(
+            "apps.archive_assistant.tasks._call_model_with_tools", return_value=outcome
+        ):
+            process_archive_query(self.user.pk, str(self.conversation_id), str(query.id), "q")
+
+        query.reload()
+        self.assertEqual(query.model, "m" * 64)
+        self.assertEqual(query.get_response(), "answer")
