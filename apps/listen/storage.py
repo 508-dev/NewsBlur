@@ -5,20 +5,26 @@ Segments live in the private bucket settings.S3_LISTEN_BUCKET_NAME under listen/
 and players download through presigned GETs. Bucket names contain dots, so URLs must be path-style for TLS.
 
 With LISTEN_STORAGE = "local" (self-hosted, no S3) the node stream server instead writes each segment to
-LISTEN_LOCAL_DIR and serves it at /listen/audio/<cache_key>.mp3. Local audio is kept by default; an opt-in
-LISTEN_LOCAL_TTL_SECONDS is the only cleanup.
+LISTEN_LOCAL_DIR and serves it at /listen/audio/<cache_key>.mp3, protected by an HMAC-signed, expiring URL
+signed with settings.SECRET_KEY (node verifies with the same secret). Local audio is kept by default; an
+opt-in LISTEN_LOCAL_TTL_SECONDS is the only cleanup.
+
+Storage only decides where audio lives. The TTS provider decides the wire format and cache-key semantics
+(apps/listen/provider.py output_format / is_local).
 """
 
 import hashlib
+import hmac
 import json
+import time
 
 import boto3
 import redis
 from botocore.config import Config
 from django.conf import settings
 
-OUTPUT_FORMAT = "mp3_44100_64"  # ElevenLabs. The local backend asks for plain mp3.
-LOCAL_OUTPUT_FORMAT = "mp3"
+from apps.listen import provider
+
 BYTES_PER_SECOND = 64000 / 8
 URL_EXPIRATION_SECONDS = 6 * 60 * 60
 CACHED_MARKER_SECONDS = 29 * 24 * 60 * 60
@@ -33,10 +39,6 @@ def is_local():
 
 def storage_mode():
     return "local" if is_local() else "s3"
-
-
-def output_format():
-    return LOCAL_OUTPUT_FORMAT if is_local() else OUTPUT_FORMAT
 
 
 def local_dir():
@@ -74,10 +76,10 @@ def cache_key(model, voice_id, voice_settings, language_code, text, previous_tex
 
     ElevenLabs' stability/similarity/style knobs change its output, so they stay in the key. The local
     OpenAI-compatible backends have no such knobs, so local keys drop voice_settings and share more cache
-    entries (DESIGN-REVIEW X5 / T4).
+    entries (DESIGN-REVIEW T4). The provider decides this, independent of where audio is stored.
     """
-    fields = [model, voice_id, language_code, output_format(), text, previous_text, next_text]
-    if not is_local():
+    fields = [model, voice_id, language_code, provider.output_format(), text, previous_text, next_text]
+    if not provider.is_local():
         fields.insert(2, voice_settings)
     payload = json.dumps(fields, sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(payload.encode("utf-8")).hexdigest()
@@ -116,10 +118,18 @@ def presigned_put(s3_key):
     )
 
 
+def _signature(key, expires):
+    """HMAC-SHA256 over the cache key and expiry, so a local URL can't be forged or extended. Signed with
+    settings.SECRET_KEY; node verifies with the same secret (DJANGO_SECRET_KEY in node/.env)."""
+    secret = getattr(settings, "LISTEN_SIGNING_SECRET", None) or settings.SECRET_KEY
+    return hmac.new(secret.encode("utf-8"), f"{key}:{expires}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def segment_url(key, s3_key):
-    """Where a player fetches one cached segment: a node-served local URL, or a presigned S3 GET."""
+    """Where a player fetches one cached segment: a signed, expiring node-served URL, or a presigned S3 GET."""
     if is_local():
-        return f"/listen/audio/{key}.mp3"
+        expires = int(time.time()) + URL_EXPIRATION_SECONDS
+        return f"/listen/audio/{key}.mp3?expires={expires}&sig={_signature(key, expires)}"
     return presigned_get(s3_key)
 
 

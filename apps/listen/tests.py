@@ -962,16 +962,19 @@ class Test_ListenLocalProvider(ListenTestCase):
         self.assertTrue(voices.is_known_voice(english_default))
         self.assertFalse(voices.is_known_voice("not-a-real-voice"))
 
-    def test_local_storage_drops_voice_settings_and_serves_node_urls(self):
-        from apps.listen import storage
+    def test_provider_decides_format_and_cache_key_while_storage_is_local(self):
+        from apps.listen import provider, storage
 
         self.assertTrue(storage.is_local())
         self.assertEqual(storage.storage_mode(), "local")
-        self.assertEqual(storage.output_format(), "mp3")
+        # The provider decides the format and cache-key semantics, not the storage.
+        self.assertEqual(provider.output_format(), "mp3")
         key_a = storage.cache_key("model", "af_heart", {"stability": 0.5}, "en", "hello")
         key_b = storage.cache_key("model", "af_heart", {"stability": 0.1}, "en", "hello")
         self.assertEqual(key_a, key_b)
-        self.assertEqual(storage.segment_url(key_a, storage.object_key(key_a)), f"/listen/audio/{key_a}.mp3")
+        signed = storage.segment_url(key_a, storage.object_key(key_a))
+        self.assertTrue(signed.startswith(f"/listen/audio/{key_a}.mp3?expires="))
+        self.assertIn("&sig=", signed)
         self.assertIsNone(storage.put_url(key_a, storage.object_key(key_a)))
 
     def test_library_is_unavailable_locally(self):
@@ -1010,8 +1013,71 @@ class Test_ListenLocalProvider(ListenTestCase):
         self.assertTrue(url.startswith("/listen/stream/"))
         job_id = url.rsplit("/", 1)[1].split(".", 1)[0]
         job = json.loads(redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL).get(f"listen:job:{job_id}"))
+        self.assertEqual(job["provider"], "openai_compatible")
+        self.assertEqual(job["output_format"], "mp3")
         self.assertEqual(job["storage"], "local")
-        self.assertEqual(job["s3_get_url"], "/listen/audio/abc123.mp3")
+        self.assertTrue(job["s3_get_url"].startswith("/listen/audio/abc123.mp3?"))
         self.assertIsNone(job["s3_put_url"])
         self.assertEqual(job["model_id"], "speaches-ai/Kokoro-82M-v1.0-ONNX")
         self.assertEqual(job["voice_id"], voice_id)
+
+
+class Test_ListenProviderStorageMatrix(SimpleTestCase):
+    """Format and cache-key semantics follow the TTS provider; where audio is stored is independent."""
+
+    def _format_and_key(self):
+        from apps.listen import provider, storage
+
+        return provider.output_format(), storage.cache_key(
+            "model", "af_heart", {"stability": 0.5}, "en", "hello"
+        )
+
+    def test_elevenlabs_s3_is_the_unchanged_default(self):
+        from apps.listen import storage
+
+        with override_settings(LISTEN_TTS_PROVIDER=None, LISTEN_STORAGE="s3"):
+            fmt, key = self._format_and_key()
+            self.assertEqual(fmt, "mp3_44100_64")
+            self.assertFalse(storage.is_local())
+            # voice_settings still change the key on the ElevenLabs path.
+            other = storage.cache_key("model", "af_heart", {"stability": 0.1}, "en", "hello")
+            self.assertNotEqual(key, other)
+
+    def test_elevenlabs_with_local_storage_keeps_elevenlabs_format(self):
+        from apps.listen import provider, storage
+
+        with override_settings(LISTEN_TTS_PROVIDER=None, LISTEN_STORAGE="local"):
+            fmt, _ = self._format_and_key()
+            self.assertEqual(fmt, "mp3_44100_64")
+            self.assertTrue(storage.is_local())
+
+    def test_local_with_s3_storage_uses_mp3_and_drops_voice_settings(self):
+        from apps.listen import storage
+
+        with override_settings(LISTEN_TTS_PROVIDER="openai_compatible", LISTEN_STORAGE="s3"):
+            fmt, key = self._format_and_key()
+            self.assertEqual(fmt, "mp3")
+            self.assertFalse(storage.is_local())
+            other = storage.cache_key("model", "af_heart", {"stability": 0.1}, "en", "hello")
+            self.assertEqual(key, other)
+
+    def test_local_with_local_storage(self):
+        from apps.listen import storage
+
+        with override_settings(LISTEN_TTS_PROVIDER="openai_compatible", LISTEN_STORAGE="local"):
+            fmt, key = self._format_and_key()
+            self.assertEqual(fmt, "mp3")
+            self.assertTrue(storage.is_local())
+            other = storage.cache_key("model", "af_heart", {"stability": 0.1}, "en", "hello")
+            self.assertEqual(key, other)
+
+
+class Test_ListenProviderValidation(SimpleTestCase):
+    def test_an_unknown_provider_raises_instead_of_falling_back(self):
+        from django.core.exceptions import ImproperlyConfigured
+
+        from apps.listen import provider
+
+        with override_settings(LISTEN_TTS_PROVIDER="typo"):
+            with self.assertRaises(ImproperlyConfigured):
+                provider.tts_provider()

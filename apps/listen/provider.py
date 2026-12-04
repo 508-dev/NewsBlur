@@ -5,24 +5,43 @@ Unset settings reproduce upstream behaviour exactly: ElevenLabs speech, audio ca
 LISTEN_TTS_PROVIDER is "openai_compatible" the voice catalog, manifests and stream jobs switch to a
 local server and a fixed local voice list, and the node stream server (node/listen.coffee) posts
 /v1/audio/speech instead of ElevenLabs' text-to-speech endpoint.
+
+The provider decides the wire format and cache-key semantics; where audio is stored (S3 or a local
+directory) is storage's concern and is independent of the provider.
 """
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 from apps.listen import elevenlabs
 
 ELEVENLABS = "elevenlabs"
 OPENAI_COMPATIBLE = "openai_compatible"
 
+ELEVENLABS_OUTPUT_FORMAT = "mp3_44100_64"
+LOCAL_OUTPUT_FORMAT = "mp3"
+
 
 def tts_provider():
-    """The configured TTS backend, defaulting to ElevenLabs for anything unexpected."""
-    value = getattr(settings, "LISTEN_TTS_PROVIDER", ELEVENLABS) or ELEVENLABS
-    return value if value in (ELEVENLABS, OPENAI_COMPATIBLE) else ELEVENLABS
+    """The configured TTS backend. Unset means ElevenLabs; an unexpected value is a configuration
+    error, never a silent fall back to ElevenLabs (X4: no implicit data transfer)."""
+    value = getattr(settings, "LISTEN_TTS_PROVIDER", None)
+    if value in (None, "", ELEVENLABS):
+        return ELEVENLABS
+    if value == OPENAI_COMPATIBLE:
+        return OPENAI_COMPATIBLE
+    raise ImproperlyConfigured(
+        f"LISTEN_TTS_PROVIDER must be 'elevenlabs' or 'openai_compatible', not {value!r}"
+    )
 
 
 def is_local():
     return tts_provider() == OPENAI_COMPATIBLE
+
+
+def output_format():
+    """The synthesis format: ElevenLabs' id, or plain mp3 for the OpenAI-compatible backend."""
+    return LOCAL_OUTPUT_FORMAT if is_local() else ELEVENLABS_OUTPUT_FORMAT
 
 
 def is_configured():

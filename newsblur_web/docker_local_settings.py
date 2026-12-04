@@ -158,7 +158,9 @@ ELEVENLABS_API_KEY = "sk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"  # Li
 # server (e.g. speaches, which serves both /v1/audio/transcriptions and
 # /v1/audio/speech) instead of OpenAI Whisper and ElevenLabs. Leave all of these
 # commented out to keep today's behaviour. The node stream server
-# (node/listen.coffee) reads the matching LISTEN_* values from node/.env.
+# (node/listen.coffee) reads the matching LISTEN_* values from node/.env, and
+# needs DJANGO_SECRET_KEY set to this project's SECRET_KEY to serve locally
+# cached audio (/listen/audio/<key>.mp3) through signed, expiring URLs.
 # TRANSCRIPTION_BASE_URL = "http://speaches:8000/v1"  # voice questions (STT)
 # TRANSCRIPTION_MODEL = "Systran/faster-whisper-small"
 # TRANSCRIPTION_LANGUAGE = ""  # empty lets the model auto-detect
