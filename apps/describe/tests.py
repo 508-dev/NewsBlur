@@ -12,6 +12,7 @@ from unittest.mock import patch
 import requests
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase, override_settings
 from mongoengine import NotUniqueError
 
@@ -779,6 +780,46 @@ class Test_DescribePipeline(DescribeMongoTestCase):
         self.assertEqual([row["feed_id"] for row in self.search.results], [self.feeds[0].pk])
         self.assertFalse(self.search.results[0]["judged"])
         resolve.assert_not_called()
+
+    def test_legacy_expand_and_judge_requests_preserve_the_anthropic_shape(self):
+        with patch("apps.ask_ai.providers.anthropic.Anthropic") as client:
+            for step, max_tokens, reply in (("expand", 400, "{}"), ("judge", 1500, "[]")):
+                with self.subTest(step=step):
+                    client.return_value.messages.create.return_value = SimpleNamespace(
+                        content=[SimpleNamespace(type="text", text=reply)],
+                        stop_reason="end_turn",
+                        usage=SimpleNamespace(
+                            input_tokens=100,
+                            output_tokens=20,
+                            cache_creation_input_tokens=0,
+                            cache_read_input_tokens=0,
+                            server_tool_use=None,
+                        ),
+                    )
+                    text = self.pipeline.call_model("system", "user text", max_tokens, step)
+                    self.assertEqual(text, reply)
+                    self.assertEqual(
+                        client.return_value.messages.create.call_args.kwargs,
+                        {
+                            "model": "claude-haiku-5-5",
+                            "max_tokens": max_tokens,
+                            "messages": [{"role": "user", "content": "user text"}],
+                            "system": "system",
+                        },
+                    )
+                    client.return_value.messages.create.reset_mock()
+
+    def test_a_configuration_error_fails_the_search_immediately(self):
+        with patch("apps.describe.pipeline.get_task_model", side_effect=ImproperlyConfigured("bad registry")):
+            pipeline = DescribeFeedSearch(self.search, self.user, publish=self.capture)
+            with patch("apps.describe.pipeline.logging.error") as log_error:
+                pipeline.run()
+
+        self.search.reload()
+        self.assertEqual(self.search.status, STATUS_ERROR)
+        self.assertEqual(self.search.error, "AI model misconfigured")
+        self.assertEqual(self.events_of("error")[0]["error"], "AI model misconfigured")
+        self.assertIn("bad registry", log_error.call_args.args[0])
 
     def test_legacy_model_call_preserves_the_anthropic_hunt_request(self):
         response = SimpleNamespace(

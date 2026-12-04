@@ -1117,7 +1117,7 @@ def split_category(request):
                 message = (
                     "ANTHROPIC_API_KEY not configured"
                     if task.vendor == "anthropic"
-                    else "AI model not configured"
+                    else gettext("AI model not configured")
                 )
                 return _error_response(message)
 
