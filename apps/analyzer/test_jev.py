@@ -6,6 +6,7 @@ import io
 import socket
 import uuid
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import anthropic
@@ -23,6 +24,7 @@ from apps.analyzer.views import TEST_PROMPT_DAILY_LIMIT, _test_prompt_count_key
 from apps.ask_ai.providers import TaskResponse, TaskToolCall, TaskUsage
 from apps.reader.models import UserSubscription
 from apps.rss_feeds.models import Feed, MStory
+from utils.llm_models import ANTHROPIC_MODEL
 
 
 class FakeJev:
@@ -405,6 +407,55 @@ class Test_JevDescribeFilter(TransactionTestCase):
         self.assertEqual(tool["type"], "function")
         self.assertEqual(tool["function"]["name"], "describe_filter")
         self.assertEqual(kwargs["tool_choice"], {"type": "function", "function": {"name": "describe_filter"}})
+
+    def test_unset_feature_keeps_the_legacy_anthropic_request(self):
+        """With AI_FEATURE_MODELS unset, describe_filter sends exactly what main sent."""
+        text = "Hide anything about sports %s" % uuid.uuid4().hex
+        api_key = "sk-ant-test-" + "k" * 24
+        tool_use = SimpleNamespace(
+            type="tool_use", id="toolu_1", name="describe_filter", input={"description": "sports"}
+        )
+        raw = SimpleNamespace(
+            content=[tool_use],
+            usage=SimpleNamespace(
+                input_tokens=690,
+                output_tokens=35,
+                cache_creation_input_tokens=0,
+                cache_read_input_tokens=0,
+                server_tool_use=None,
+            ),
+            stop_reason="tool_use",
+        )
+        with override_settings(ANTHROPIC_API_KEY=api_key), patch(
+            "apps.ask_ai.providers.anthropic.Anthropic"
+        ) as MockAnthropic, patch("apps.analyzer.jev.LLMCostTracker.record_usage") as record:
+            MockAnthropic.return_value.messages.create.return_value = raw
+            self.assertEqual(jev.describe_filter(text, "hidden"), "sports")
+
+        MockAnthropic.assert_called_once_with(api_key=api_key, timeout=jev.DESCRIBE_TIMEOUT, max_retries=1)
+        kwargs = MockAnthropic.return_value.messages.create.call_args.kwargs
+        self.assertEqual(kwargs["model"], ANTHROPIC_MODEL)
+        self.assertEqual(kwargs["max_tokens"], 200)
+        self.assertEqual(kwargs["tool_choice"], {"type": "tool", "name": "describe_filter"})
+        self.assertEqual(kwargs["messages"], [{"role": "user", "content": text}])
+        self.assertEqual(
+            kwargs["tools"],
+            [
+                {
+                    "name": "describe_filter",
+                    "description": "The neutral description of what the filter matches",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"description": {"type": "string"}},
+                        "required": ["description"],
+                    },
+                }
+            ],
+        )
+        self.assertIn("A reader typed a filter into their news reader", kwargs["system"])
+        self.assertEqual(record.call_args.kwargs["provider"], "anthropic")
+        self.assertEqual(record.call_args.kwargs["model"], ANTHROPIC_MODEL)
+        self.assertEqual(record.call_args.kwargs["feature"], "classifier_description")
 
 
 class Test_TestPromptView(TransactionTestCase):
