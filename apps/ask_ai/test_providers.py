@@ -187,6 +187,18 @@ class Test_TaskModelResolution(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             get_task_model("describe")
 
+    @override_settings(AI_FEATURE_MODELS=["not", "a", "dict"])
+    def test_non_dict_overrides_are_a_configuration_error(self):
+        with self.assertRaises(ImproperlyConfigured):
+            get_task_model("describe")
+
+    @override_settings(AI_FEATURE_MODELS={"reorganize": "anthropic"})
+    def test_explicit_anthropic_override_uses_its_registry_model_without_local_limits(self):
+        task = get_task_model("reorganize")
+        self.assertEqual(task.model_id, ANTHROPIC_CHAT_MODEL)
+        self.assertIsNone(task.max_concurrency)
+        self.assertIsNone(task.max_tool_turns)
+
     def test_other_providers_report_unsupported_task_capabilities(self):
         with self.assertRaises(UnsupportedTaskCapability):
             OpenAIProvider().complete_task([], "gpt-test")
@@ -411,7 +423,7 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
             ),
             _openai_stream_chunk(
                 tool_calls=[
-                    _openai_tool_call("", "", 'cription":"sports"}', index=0),
+                    _openai_tool_call("", "describe_filter", 'cription":"sports"}', index=0),
                     _openai_tool_call("", "", '"x":1}', index=1),
                 ],
                 finish_reason="tool_calls",
@@ -439,6 +451,21 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
         self.assertEqual(response.tool_calls[0].arguments, {"description": "sports"})
         self.assertEqual(response.tool_calls[1].arguments, {"x": 1})
         self.assertEqual(response._provider_message["tool_calls"][1]["function"]["arguments"], '{"x":1}')
+        continuation = self.provider.tool_result_messages(
+            response,
+            [
+                TaskToolResult(tool_call_id="call_1", content="{}"),
+                TaskToolResult(tool_call_id="call_2", content='{"ok":true}'),
+            ],
+        )
+        self.assertEqual(continuation[0], response._provider_message)
+        self.assertEqual(
+            continuation[1:],
+            [
+                {"role": "tool", "tool_call_id": "call_1", "content": "{}"},
+                {"role": "tool", "tool_call_id": "call_2", "content": '{"ok":true}'},
+            ],
+        )
         request = self.client.return_value.chat.completions.create.call_args.kwargs
         self.assertTrue(request["stream"])
         self.assertEqual(request["stream_options"], {"include_usage": True})

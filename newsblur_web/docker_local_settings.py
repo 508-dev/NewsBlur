@@ -177,7 +177,8 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 
 # --- T3a: local task models ---
 # Optional per-feature keys from ASK_AI_MODELS (preferred) or BRIEFING_MODELS.
-# Leave unset to preserve each feature's existing provider and model.
+# Leave unset to preserve each feature's existing provider and model. An explicit key selects
+# that registry entry's model; the built-in "anthropic" entry is the Sonnet chat tier.
 # AI_FEATURE_MODELS = {
 #     "describe": "local",
 #     "reorganize": "local",

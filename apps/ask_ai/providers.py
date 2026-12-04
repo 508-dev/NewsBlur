@@ -121,7 +121,7 @@ class LLMProvider(ABC):
 
     def __init__(self, model_config: Optional[dict] = None):
         self.model_config = model_config or {}
-        # Track usage from the last API call
+        # Task methods store cache-inclusive input usage; legacy methods store the provider's raw count.
         self._last_input_tokens = 0
         self._last_output_tokens = 0
 
@@ -871,11 +871,13 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 is_new_call = index not in tool_parts
                 part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": ""})
                 part["id"] = delta_call.id or part["id"]
-                function = delta_call.function
-                if function.name:
-                    part["name"] += function.name
-                if function.arguments:
-                    part["arguments"] += function.arguments
+                function = getattr(delta_call, "function", None)
+                name = getattr(function, "name", None)
+                arguments = getattr(function, "arguments", None)
+                if name:
+                    part["name"] = name
+                if arguments:
+                    part["arguments"] += arguments
                 if is_new_call:
                     yield TaskStreamEvent(
                         type="tool_call_start",
