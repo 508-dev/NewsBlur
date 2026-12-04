@@ -22,6 +22,7 @@ import urllib3
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from mongoengine.queryset import NotUniqueError
 from openai import APITimeoutError, OpenAI
 
@@ -29,7 +30,7 @@ from apps.search.embeddings import (
     EmbeddingSpaceMismatch,
     embed_text,
     embedding_fingerprint,
-    validate_index,
+    validate_index_cached,
 )
 from apps.search.projection_matrix import project_vector
 from apps.search.tasks import (
@@ -950,7 +951,7 @@ class DiscoverStory:
 
     @classmethod
     def validate_vector_index(cls):
-        validate_index(cls.ES(), cls.index_name(), cls.vector_dims())
+        validate_index_cached(cls.ES(), cls.index_name(), cls.vector_dims())
 
     @classmethod
     def doc_type(cls):
@@ -1030,17 +1031,17 @@ class DiscoverStory:
             if cls.ES().exists(index=cls.index_name(), id=story_hash, doc_type=cls.doc_type()):
                 if verbose:
                     logging.debug(f" ---> ~FBStory already indexed: {story_hash}")
-                return
+                return False
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for checking discover story: {e}")
-            return
+            return False
 
         if not story_content_vector:
             story_content_vector = cls.generate_story_content_vector(story_hash)
 
         if not story_content_vector:
             logging.debug(f" ***> ~FRNo content vector found for story {story_hash}")
-            return
+            return False
 
         doc = {
             "feed_id": story_feed_id,
@@ -1055,8 +1056,10 @@ class DiscoverStory:
             )
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for discover story indexing: {e}")
+            return False
         # if settings.DEBUG:
         #     logging.debug(f" ***> ~FBIndexed {story_hash}")
+        return True
 
     @classmethod
     def remove(cls, story_hash):
@@ -1205,6 +1208,12 @@ class DiscoverStory:
         # Remove extra whitespace
         story_text = " ".join(story_text.split())
 
+        if not story_text.strip():
+            # A story with no title, tags or content has nothing to embed; skip it so both the
+            # online indexing path and the offline rebuild count the same set of stories.
+            logging.debug(f" ***> ~FRNo content for story {story_hash}")
+            return []
+
         if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
             return embed_text(
                 story_text,
@@ -1327,7 +1336,7 @@ class SearchFeed:
 
     @classmethod
     def validate_vector_index(cls):
-        validate_index(cls.ES(), cls.index_name(), getattr(settings, "EMBEDDINGS_DIMS", 1536))
+        validate_index_cached(cls.ES(), cls.index_name(), getattr(settings, "EMBEDDINGS_DIMS", 1536))
 
     @classmethod
     def doc_type(cls):
@@ -1437,6 +1446,8 @@ class SearchFeed:
                 )
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for feed indexing: {e}")
+            return False
+        return True
 
     @classmethod
     def drop(cls):
@@ -1653,7 +1664,7 @@ class SearchFeed:
                         "text_score": 0,
                         "semantic_score": semantic_score,
                     }
-        except EmbeddingSpaceMismatch:
+        except (EmbeddingSpaceMismatch, ImproperlyConfigured):
             raise
         except Exception as e:
             logging.debug(f" ***> ~FRSemantic search failed, using text-only: {e}")

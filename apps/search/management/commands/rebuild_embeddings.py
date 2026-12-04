@@ -46,13 +46,18 @@ class Command(BaseCommand):
             stories = 0
             for feed in Feed.objects.filter(pk__in=feed_ids).iterator():
                 vector = SearchFeed.generate_feed_content_vector(feed.pk)
-                SearchFeed.index(
+                if not vector:
+                    continue
+                if SearchFeed.index(
                     feed.pk, feed.feed_title, feed.feed_address, feed.feed_link, feed.num_subscribers, vector
-                )
-                feeds += 1
-                for story in MStory.objects(story_feed_id=feed.pk).no_cache():
-                    DiscoverStory.index(story.story_hash, feed.pk, story.story_date)
-                    stories += 1
+                ):
+                    feeds += 1
+                # Mirror the online discover window (apps/rss_feeds/models.py:643): the latest
+                # 1000 stories per feed, newest first. DiscoverStory.index skips empty-content
+                # stories, and only successes are counted against the index.
+                for story in MStory.objects(story_feed_id=feed.pk).order_by("-story_date").no_cache()[:1000]:
+                    if DiscoverStory.index(story.story_hash, feed.pk, story.story_date):
+                        stories += 1
             DiscoverStory.ES().indices.refresh(index=story_index)
             SearchFeed.ES().indices.refresh(index=feed_index)
             DiscoverStory.validate_vector_index()
