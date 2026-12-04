@@ -33,8 +33,16 @@ def _is_placeholder(key):
     return bool(re.match(r"^[\w-]*X{8,}$", key))
 
 
-class UnsupportedTaskCapability(RuntimeError):
+class TaskModelError(RuntimeError):
+    """A task-model request or response cannot be used."""
+
+
+class UnsupportedTaskCapability(TaskModelError):
     """The selected provider cannot serve a requested task-model capability."""
+
+
+class TaskResponseError(TaskModelError):
+    """The provider returned a malformed task response."""
 
 
 @dataclass(frozen=True)
@@ -89,7 +97,7 @@ class TaskStreamEvent:
     response: Optional[TaskResponse] = None
 
 
-TASK_MODEL_ERRORS = (anthropic.AnthropicError, openai.OpenAIError, genai_errors.APIError)
+TASK_MODEL_ERRORS = (TaskModelError, anthropic.AnthropicError, openai.OpenAIError, genai_errors.APIError)
 
 
 def _token_count(value):
@@ -104,6 +112,16 @@ def _parse_tool_arguments(raw_arguments):
     except (TypeError, ValueError):
         return None
     return arguments if isinstance(arguments, dict) else None
+
+
+def _extend_tool_name(current, name):
+    if not current:
+        return name
+    if current.startswith(name):
+        return current
+    if name.startswith(current):
+        return name
+    return current + name
 
 
 def _normalized_stop_reason(reason):
@@ -275,6 +293,8 @@ def _openai_assistant_message(message):
 
 
 def _openai_task_response(response):
+    if not response.choices:
+        raise TaskResponseError("OpenAI-compatible provider returned no choices")
     choice = response.choices[0]
     message = choice.message
     tool_calls = [
@@ -771,7 +791,7 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 "type": "json_schema",
                 "json_schema": {
                     "name": schema_name or "task_response",
-                    "strict": True,
+                    "strict": self.model_config.get("task_json_schema_strict", True),
                     "schema": json_schema,
                 },
             }
@@ -868,17 +888,17 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 yield TaskStreamEvent(type="text", text=delta.content)
             for delta_call in delta.tool_calls or []:
                 index = delta_call.index
-                is_new_call = index not in tool_parts
-                part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": "", "started": False})
                 part["id"] = delta_call.id or part["id"]
                 function = getattr(delta_call, "function", None)
                 name = getattr(function, "name", None)
                 arguments = getattr(function, "arguments", None)
                 if name:
-                    part["name"] = name
+                    part["name"] = _extend_tool_name(part["name"], name)
                 if arguments:
                     part["arguments"] += arguments
-                if is_new_call:
+                if not part["started"] and part["id"] and part["name"]:
+                    part["started"] = True
                     yield TaskStreamEvent(
                         type="tool_call_start",
                         tool_call=TaskToolCall(id=part["id"], name=part["name"], arguments=None),
@@ -1141,6 +1161,7 @@ OPTIONAL_MODEL_SETTINGS = (
     "max_tokens_multiplier",
     "task_max_concurrency",
     "task_max_tool_turns",
+    "task_json_schema_strict",
 )
 
 
@@ -1486,7 +1507,7 @@ _TASK_MODEL_DEFAULTS = {
 
 
 def _make_task_model(feature, registry_key, provider, model_id, vendor, model_config):
-    local = vendor in ("openai_compatible", "local")
+    local = vendor == "openai_compatible"
     max_concurrency = model_config.get("task_max_concurrency")
     max_tool_turns = model_config.get("task_max_tool_turns")
     if local:
