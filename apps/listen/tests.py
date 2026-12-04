@@ -4,7 +4,7 @@ import zlib
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.test.client import Client
 
 from apps.listen.language import detect_language
@@ -931,3 +931,87 @@ class Test_ListenUsageWindows(SimpleTestCase):
         )
         self.assertEqual(pro.allowance_limit, PRO_WEEKLY_SECONDS)
         self.assertEqual(archive.allowance_limit, ARCHIVE_MONTHLY_SECONDS)
+
+
+@override_settings(
+    LISTEN_TTS_PROVIDER="openai_compatible",
+    LISTEN_TTS_BASE_URL="http://speaches:8000/v1",
+    LISTEN_TTS_MODEL="speaches-ai/Kokoro-82M-v1.0-ONNX",
+    LISTEN_STORAGE="local",
+)
+class Test_ListenLocalProvider(ListenTestCase):
+    """LISTEN_TTS_PROVIDER=openai_compatible switches Listen to a local server and a fixed local voice list."""
+
+    def post(self, path, data):
+        return json.loads(self.client.post(path, data).content)
+
+    def test_local_voice_catalog_and_language_fallback(self):
+        from apps.listen import provider, voices
+
+        self.assertTrue(provider.is_local())
+        self.assertTrue(provider.is_configured())
+        self.assertEqual(provider.llm_provider(), "openai_compatible")
+
+        english_default = voices.default_voice_id("en")
+        self.assertIn(english_default, voices.local_voice_ids())
+        self.assertTrue(voices.curated_voices("en"))
+        # Unsupported languages fall back to the English default voice and have no curated list.
+        self.assertEqual(voices.default_voice_id("es"), english_default)
+        self.assertEqual(voices.curated_voices("es"), [])
+        # Local voice names aren't subject to the ElevenLabs 20-char id check.
+        self.assertTrue(voices.is_known_voice(english_default))
+        self.assertFalse(voices.is_known_voice("not-a-real-voice"))
+
+    def test_local_storage_drops_voice_settings_and_serves_node_urls(self):
+        from apps.listen import storage
+
+        self.assertTrue(storage.is_local())
+        self.assertEqual(storage.storage_mode(), "local")
+        self.assertEqual(storage.output_format(), "mp3")
+        key_a = storage.cache_key("model", "af_heart", {"stability": 0.5}, "en", "hello")
+        key_b = storage.cache_key("model", "af_heart", {"stability": 0.1}, "en", "hello")
+        self.assertEqual(key_a, key_b)
+        self.assertEqual(storage.segment_url(key_a, storage.object_key(key_a)), f"/listen/audio/{key_a}.mp3")
+        self.assertIsNone(storage.put_url(key_a, storage.object_key(key_a)))
+
+    def test_library_is_unavailable_locally(self):
+        response = json.loads(self.client.get("/listen/library").content)
+        self.assertEqual(response["code"], -1)
+
+    def test_manifest_uses_a_local_voice(self):
+        from apps.listen import voices
+
+        story = self.make_story()
+        response = self.post("/listen/manifest", {"story_hash": story.story_hash})
+        self.assertEqual(response["code"], 1)
+        self.assertIn(response["voice"]["voice_id"], voices.local_voice_ids())
+        self.assertEqual(response["voice"]["source"], "local")
+
+    def test_stream_job_builds_a_local_job_record(self):
+        import redis
+        from django.conf import settings
+
+        from apps.listen import storage, voices
+        from apps.listen.manifest import stream_job
+
+        voice_id = voices.default_voice_id("en")
+        url, cached, _ = stream_job(
+            user_id=self.user.pk,
+            text="Hello.",
+            previous_text="",
+            next_text="",
+            voice_id=voice_id,
+            fallback_voice_id=None,
+            voice_settings={},
+            language_code="en",
+            key="abc123",
+            s3_key=storage.object_key("abc123"),
+        )
+        self.assertTrue(url.startswith("/listen/stream/"))
+        job_id = url.rsplit("/", 1)[1].split(".", 1)[0]
+        job = json.loads(redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL).get(f"listen:job:{job_id}"))
+        self.assertEqual(job["storage"], "local")
+        self.assertEqual(job["s3_get_url"], "/listen/audio/abc123.mp3")
+        self.assertIsNone(job["s3_put_url"])
+        self.assertEqual(job["model_id"], "speaches-ai/Kokoro-82M-v1.0-ONNX")
+        self.assertEqual(job["voice_id"], voice_id)

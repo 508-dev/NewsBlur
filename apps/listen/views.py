@@ -10,7 +10,7 @@ from django.contrib.auth.models import User
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
 
-from apps.listen import elevenlabs, voices
+from apps.listen import elevenlabs, provider, voices
 from apps.listen.analytics import clamp_report, record_listening
 from apps.listen.manifest import (
     build_manifest,
@@ -67,7 +67,11 @@ def _failure(reason, message, tracker=None):
 
 def _record_cost(user_id, model, characters, feature_metadata):
     LLMCostTracker.record_speech(
-        model=model, characters=characters, user_id=user_id, metadata=feature_metadata
+        model=model,
+        characters=characters,
+        user_id=user_id,
+        metadata=feature_metadata,
+        provider=provider.llm_provider(),
     )
 
 
@@ -137,7 +141,7 @@ def listen_voices(request):
 @require_http_methods(["GET"])
 @json_functions.json_view
 def listen_library(request):
-    if not elevenlabs.is_configured():
+    if provider.is_local() or not elevenlabs.is_configured():
         return _unavailable()
     try:
         page = max(0, int(request.GET.get("page", 0)))
@@ -166,7 +170,7 @@ def listen_library(request):
 @required_params("story_hash")
 @json_functions.json_view
 def listen_manifest(request):
-    if not elevenlabs.is_configured():
+    if not provider.is_configured():
         return _unavailable()
     story_hash = request.POST["story_hash"]
     tracker = ListenUsageTracker(request.user)
@@ -228,7 +232,7 @@ def listen_manifest(request):
 @required_params("manifest_id", "index")
 @json_functions.json_view
 def listen_segment(request):
-    if not elevenlabs.is_configured():
+    if not provider.is_configured():
         return _unavailable()
     manifest = load_manifest(request.POST["manifest_id"], request.user)
     if not manifest:
@@ -319,7 +323,7 @@ def _serve_segment(user, manifest, index, tracker):
 @required_params("voice_id")
 @json_functions.json_view
 def listen_preview(request):
-    if not elevenlabs.is_configured():
+    if not provider.is_configured():
         return _unavailable()
     tracker = ListenUsageTracker(request.user)
     allowed, reason, message = tracker.check_preview()

@@ -18,7 +18,7 @@ from django.utils import translation
 from django.utils.encoding import smart_str
 from django.utils.translation import gettext
 
-from apps.listen import storage, voices
+from apps.listen import provider, storage, voices
 from apps.listen.language import detect_language
 from apps.listen.text import (
     PARAGRAPH_PREFIX_LENGTH,
@@ -49,6 +49,9 @@ def _redis():
 
 
 def model_id():
+    """The TTS model: the configured local model for the OpenAI-compatible backend, else ElevenLabs'."""
+    if provider.is_local():
+        return getattr(settings, "LISTEN_TTS_MODEL", None)
     return getattr(settings, "LISTEN_MODEL", "eleven_v4_turbo")
 
 
@@ -72,6 +75,9 @@ def story_html(story, request=None):
 
 
 def _elevenlabs_language_code(language):
+    if provider.is_local():
+        # The local voice names encode their language; the code only disambiguates cache keys.
+        return language
     return voices.ELEVENLABS_LANGUAGES.get(language, ("en", []))[0]
 
 
@@ -243,10 +249,10 @@ def stream_job(
     key,
     s3_key,
 ):
-    """A stream URL for one piece of audio: a presigned S3 URL when cached, else a node stream job."""
+    """A stream URL for one piece of audio: a cached URL (S3 or local) when cached, else a node stream job."""
     cached = storage.cached_segment(key)
     if cached:
-        return storage.presigned_get(s3_key), True, cached["duration"]
+        return storage.segment_url(key, s3_key), True, cached["duration"]
 
     r = _redis()
     dedupe_key = f"listen:charged:{user_id}:{key}"
@@ -266,10 +272,11 @@ def stream_job(
         "model_id": model_id(),
         "language_code": language_code,
         "voice_settings": voice_settings,
-        "output_format": storage.OUTPUT_FORMAT,
+        "output_format": storage.output_format(),
         "cache_key": key,
-        "s3_put_url": storage.presigned_put(s3_key),
-        "s3_get_url": storage.presigned_get(s3_key),
+        "storage": storage.storage_mode(),
+        "s3_put_url": storage.put_url(key, s3_key),
+        "s3_get_url": storage.segment_url(key, s3_key),
     }
     r.set(f"listen:job:{job_id}", json.dumps(job), ex=storage.URL_EXPIRATION_SECONDS)
     r.set(dedupe_key, job_id, ex=CHARGE_DEDUPE_SECONDS)
