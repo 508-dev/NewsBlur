@@ -613,12 +613,23 @@ class AnthropicProvider(LLMProvider):
 class OpenAIProvider(LLMProvider):
     """OpenAI provider implementation."""
 
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
+
     def is_configured(self) -> bool:
         key = getattr(settings, "OPENAI_API_KEY", None)
         return bool(key) and key.startswith("sk-") and not _is_placeholder(key)
 
-    def _client(self):
-        return openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {"api_key": settings.OPENAI_API_KEY}
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return openai.OpenAI(**kwargs)
 
     def _token_limit(self, max_tokens: int) -> dict:
         # providers.py: OpenAI reasoning models (gpt-5-*) include internal reasoning
@@ -695,69 +706,6 @@ class OpenAIProvider(LLMProvider):
             if error.status_code == 429:
                 return "OpenAI API rate limit exceeded. Please try again later."
         return f"OpenAI API error: {str(error)}"
-
-
-class OpenAICompatibleProvider(OpenAIProvider):
-    """A server that speaks OpenAI's Chat Completions API, such as Ollama, vLLM, llama.cpp,
-    LM Studio or OpenRouter. Each ASK_AI_MODELS or BRIEFING_MODELS entry with
-    "provider": "openai_compatible" names its server with "base_url" and, when the server
-    checks one, its key with "api_key". apps/ask_ai/providers.py
-
-    Optional "extra_body" adds request fields to both streaming and non-streaming
-    calls, for example {"top_k": 40}. Explicit thinking_config.reasoning_effort
-    overrides the same field in extra_body; other fields pass through unchanged.
-
-    Non-streaming calls accept "max_tokens_parameter" (default "max_tokens") and
-    "max_tokens_multiplier" (default 1) to name and scale the caller's token limit.
-    Most local & hosted providers include reasoning in the token budget; the
-    multiplier works around this (see "OpenAIProvider._token_limit()").
-    """
-
-    # providers.py: The OpenAI SDK won't build a client without a key, and servers without
-    # authentication ignore it. Never fall back to OPENAI_API_KEY, which would hand the
-    # hosted key to a server it wasn't issued for.
-    UNAUTHENTICATED_API_KEY = "unused"
-    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
-
-    def is_configured(self) -> bool:
-        return bool(self.model_config.get("base_url"))
-
-    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
-        kwargs = {
-            "base_url": self.model_config["base_url"],
-            "api_key": self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
-        }
-        if connect_timeout is not None:
-            if timeout is None:
-                raise ValueError("connect_timeout requires timeout")
-            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
-        elif timeout is not None:
-            kwargs["timeout"] = timeout
-        if max_retries is not None:
-            kwargs["max_retries"] = max_retries
-        return openai.OpenAI(**kwargs)
-
-    def format_error(self, error: Exception) -> str:
-        # providers.py: OpenAIProvider's messages point at OPENAI_API_KEY, which this server never sees.
-        name = self.model_config.get("vendor_display") or "OpenAI-compatible"
-        if isinstance(error, openai.APITimeoutError):
-            return f"{name} API timeout"
-        status_code = getattr(error, "status_code", None)
-        if status_code in (401, 403):
-            return f"{name} rejected the API key. Please check this model's api_key setting."
-        if status_code == 429:
-            return f"{name} API rate limit exceeded. Please try again later."
-        return f"{name} API error: {str(error)}"
-
-    def _token_limit(self, max_tokens: int) -> dict:
-        parameter = self.model_config.get("max_tokens_parameter", "max_tokens")
-        multiplier = self.model_config.get("max_tokens_multiplier", 1)
-        return {parameter: int(max_tokens * multiplier)}
-
-    def _merged_extra_body(self, thinking_config: Optional[dict] = None) -> dict:
-        extra_body = dict(self.model_config.get("extra_body") or {})
-        extra_body.update(super()._merged_extra_body(thinking_config))
-        return extra_body
 
     def _task_request(
         self,
@@ -947,6 +895,69 @@ class OpenAICompatibleProvider(OpenAIProvider):
             for result in results
         )
         return messages
+
+
+class OpenAICompatibleProvider(OpenAIProvider):
+    """A server that speaks OpenAI's Chat Completions API, such as Ollama, vLLM, llama.cpp,
+    LM Studio or OpenRouter. Each ASK_AI_MODELS or BRIEFING_MODELS entry with
+    "provider": "openai_compatible" names its server with "base_url" and, when the server
+    checks one, its key with "api_key". apps/ask_ai/providers.py
+
+    Optional "extra_body" adds request fields to both streaming and non-streaming
+    calls, for example {"top_k": 40}. Explicit thinking_config.reasoning_effort
+    overrides the same field in extra_body; other fields pass through unchanged.
+
+    Non-streaming calls accept "max_tokens_parameter" (default "max_tokens") and
+    "max_tokens_multiplier" (default 1) to name and scale the caller's token limit.
+    Most local & hosted providers include reasoning in the token budget; the
+    multiplier works around this (see "OpenAIProvider._token_limit()").
+    """
+
+    # providers.py: The OpenAI SDK won't build a client without a key, and servers without
+    # authentication ignore it. Never fall back to OPENAI_API_KEY, which would hand the
+    # hosted key to a server it wasn't issued for.
+    UNAUTHENTICATED_API_KEY = "unused"
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
+
+    def is_configured(self) -> bool:
+        return bool(self.model_config.get("base_url"))
+
+    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {
+            "base_url": self.model_config["base_url"],
+            "api_key": self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
+        }
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return openai.OpenAI(**kwargs)
+
+    def format_error(self, error: Exception) -> str:
+        # providers.py: OpenAIProvider's messages point at OPENAI_API_KEY, which this server never sees.
+        name = self.model_config.get("vendor_display") or "OpenAI-compatible"
+        if isinstance(error, openai.APITimeoutError):
+            return f"{name} API timeout"
+        status_code = getattr(error, "status_code", None)
+        if status_code in (401, 403):
+            return f"{name} rejected the API key. Please check this model's api_key setting."
+        if status_code == 429:
+            return f"{name} API rate limit exceeded. Please try again later."
+        return f"{name} API error: {str(error)}"
+
+    def _token_limit(self, max_tokens: int) -> dict:
+        parameter = self.model_config.get("max_tokens_parameter", "max_tokens")
+        multiplier = self.model_config.get("max_tokens_multiplier", 1)
+        return {parameter: int(max_tokens * multiplier)}
+
+    def _merged_extra_body(self, thinking_config: Optional[dict] = None) -> dict:
+        extra_body = dict(self.model_config.get("extra_body") or {})
+        extra_body.update(super()._merged_extra_body(thinking_config))
+        return extra_body
 
 
 class XAIProvider(LLMProvider):
