@@ -318,12 +318,13 @@ def parse_picks(response_text, candidate_count):
 
 
 def select_with_llm(candidates, max_picks=MAX_PICKS):
-    """Ask Haiku which candidates are worth the river. Returns None when the API is unusable."""
-    from apps.ask_ai.providers import LLM_EXCEPTIONS, get_briefing_provider
+    """Ask the task model which candidates are worth the river. Returns None when the API is unusable."""
+    from apps.ask_ai.providers import TASK_MODEL_ERRORS, get_task_model
 
-    provider, model_id = get_briefing_provider("anthropic")
+    task = get_task_model("global_shared")
+    provider = task.provider
     if not provider.is_configured():
-        logging.debug(" ---> ~FRGlobal shared: ~FYAnthropic not configured, using fallback")
+        logging.debug(" ---> ~FRGlobal shared: ~FYModel not configured, using fallback")
         return None
 
     messages = [
@@ -339,22 +340,22 @@ def select_with_llm(candidates, max_picks=MAX_PICKS):
     ]
 
     try:
-        response_text = provider.generate(messages, model_id, max_tokens=1024)
-    except LLM_EXCEPTIONS as e:
-        logging.debug(" ---> ~FRGlobal shared: ~FYHaiku failed (%s), using fallback" % e)
+        response = provider.complete_task(messages, task.model_id, max_tokens=1024)
+    except TASK_MODEL_ERRORS as e:
+        logging.debug(" ---> ~FRGlobal shared: ~FYModel failed (%s), using fallback" % e)
         return None
 
-    input_tokens, output_tokens = provider.get_last_usage()
+    usage = response.usage
     LLMCostTracker.record_usage(
-        provider="anthropic",
-        model=model_id,
+        provider=task.vendor,
+        model=task.model_id,
         feature="global_shared",
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
+        input_tokens=usage.input_tokens if usage else 0,
+        output_tokens=usage.output_tokens if usage else 0,
         metadata={"candidates": len(candidates)},
     )
 
-    return parse_picks(response_text, len(candidates))
+    return parse_picks(response.text, len(candidates))
 
 
 def select_by_heuristic(candidates, max_picks=MAX_PICKS):

@@ -12,9 +12,9 @@ from celery import shared_task
 from django.conf import settings
 from django.contrib.auth.models import User
 
+from apps.ask_ai.providers import get_task_model
 from utils import json_functions as json
 from utils import log as logging
-from utils.llm_models import ANTHROPIC_MODEL
 
 
 def _publish_category_update(user_id, archive_id, categories):
@@ -196,34 +196,23 @@ def _categorize_single_archive(archive, user_categories=None):
         user_categories = _get_user_categories(archive.user_id)
 
     try:
-        import anthropic
-        from django.conf import settings
-
-        from apps.ask_ai.providers import AnthropicProvider
-
-        if not AnthropicProvider().is_configured():
-            logging.warning("ANTHROPIC_API_KEY not configured, falling back to domain-based categorization")
+        task = get_task_model("archive_categorize")
+        if not task.provider.is_configured():
+            logging.warning("AI model not configured, falling back to domain-based categorization")
             return _fallback_categorize(archive)
-
-        api_key = settings.ANTHROPIC_API_KEY
-        client = anthropic.Anthropic(api_key=api_key)
 
         prompt = _build_categorization_prompt(
             title=archive.title, domain=archive.domain, content=content, existing_categories=user_categories
         )
 
-        # Haiku 5.5 thinks by default and its thinking counts toward max_tokens, so
-        # keep effort low and leave room for a few thinking tokens before the answer.
-        # The response can start with a thinking block, so read text blocks by type.
-        response = client.messages.create(
-            model=ANTHROPIC_MODEL,
-            max_tokens=1024,
+        response = task.provider.complete_task(
             messages=[{"role": "user", "content": prompt}],
-            extra_body={"output_config": {"effort": "low"}},
+            model_id=task.model_id,
+            max_tokens=1024,
+            effort="low",
         )
 
-        result = "".join(block.text for block in response.content if block.type == "text").strip()
-        return _parse_category_response(result)
+        return _parse_category_response(response.text.strip())
 
     except Exception as e:
         logging.error(f"AI categorization failed: {e}")

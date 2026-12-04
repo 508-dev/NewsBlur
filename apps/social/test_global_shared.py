@@ -1,7 +1,8 @@
 """Tests for the hourly curated Global Shared Stories river."""
 
 import datetime
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import redis
 from django.conf import settings
@@ -12,11 +13,13 @@ from django.urls import reverse
 from django.utils import timezone as django_tz
 
 from apps.rss_feeds.models import MStory
+from apps.social import curation
 from apps.social.curation import (
     collect_candidates,
     curate_global_shared_stories,
     parse_picks,
     select_by_heuristic,
+    select_with_llm,
 )
 from apps.social.models import MSharedStory, MSocialProfile
 from apps.social.rglobal import RGlobalSharedStory
@@ -161,6 +164,61 @@ class Test_GlobalSharedStories(TestCase):
 
     def test_parse_picks_survives_a_non_json_response(self):
         self.assertEqual(parse_picks("I could not find anything good.", candidate_count=3), [])
+
+    def _candidate_for_model(self):
+        return {
+            "story_title": "A story worth reading",
+            "feed_title": "Example Site",
+            "username": "sharer",
+            "comments": "Worth your time",
+            "excerpt": "An excerpt",
+        }
+
+    def test_select_with_llm_preserves_the_anthropic_request(self):
+        response = SimpleNamespace(
+            content=[SimpleNamespace(type="text", text='{"picks":[{"id":0,"reason":"sharp"}]}')],
+            stop_reason="end_turn",
+            usage=SimpleNamespace(
+                input_tokens=100,
+                output_tokens=20,
+                cache_creation_input_tokens=0,
+                cache_read_input_tokens=0,
+                server_tool_use=None,
+            ),
+        )
+        with patch("apps.ask_ai.providers.AnthropicProvider.is_configured", return_value=True), patch(
+            "apps.ask_ai.providers.anthropic.Anthropic"
+        ) as client, patch("apps.social.curation.LLMCostTracker.record_usage") as record:
+            client.return_value.messages.create.return_value = response
+            picks = select_with_llm([self._candidate_for_model()])
+
+        self.assertEqual(picks, [{"index": 0, "reason": "sharp"}])
+        request = client.return_value.messages.create.call_args.kwargs
+        self.assertEqual(request["model"], "claude-sonnet-5-5")
+        self.assertEqual(request["max_tokens"], 1024)
+        self.assertEqual(request["system"], curation.SYSTEM_PROMPT)
+        self.assertEqual(len(request["messages"]), 1)
+        self.assertEqual(record.call_args.kwargs["provider"], "anthropic")
+        self.assertEqual(record.call_args.kwargs["model"], "claude-sonnet-5-5")
+
+    def test_select_with_llm_uses_a_local_task_model(self):
+        task = MagicMock()
+        task.provider.is_configured.return_value = True
+        task.provider.complete_task.return_value = SimpleNamespace(
+            text='{"picks":[{"id":0,"reason":"local"}]}',
+            usage=SimpleNamespace(input_tokens=100, output_tokens=20),
+        )
+        task.model_id = "qwen36-35b"
+        task.vendor = "openai_compatible"
+        with patch("apps.ask_ai.providers.get_task_model", return_value=task), patch(
+            "apps.social.curation.LLMCostTracker.record_usage"
+        ) as record:
+            picks = select_with_llm([self._candidate_for_model()])
+
+        self.assertEqual(picks, [{"index": 0, "reason": "local"}])
+        self.assertEqual(task.provider.complete_task.call_args.args[1], "qwen36-35b")
+        self.assertEqual(record.call_args.kwargs["provider"], "openai_compatible")
+        self.assertEqual(record.call_args.kwargs["model"], "qwen36-35b")
 
     def test_curate_adds_the_models_picks_to_the_river(self):
         story = self.make_story(title="Chosen story")
