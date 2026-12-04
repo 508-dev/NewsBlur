@@ -74,31 +74,54 @@ class Test_TranscribeAudio(SimpleTestCase):
     @patch("apps.ask_ai.views.logging.user")
     @patch("apps.ask_ai.views.TranscriptionUsageTracker")
     @patch("apps.ask_ai.views.LLMCostTracker.record_transcription")
-    @patch("apps.ask_ai.views.stt_is_configured", return_value=True)
-    @patch("apps.ask_ai.views.stt_model", return_value="Systran/faster-whisper-small")
-    @patch("apps.ask_ai.views.stt_language", return_value="")
-    @patch("apps.ask_ai.views.stt_provider", return_value="openai_compatible")
-    @patch("apps.ask_ai.views.stt_client")
-    def test_transcribe_sends_configured_model_and_omits_empty_language(
-        self,
-        client_factory,
-        stt_provider,
-        stt_language,
-        stt_model,
-        stt_is_configured,
-        record_transcription,
-        tracker,
-        log_user,
+    @patch("apps.ask_ai.stt.openai.OpenAI")
+    @override_settings(OPENAI_API_KEY="sk-real-test-key")
+    def test_default_openai_path_builds_the_openai_client_and_file_tuple(
+        self, openai_cls, record_transcription, tracker, log_user
+    ):
+        client = MagicMock()
+        client.audio.transcriptions.create.return_value = SimpleNamespace(text="hi")
+        openai_cls.return_value = client
+        tracker.return_value.can_use.return_value = (True, None)
+
+        response = transcribe_audio(self._request())
+
+        self.assertEqual(response.status_code, 200)
+        openai_cls.assert_called_once_with(api_key="sk-real-test-key")
+        create = client.audio.transcriptions.create
+        create.assert_called_once()
+        self.assertEqual(create.call_args.kwargs["model"], "whisper-1")
+        self.assertEqual(create.call_args.kwargs["language"], "en")
+        filename, content, content_type = create.call_args.kwargs["file"]
+        self.assertEqual(filename, "recording.webm")
+        self.assertEqual(content, b"fake-audio")
+        self.assertEqual(content_type, "audio/webm")
+        record_transcription.assert_called_once()
+        self.assertEqual(record_transcription.call_args.kwargs["model"], "whisper-1")
+        self.assertEqual(record_transcription.call_args.kwargs["provider"], "openai")
+
+    @patch("apps.ask_ai.views.logging.user")
+    @patch("apps.ask_ai.views.TranscriptionUsageTracker")
+    @patch("apps.ask_ai.views.LLMCostTracker.record_transcription")
+    @patch("apps.ask_ai.stt.openai.OpenAI")
+    @override_settings(
+        TRANSCRIPTION_BASE_URL="http://speaches:8000/v1",
+        TRANSCRIPTION_MODEL="Systran/faster-whisper-small",
+        TRANSCRIPTION_LANGUAGE="",
+    )
+    def test_local_path_builds_the_local_client_and_omits_empty_language(
+        self, openai_cls, record_transcription, tracker, log_user
     ):
         client = MagicMock()
         client.audio.transcriptions.create.return_value = SimpleNamespace(text="  hello world  ")
-        client_factory.return_value = client
+        openai_cls.return_value = client
         tracker.return_value.can_use.return_value = (True, None)
 
         response = transcribe_audio(self._request())
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(json.decode(response.content)["text"], "hello world")
+        openai_cls.assert_called_once_with(base_url="http://speaches:8000/v1", api_key="unused")
         create = client.audio.transcriptions.create
         create.assert_called_once()
         self.assertEqual(create.call_args.kwargs["model"], "Systran/faster-whisper-small")
@@ -106,35 +129,3 @@ class Test_TranscribeAudio(SimpleTestCase):
         record_transcription.assert_called_once()
         self.assertEqual(record_transcription.call_args.kwargs["model"], "Systran/faster-whisper-small")
         self.assertEqual(record_transcription.call_args.kwargs["provider"], "openai_compatible")
-
-    @patch("apps.ask_ai.views.logging.user")
-    @patch("apps.ask_ai.views.TranscriptionUsageTracker")
-    @patch("apps.ask_ai.views.LLMCostTracker.record_transcription")
-    @patch("apps.ask_ai.views.stt_is_configured", return_value=True)
-    @patch("apps.ask_ai.views.stt_model", return_value="whisper-1")
-    @patch("apps.ask_ai.views.stt_language", return_value="en")
-    @patch("apps.ask_ai.views.stt_provider", return_value="openai")
-    @patch("apps.ask_ai.views.stt_client")
-    def test_transcribe_keeps_language_and_provider_when_openai(
-        self,
-        client_factory,
-        stt_provider,
-        stt_language,
-        stt_model,
-        stt_is_configured,
-        record_transcription,
-        tracker,
-        log_user,
-    ):
-        client = MagicMock()
-        client.audio.transcriptions.create.return_value = SimpleNamespace(text="hi")
-        client_factory.return_value = client
-        tracker.return_value.can_use.return_value = (True, None)
-
-        transcribe_audio(self._request())
-
-        create = client.audio.transcriptions.create
-        self.assertEqual(create.call_args.kwargs["language"], "en")
-        record_transcription.assert_called_once()
-        self.assertEqual(record_transcription.call_args.kwargs["model"], "whisper-1")
-        self.assertEqual(record_transcription.call_args.kwargs["provider"], "openai")
