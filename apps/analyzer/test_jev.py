@@ -8,6 +8,7 @@ import uuid
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
+import anthropic
 import redis
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -19,6 +20,7 @@ from apps.analyzer import ai_credits, jev
 from apps.analyzer.models import MClassifierPrompt
 from apps.analyzer.test_ai_credits import isolate_ai_credits
 from apps.analyzer.views import TEST_PROMPT_DAILY_LIMIT, _test_prompt_count_key
+from apps.ask_ai.providers import TaskResponse, TaskToolCall, TaskUsage
 from apps.reader.models import UserSubscription
 from apps.rss_feeds.models import Feed, MStory
 
@@ -351,30 +353,58 @@ class Test_JevDescribeFilter(TransactionTestCase):
     """apps/analyzer/jev.py describe_filter rewrites typed filters into neutral topics."""
 
     def response(self, description):
-        block = MagicMock()
-        block.type = "tool_use"
-        block.name = "describe_filter"
-        block.input = {"description": description}
-        response = MagicMock()
-        response.content = [block]
-        response.usage.input_tokens = 690
-        response.usage.output_tokens = 35
-        return response
+        return TaskResponse(
+            text="",
+            tool_calls=[
+                TaskToolCall(id="t1", name="describe_filter", arguments={"description": description})
+            ],
+            stop_reason="tool_use",
+            usage=TaskUsage(input_tokens=690, output_tokens=35),
+            _provider_message=None,
+        )
+
+    def fake_task(self, provider):
+        task = MagicMock()
+        task.provider = provider
+        task.model_id = "claude-haiku-5-5"
+        task.vendor = "anthropic"
+        return task
 
     def test_the_description_is_cached_and_failures_fall_back_to_the_text(self):
         text = "Hide anything about sports %s" % uuid.uuid4().hex
-        with patch("apps.ask_ai.providers.AnthropicProvider.is_configured", return_value=True), patch(
-            "apps.analyzer.jev.anthropic.Anthropic"
-        ) as MockAnthropic, patch("apps.analyzer.jev.LLMCostTracker.record_usage"):
-            create = MockAnthropic.return_value.messages.create
-            create.side_effect = jev.anthropic.APIConnectionError(request=MagicMock())
+        provider = MagicMock()
+        provider.is_configured.return_value = True
+        provider.complete_task.side_effect = anthropic.APIConnectionError(request=MagicMock())
+        with patch(
+            "apps.ask_ai.providers.get_task_model", return_value=self.fake_task(provider)
+        ) as get_model, patch("apps.analyzer.jev.LLMCostTracker.record_usage"):
             self.assertEqual(jev.describe_filter(text, "hidden"), text)
 
-            create.side_effect = None
-            create.return_value = self.response("sports")
+            provider.complete_task.side_effect = None
+            provider.complete_task.return_value = self.response("sports")
             self.assertEqual(jev.describe_filter(text, "hidden"), "sports")
             self.assertEqual(jev.describe_filter(text, "hidden"), "sports")
-            self.assertEqual(create.call_count, 2, "The failure isn't cached, the description is")
+            self.assertEqual(
+                provider.complete_task.call_count, 2, "The failure isn't cached, the description is"
+            )
+        self.assertEqual(get_model.call_args.args, ("filter_describe",))
+
+    def test_the_task_model_is_asked_with_the_function_tool(self):
+        text = "Hide anything about politics %s" % uuid.uuid4().hex
+        provider = MagicMock()
+        provider.is_configured.return_value = True
+        provider.complete_task.return_value = self.response("politics")
+        with patch("apps.ask_ai.providers.get_task_model", return_value=self.fake_task(provider)), patch(
+            "apps.analyzer.jev.LLMCostTracker.record_usage"
+        ):
+            self.assertEqual(jev.describe_filter(text, "hidden"), "politics")
+        kwargs = provider.complete_task.call_args.kwargs
+        self.assertEqual(kwargs["model_id"], "claude-haiku-5-5")
+        self.assertEqual(kwargs["max_tokens"], 200)
+        tool = kwargs["tools"][0]
+        self.assertEqual(tool["type"], "function")
+        self.assertEqual(tool["function"]["name"], "describe_filter")
+        self.assertEqual(kwargs["tool_choice"], {"type": "function", "function": {"name": "describe_filter"}})
 
 
 class Test_TestPromptView(TransactionTestCase):
