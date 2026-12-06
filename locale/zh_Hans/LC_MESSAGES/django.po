@@ -600,6 +600,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "AI 图片筛选器"
 
+msgid "AI model misconfigured"
+msgstr "AI 模型配置错误"
+
+msgid "AI model not configured"
+msgstr "未配置 AI 模型"
+
 msgid "AI skill"
 msgstr "AI 技能"
 
@@ -4073,6 +4079,9 @@ msgstr "开源意味着不会被锁定"
 
 msgid "Open the trainer for any feed"
 msgstr "打开任意订阅源的训练器"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "此模型不支持开放网络搜索；显示来自订阅源索引的结果。"
 
 msgid "OpenAI API key not configured"
 msgstr "尚未配置 OpenAI API 密钥"

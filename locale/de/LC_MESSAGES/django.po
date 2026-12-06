@@ -653,6 +653,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "KI-Bildfilter"
 
+msgid "AI model misconfigured"
+msgstr "KI-Modell falsch konfiguriert"
+
+msgid "AI model not configured"
+msgstr "KI-Modell nicht konfiguriert"
+
 msgid "AI skill"
 msgstr "KI-Skill"
 
@@ -4552,6 +4558,9 @@ msgstr "Open Source bedeutet keine Abhängigkeit"
 
 msgid "Open the trainer for any feed"
 msgstr "Öffne den Trainer für einen beliebigen Feed"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Die offene Websuche ist mit diesem Modell nicht verfügbar; Feed-Indexergebnisse werden angezeigt."
 
 msgid "OpenAI API key not configured"
 msgstr "OpenAI-API-Schlüssel nicht konfiguriert"

@@ -753,6 +753,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "مرشح الصور بالذكاء الاصطناعي"
 
+msgid "AI model misconfigured"
+msgstr "تم تكوين نموذج الذكاء الاصطناعي بشكل غير صحيح"
+
+msgid "AI model not configured"
+msgstr "لم يتم تكوين نموذج الذكاء الاصطناعي"
+
 msgid "AI skill"
 msgstr "مهارة الذكاء الاصطناعي"
 
@@ -4564,6 +4570,9 @@ msgstr "المصدر المفتوح يعني عدم الارتهان لمزوّ�
 
 msgid "Open the trainer for any feed"
 msgstr "افتح أداة التدريب لأي خلاصة"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "البحث المفتوح على الويب غير متاح مع هذا النموذج؛ عرض نتائج فهرس الخلاصة."
 
 msgid "OpenAI API key not configured"
 msgstr "لم يتم إعداد مفتاح OpenAI API"

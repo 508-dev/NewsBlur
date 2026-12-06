@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase, TransactionTestCase
+from django.test import RequestFactory, TestCase, TransactionTestCase
 from django.test.client import Client
 
 from apps.archive_extension.blocklist import (
@@ -407,6 +407,60 @@ class Test_AICategorization(TestCase):
         self.assertEqual(categories, ["Python", "Concurrency"])
         create_kwargs = mock_anthropic.return_value.messages.create.call_args.kwargs
         self.assertEqual(create_kwargs["extra_body"], {"output_config": {"effort": "low"}})
+
+    def test_local_task_model_categorizes_an_archive(self):
+        from apps.archive_extension.tasks import _categorize_single_archive
+
+        archive = MagicMock(title="Asyncio in depth", domain="example.com")
+        archive.get_content.return_value = "A long look at Python's asyncio event loop."
+        task = MagicMock()
+        task.provider.is_configured.return_value = True
+        task.provider.complete_task.return_value = MagicMock(text="Python, Concurrency")
+        task.model_id = "qwen36-35b"
+        with patch("apps.archive_extension.tasks.get_task_model", return_value=task):
+            categories = _categorize_single_archive(archive, user_categories=[])
+
+        self.assertEqual(categories, ["Python", "Concurrency"])
+        request = task.provider.complete_task.call_args.kwargs
+        self.assertEqual(request["model_id"], "qwen36-35b")
+        self.assertEqual(request["max_tokens"], 1024)
+        self.assertEqual(request["effort"], "low")
+
+    def test_split_category_preserves_the_anthropic_request_and_filters_ids(self):
+        from apps.archive_extension.views import split_category
+
+        user = User.objects.create_user(username="split-user", password="pw")
+        request = RequestFactory().post(
+            "/archive/split_category", {"category": "Python", "action": "suggest"}
+        )
+        request.user = user
+        stories = [MagicMock(id="story-1", title="Asyncio"), MagicMock(id="story-2", title="Threads")]
+        queryset = MagicMock()
+        queryset.limit.return_value = stories
+        response_body = MagicMock(
+            content=[MagicMock(type="text", text='[{"name":"Concurrency","ids":["story-1","missing"]}]')],
+            usage=MagicMock(input_tokens=100, output_tokens=20),
+            stop_reason="end_turn",
+        )
+        with patch("apps.archive_extension.views._check_archive_access", return_value=(True, None)), patch(
+            "apps.archive_extension.views.MArchivedStory.objects", return_value=queryset
+        ), patch("apps.archive_extension.views.get_user", return_value=user), patch(
+            "apps.ask_ai.providers.AnthropicProvider.is_configured", return_value=True
+        ), patch(
+            "apps.ask_ai.providers.anthropic.Anthropic"
+        ) as client:
+            client.return_value.messages.create.return_value = response_body
+            response = split_category(request)
+
+        self.assertEqual(response.status_code, 200)
+        payload = stdlib_json.loads(response.content)
+        self.assertEqual(payload["suggestions"][0]["story_ids"], ["story-1"])
+        request_kwargs = client.return_value.messages.create.call_args.kwargs
+        self.assertEqual(request_kwargs["model"], "claude-haiku-5-5")
+        self.assertEqual(request_kwargs["max_tokens"], 4096)
+        self.assertEqual(request_kwargs["extra_body"], {"output_config": {"effort": "low"}})
+        self.assertNotIn("system", request_kwargs)
+        self.assertIn("[story-1] Asyncio", request_kwargs["messages"][0]["content"])
 
 
 # =============================================================================

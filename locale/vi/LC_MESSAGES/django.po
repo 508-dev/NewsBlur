@@ -623,6 +623,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Bộ lọc hình ảnh AI"
 
+msgid "AI model misconfigured"
+msgstr "Mô hình AI được cấu hình sai"
+
+msgid "AI model not configured"
+msgstr "Mô hình AI chưa được cấu hình"
+
 msgid "AI skill"
 msgstr "Kỹ năng AI"
 
@@ -4445,6 +4451,9 @@ msgstr "Mã nguồn mở nghĩa là không bị ràng buộc"
 
 msgid "Open the trainer for any feed"
 msgstr "Mở trình huấn luyện cho bất kỳ nguồn cấp dữ liệu nào"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Tìm kiếm web mở không khả dụng với mô hình này; đang hiển thị kết quả chỉ mục nguồn cấp dữ liệu."
 
 msgid "OpenAI API key not configured"
 msgstr "Chưa cấu hình khóa API OpenAI"

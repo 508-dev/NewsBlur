@@ -22,12 +22,13 @@ import re
 import time
 from urllib.parse import urlparse
 
-import anthropic
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext
 from openai import OpenAI, OpenAIError
 
+from apps.ask_ai.providers import TASK_MODEL_ERRORS, get_task_model
 from apps.describe.models import (
     MAX_RESULTS,
     SOURCE_INDEX,
@@ -50,14 +51,9 @@ from apps.rss_feeds.models import Feed
 from apps.search.models import SearchFeed
 from utils import log as logging
 from utils.llm_costs import LLMCostTracker
-from utils.llm_models import ANTHROPIC_MODEL
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 FEATURE = "describe_feeds"
-
-# apps/describe/pipeline.py: anthropic.APIError is the base of the SDK's
-# connection, timeout and status errors.
-MODEL_ERRORS = (anthropic.APIError,)
 
 
 def parse_json(text):
@@ -153,6 +149,12 @@ class DescribeFeedSearch:
         self.search = search
         self.user = user
         self.publish = publish or (lambda event_type, extra=None: None)
+        self.task_model_error = None
+        try:
+            self.task_model = get_task_model("describe")
+        except ImproperlyConfigured as error:
+            self.task_model = None
+            self.task_model_error = error
         self.results = []
         self.rows_by_feed_id = {}
         self.headlines = {}
@@ -176,6 +178,12 @@ class DescribeFeedSearch:
     # Orchestration ------------------------------------------------------------
 
     def run(self):
+        if self.task_model_error:
+            logging.error("Describe model is misconfigured: %s" % self.task_model_error)
+            message = gettext("AI model misconfigured")
+            self.search.mark_error(message)
+            self.publish("error", {"error": message})
+            return self.search
         self.search.mark_running()
         self.publish("start", {"prompt": self.search.prompt})
         sub_queries = self.expand_prompt()
@@ -433,6 +441,12 @@ class DescribeFeedSearch:
     # Phase 4: hunt the web ----------------------------------------------------
 
     def hunt_web(self):
+        if "server_web_search" not in self.task_model.capabilities:
+            # pipeline.py: llama.cpp has no server-side web search; never invent candidate URLs.
+            self.stats["note"] = gettext(
+                "Open web search is unavailable with this model; showing feed index results."
+            )
+            return []
         self.set_phase("hunting", gettext("Searching the web for feeds NewsBlur hasn't seen"))
         excluded_hosts = []
         for row in self.results:
@@ -575,41 +589,36 @@ class DescribeFeedSearch:
     # Model calls ------------------------------------------------------------
 
     def call_model(self, system, user_text, max_tokens, step, tools=None):
-        """One Claude Haiku call. Returns the reply text, or None when the API fails."""
-        client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=1)
-        kwargs = {
-            "model": ANTHROPIC_MODEL,
-            "max_tokens": max_tokens,
-            "system": system,
-            "messages": [{"role": "user", "content": user_text}],
-        }
-        if tools:
-            kwargs["tools"] = tools
+        """One task-model call. Returns the reply text, or None when the API fails."""
         try:
-            response = client.messages.create(**kwargs)
-        except MODEL_ERRORS as e:
+            response = self.task_model.provider.complete_task(
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
+                model_id=self.task_model.model_id,
+                max_tokens=max_tokens,
+                server_tools=tools,
+                timeout=120.0,
+                max_retries=1,
+            )
+        except TASK_MODEL_ERRORS as e:
             self.stats["model_errors"] += 1
             logging.user(self.user, f"~FBDescribe: ~FR{step} call failed~SN: {e}")
             return None
         self.stats["llm_calls"] += 1
         self.record_model_usage(response, step)
-        return "".join(
-            getattr(block, "text", "") for block in response.content if getattr(block, "type", "") == "text"
-        )
+        return response.text
 
     def record_model_usage(self, response, step):
-        usage = getattr(response, "usage", None)
+        usage = response.usage
         if not usage:
             return
-        server_tool_use = getattr(usage, "server_tool_use", None)
-        web_searches = getattr(server_tool_use, "web_search_requests", 0) or 0
+        web_searches = usage.web_search_requests
         self.stats["web_searches"] += web_searches
         LLMCostTracker.record_usage(
-            provider="anthropic",
-            model=ANTHROPIC_MODEL,
+            provider=self.task_model.vendor,
+            model=self.task_model.model_id,
             feature=FEATURE,
-            input_tokens=getattr(usage, "input_tokens", 0) or 0,
-            output_tokens=getattr(usage, "output_tokens", 0) or 0,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
             user_id=self.user.pk,
             request_id=self.search.request_id,
             metadata={"step": step, "search_id": str(self.search.id), "web_search_requests": web_searches},

@@ -656,6 +656,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Filtro immagini IA"
 
+msgid "AI model misconfigured"
+msgstr "Modello di IA non configurato correttamente"
+
+msgid "AI model not configured"
+msgstr "Modello di intelligenza artificiale non configurato"
+
 msgid "AI skill"
 msgstr "Skill per agenti IA"
 
@@ -4535,6 +4541,11 @@ msgstr "Il software open source evita il vincolo a un fornitore"
 
 msgid "Open the trainer for any feed"
 msgstr "Apri l'addestramento per qualsiasi feed"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr ""
+"La ricerca web aperta non è disponibile con questo modello; visualizzazione dei risultati dell'indice dei "
+"feed."
 
 msgid "OpenAI API key not configured"
 msgstr "Chiave API OpenAI non configurata"
