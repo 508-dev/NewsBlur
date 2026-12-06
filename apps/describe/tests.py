@@ -10,7 +10,9 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import requests
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, TestCase, override_settings
 from mongoengine import NotUniqueError
 
@@ -778,6 +780,95 @@ class Test_DescribePipeline(DescribeMongoTestCase):
         self.assertEqual([row["feed_id"] for row in self.search.results], [self.feeds[0].pk])
         self.assertFalse(self.search.results[0]["judged"])
         resolve.assert_not_called()
+
+    def test_legacy_expand_and_judge_requests_preserve_the_anthropic_shape(self):
+        with patch("apps.ask_ai.providers.anthropic.Anthropic") as client:
+            for step, max_tokens, reply in (("expand", 400, "{}"), ("judge", 1500, "[]")):
+                with self.subTest(step=step):
+                    client.return_value.messages.create.return_value = SimpleNamespace(
+                        content=[SimpleNamespace(type="text", text=reply)],
+                        stop_reason="end_turn",
+                        usage=SimpleNamespace(
+                            input_tokens=100,
+                            output_tokens=20,
+                            cache_creation_input_tokens=0,
+                            cache_read_input_tokens=0,
+                            server_tool_use=None,
+                        ),
+                    )
+                    text = self.pipeline.call_model("system", "user text", max_tokens, step)
+                    self.assertEqual(text, reply)
+                    self.assertEqual(
+                        client.return_value.messages.create.call_args.kwargs,
+                        {
+                            "model": "claude-haiku-5-5",
+                            "max_tokens": max_tokens,
+                            "messages": [{"role": "user", "content": "user text"}],
+                            "system": "system",
+                        },
+                    )
+                    client.return_value.messages.create.reset_mock()
+
+    def test_a_configuration_error_fails_the_search_immediately(self):
+        with patch("apps.describe.pipeline.get_task_model", side_effect=ImproperlyConfigured("bad registry")):
+            pipeline = DescribeFeedSearch(self.search, self.user, publish=self.capture)
+            with patch("apps.describe.pipeline.logging.error") as log_error:
+                pipeline.run()
+
+        self.search.reload()
+        self.assertEqual(self.search.status, STATUS_ERROR)
+        self.assertEqual(self.search.error, "AI model misconfigured")
+        self.assertEqual(self.events_of("error")[0]["error"], "AI model misconfigured")
+        self.assertIn("bad registry", log_error.call_args.args[0])
+
+    def test_legacy_model_call_preserves_the_anthropic_hunt_request(self):
+        response = SimpleNamespace(
+            content=[SimpleNamespace(type="text", text="[]")],
+            stop_reason="end_turn",
+            usage=SimpleNamespace(
+                input_tokens=100,
+                output_tokens=20,
+                cache_creation_input_tokens=0,
+                cache_read_input_tokens=0,
+                server_tool_use=SimpleNamespace(web_search_requests=2),
+            ),
+        )
+        with patch("apps.ask_ai.providers.anthropic.Anthropic") as client, patch(
+            "apps.describe.pipeline.LLMCostTracker.record_usage"
+        ) as record:
+            client.return_value.messages.create.return_value = response
+            text = self.pipeline.call_model(
+                "system", "user text", 2500, "hunt", tools=[self.pipeline.WEB_SEARCH_TOOL]
+            )
+
+        self.assertEqual(text, "[]")
+        client.assert_called_once_with(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=1)
+        self.assertEqual(
+            client.return_value.messages.create.call_args.kwargs,
+            {
+                "model": "claude-haiku-5-5",
+                "max_tokens": 2500,
+                "messages": [{"role": "user", "content": "user text"}],
+                "system": "system",
+                "tools": [self.pipeline.WEB_SEARCH_TOOL],
+            },
+        )
+        self.assertEqual(record.call_args.kwargs["provider"], "anthropic")
+        self.assertEqual(record.call_args.kwargs["model"], "claude-haiku-5-5")
+        self.assertEqual(record.call_args.kwargs["metadata"]["web_search_requests"], 2)
+
+    def test_local_model_keeps_index_results_and_discloses_the_missing_web_search(self):
+        self.pipeline.task_model = SimpleNamespace(capabilities=frozenset({"text"}))
+        self.run_pipeline()
+
+        self.search.reload()
+        self.assertEqual(self.search.status, STATUS_COMPLETE)
+        self.assertTrue(self.search.results)
+        self.assertFalse(any(row["source"] == SOURCE_WEB for row in self.search.results))
+        self.assertEqual(
+            self.search.stats["note"],
+            "Open web search is unavailable with this model; showing feed index results.",
+        )
 
     def test_results_are_capped_at_max_results(self):
         many_feeds = [make_feed(100 + index) for index in range(MAX_RESULTS + 6)]

@@ -651,6 +651,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "AI-afbeeldingsfilter"
 
+msgid "AI model misconfigured"
+msgstr "AI-model verkeerd geconfigureerd"
+
+msgid "AI model not configured"
+msgstr "AI-model niet geconfigureerd"
+
 msgid "AI skill"
 msgstr "AI-skill"
 
@@ -4498,6 +4504,9 @@ msgstr "Open source betekent geen vendor lock-in"
 
 msgid "Open the trainer for any feed"
 msgstr "Open de trainer voor een feed"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Open websurfen is niet beschikbaar met dit model; resultaten van de feed-index worden weergegeven."
 
 msgid "OpenAI API key not configured"
 msgstr "OpenAI API-sleutel niet ingesteld"

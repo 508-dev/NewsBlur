@@ -642,6 +642,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "מסנן תמונות מבוסס AI"
 
+msgid "AI model misconfigured"
+msgstr "מודל הבינה המלאכותית תוכנן בצורה שגויה"
+
+msgid "AI model not configured"
+msgstr "מודל הבינה המלאכותית לא מוגדר"
+
 msgid "AI skill"
 msgstr "מיומנות בינה מלאכותית"
 
@@ -4344,6 +4350,9 @@ msgstr "קוד פתוח פירושו שאין תלות בספק"
 
 msgid "Open the trainer for any feed"
 msgstr "פתיחת כלי האימון לכל פיד"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "חיפוש אינטרנט פתוח אינו זמין עם מודל זה; מציג תוצאות ממדד הזנות."
 
 msgid "OpenAI API key not configured"
 msgstr "מפתח API של OpenAI לא הוגדר"

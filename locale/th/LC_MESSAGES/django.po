@@ -618,6 +618,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "ตัวกรองรูปภาพ AI"
 
+msgid "AI model misconfigured"
+msgstr "การตั้งค่าโมเดล AI ไม่ถูกต้อง"
+
+msgid "AI model not configured"
+msgstr "ไม่ได้กำหนดค่าโมเดล AI"
+
 msgid "AI skill"
 msgstr "ทักษะ AI"
 
@@ -4381,6 +4387,9 @@ msgstr "โอเพนซอร์สหมายถึงไม่ถูกผ
 
 msgid "Open the trainer for any feed"
 msgstr "เปิดเครื่องมือฝึกสำหรับฟีดใดก็ได้"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "การค้นหาเว็บแบบเปิดไม่พร้อมใช้งานกับโมเดลนี้; แสดงผลลัพธ์จากดัชนีฟีด"
 
 msgid "OpenAI API key not configured"
 msgstr "ยังไม่ได้ตั้งค่า OpenAI API key"

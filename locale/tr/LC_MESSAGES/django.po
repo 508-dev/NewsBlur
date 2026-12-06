@@ -629,6 +629,12 @@ msgctxt "notification email classifier match"
 msgid "AI image filter"
 msgstr "Yapay zekâ görsel filtresi"
 
+msgid "AI model misconfigured"
+msgstr "Yapay zeka modeli yanlış yapılandırıldı"
+
+msgid "AI model not configured"
+msgstr "Yapay zeka modeli yapılandırılmadı"
+
 msgid "AI skill"
 msgstr "Yapay zekâ becerisi"
 
@@ -4462,6 +4468,9 @@ msgstr "Açık kaynak, bağımlılık anlamına gelmez"
 
 msgid "Open the trainer for any feed"
 msgstr "Herhangi bir akış için eğitmeni açın"
+
+msgid "Open web search is unavailable with this model; showing feed index results."
+msgstr "Açık web araması bu modelle kullanılamıyor; akış dizini sonuçları gösteriliyor."
 
 msgid "OpenAI API key not configured"
 msgstr "OpenAI API anahtarı yapılandırılmamış"

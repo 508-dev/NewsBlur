@@ -16,14 +16,18 @@ from django.utils.translation import gettext
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
-from apps.archive_extension.blocklist import get_blocked_domains, get_blocked_patterns, is_blocked
+from apps.archive_extension.blocklist import (
+    get_blocked_domains,
+    get_blocked_patterns,
+    is_blocked,
+)
 from apps.archive_extension.matching import match_and_process
 from apps.archive_extension.models import MArchivedStory, MArchiveUserSettings
 from apps.archive_extension.tasks import categorize_archives, index_archive_for_search
 from apps.archive_extension.utils import format_datetime_utc
+from apps.ask_ai.providers import get_task_model
 from utils import json_functions as json
 from utils import log as logging
-from utils.llm_models import ANTHROPIC_MODEL
 from utils.user_functions import ajax_login_required, get_user
 
 
@@ -1108,13 +1112,14 @@ def split_category(request):
         story_summaries = "\n".join([f"[{s.id}] {s.title}" for s in stories])
 
         try:
-            import anthropic
-            from django.conf import settings
-
-            if not getattr(settings, "ANTHROPIC_API_KEY", None):
-                return _error_response("ANTHROPIC_API_KEY not configured")
-
-            client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+            task = get_task_model("archive_categorize")
+            if not task.provider.is_configured():
+                message = (
+                    "ANTHROPIC_API_KEY not configured"
+                    if task.vendor == "anthropic"
+                    else gettext("AI model not configured")
+                )
+                return _error_response(message)
 
             prompt = f"""Analyze these {len(stories)} items currently in the "{category}" category and split them into 2-4 more specific categories.
 
@@ -1128,16 +1133,14 @@ Return ONLY valid JSON with the exact IDs from above:
   {{"name": "Category Name", "ids": ["id1", "id2", ...]}}
 ]"""
 
-            # Haiku 5.5 thinks by default (counted in max_tokens) and can lead with a
-            # thinking block, so keep effort low and read text blocks by type.
-            response = client.messages.create(
-                model=ANTHROPIC_MODEL,
-                max_tokens=4096,
+            response = task.provider.complete_task(
                 messages=[{"role": "user", "content": prompt}],
-                extra_body={"output_config": {"effort": "low"}},
+                model_id=task.model_id,
+                max_tokens=4096,
+                effort="low",
             )
 
-            result_text = "".join(block.text for block in response.content if block.type == "text").strip()
+            result_text = response.text.strip()
             # Remove markdown code block if present
             if result_text.startswith("```"):
                 result_text = result_text.split("\n", 1)[1]
