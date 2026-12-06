@@ -31,7 +31,7 @@ from pymongo import ReadPreference
 from apps.profile.models import Profile
 from apps.reader.models import UserSubscription
 from apps.reorganize.apply import NOT_FOUND
-from apps.reorganize.generate import NO_API_KEY, NOTHING_TO_ORGANIZE
+from apps.reorganize.generate import NO_API_KEY, NO_MODEL, NOTHING_TO_ORGANIZE
 from apps.reorganize.models import FAILED, WORKING, MReorganizeProposal
 
 MONTHLY_RUNS = 1
@@ -61,7 +61,7 @@ NOT_QUEUED = "not_queued"
 # The errors of runs that failed before anything asked the model: the ones generate_proposal() and
 # revise_proposal() in apps/reorganize/generate.py fail with before their first call, a run never
 # queued, and a revision whose proposal was gone when its task began (apps/reorganize/tasks.py).
-UNCOUNTED_ERRORS = (NO_API_KEY, NOTHING_TO_ORGANIZE, NOT_QUEUED, NOT_FOUND)
+UNCOUNTED_ERRORS = (NO_API_KEY, NO_MODEL, NOTHING_TO_ORGANIZE, NOT_QUEUED, NOT_FOUND)
 
 # The windows limits() reports.
 MONTH = "month"  # a calendar month in the user's time zone

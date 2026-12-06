@@ -8375,6 +8375,9 @@ msgstr "AI अभी उपलब्ध नहीं है। कृपया �
 msgid "The AI leaves this folder and its sites alone."
 msgstr "AI इस फ़ोल्डर और इसकी साइटों को नहीं छेड़ता।"
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "AI सेवा को जवाब देने में बहुत समय लगा। कृपया फिर से कोशिश करें।"
 

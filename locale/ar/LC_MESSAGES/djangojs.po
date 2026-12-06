@@ -9074,6 +9074,9 @@ msgstr "الذكاء الاصطناعي غير متاح حاليًا. يُرجى
 msgid "The AI leaves this folder and its sites alone."
 msgstr "يترك الذكاء الاصطناعي هذا المجلد ومواقعه دون تغيير."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "استغرق رد خدمة الذكاء الاصطناعي وقتًا طويلًا. يُرجى المحاولة مرة أخرى."
 

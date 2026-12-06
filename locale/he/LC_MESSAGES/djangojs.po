@@ -8337,6 +8337,9 @@ msgstr "ה־AI לא זמין כרגע. נסו שוב מאוחר יותר."
 msgid "The AI leaves this folder and its sites alone."
 msgstr "הבינה המלאכותית לא משנה את התיקייה הזו ואת האתרים שבה."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "שירות הבינה המלאכותית השתהה בתגובה. נסו שוב."
 

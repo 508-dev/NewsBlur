@@ -43,13 +43,11 @@ from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 
-import anthropic
 import redis
-from django.conf import settings
 from django.db import DatabaseError
 from pymongo.errors import PyMongoError
 
-from apps.ask_ai.providers import AnthropicProvider
+from apps.ask_ai.providers import TASK_MODEL_ERRORS, get_task_model
 from apps.reader.models import UserSubscriptionFolders
 from apps.reorganize import icons, prompts, suggest
 from apps.reorganize.decisions import folder_identities
@@ -77,14 +75,24 @@ from apps.reorganize.plan import (
 from apps.reorganize.sites import TOP_LEVEL, dead_sites, folder_label, gather_sites
 from utils import log as logging
 from utils.llm_costs import LLMCostTracker
-from utils.llm_models import ANTHROPIC_MODEL
 
 READY = "ready"
 NO_API_KEY = "no_api_key"  # no Anthropic key is configured, so the model was never called
+NO_MODEL = "no_model"  # the task's local model has no server (base_url) configured, so it was never called
 NOTHING_TO_ORGANIZE = "nothing_to_organize"  # no site the model may see, or no folder to file into
 MODEL_DECLINED = "model_declined"  # the model declined or ran out of room before answering
 MODEL_FAILED = "model_failed"  # the call failed, or the answer was not in the expected shape
 UNCHANGED = "unchanged"  # a revision whose answer changes nothing the proposal does (_does_the_same)
+
+
+def _not_configured_code(task_model):
+    """The code a run fails with when its task model's provider is not configured.
+
+    A local (OpenAI-compatible) model points at a server rather than an API key, so a missing
+    server is NO_MODEL; every other provider keeps the legacy NO_API_KEY.
+    """
+    return NO_MODEL if task_model.vendor == "openai_compatible" else NO_API_KEY
+
 
 ASSIGN_BATCH_SIZE = 80
 # Assign calls out at once. One after another, a large account's batches outlast the task's
@@ -202,8 +210,9 @@ def generate_proposal(
     folder key they could name to its path, or {"code": NO_API_KEY | NOTHING_TO_ORGANIZE |
     MODEL_DECLINED | MODEL_FAILED}.
     """
-    if not AnthropicProvider().is_configured():
-        return {"code": NO_API_KEY}
+    task_model = get_task_model("reorganize")
+    if not task_model.provider.is_configured():
+        return {"code": _not_configured_code(task_model)}
     tidy = level == "tidy"
     instructions = (instructions or "").strip()[:INSTRUCTIONS_LIMIT]
 
@@ -223,6 +232,7 @@ def generate_proposal(
         total=3 + (0 if tidy else 1) + len(batches) + (1 + SUGGEST_CALLS if find_sites else 0),
         deadline=deadline,
         clock=clock,
+        task_model=task_model,
     )
     run.report(SITES_STEP)
 
@@ -372,8 +382,9 @@ def revise_proposal(
     level (_does_the_same), with the same stats a revision that changed something has but those of
     the suggestions it never looked for.
     """
-    if not AnthropicProvider().is_configured():
-        return {"code": NO_API_KEY}
+    task_model = get_task_model("reorganize")
+    if not task_model.provider.is_configured():
+        return {"code": _not_configured_code(task_model)}
     tidy = level == "tidy"
     request = (request or "").strip()[:INSTRUCTIONS_LIMIT]
     instructions = (instructions or "").strip()[:INSTRUCTIONS_LIMIT]
@@ -391,6 +402,7 @@ def revise_proposal(
         total=len(REVISE_STEPS) + (1 + SUGGEST_CALLS if find_sites else 0),
         deadline=deadline,
         clock=clock,
+        task_model=task_model,
     )
     run.report(SITES_STEP)
 
@@ -1039,8 +1051,10 @@ def call_limits(time_left):
     return None
 
 
-def call_model(system, content, schema, effort, timeout=REQUEST_TIMEOUT, retries=REQUEST_RETRIES):
-    """One request to ANTHROPIC_MODEL whose answer is JSON matching `schema`.
+def call_model(
+    system, content, schema, effort, timeout=REQUEST_TIMEOUT, retries=REQUEST_RETRIES, task_model=None
+):
+    """One task-model request whose answer is JSON matching `schema`.
 
     Returns {"data": the answer as a dict, or None, "stop_reason", "input_tokens", "output_tokens"}.
     A failed request has stop_reason ERROR_STOP_REASON. A declined or cut off one has no data; a
@@ -1048,57 +1062,43 @@ def call_model(system, content, schema, effort, timeout=REQUEST_TIMEOUT, retries
     `timeout` seconds for the answer, and the SDK retries rate limits, server errors and timeouts on
     its own, `retries` times.
     """
-    # A client made with its own timeout uses it as it is. The SDK works out a timeout of its own
-    # from max_tokens only for a client left at its default (Messages.create in anthropic 0.75).
-    client = anthropic.Anthropic(
-        api_key=settings.ANTHROPIC_API_KEY,
-        timeout=anthropic.Timeout(timeout, connect=CONNECT_TIMEOUT),
-        max_retries=retries,
-    )
+    task_model = task_model or get_task_model("reorganize")
     try:
-        response = client.messages.create(
-            model=ANTHROPIC_MODEL,
+        response = task_model.provider.complete_task(
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+            model_id=task_model.model_id,
             max_tokens=MAX_TOKENS,
-            system=system,
-            messages=[{"role": "user", "content": content}],
-            # anthropic 0.75 has no output_config parameter, so it goes in the body. ANTHROPIC_MODEL
-            # has no server-side fallback, so a declined request stays declined.
-            extra_body={
-                "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}},
-            },
+            json_schema=schema,
+            schema_name="reorganize",
+            effort=effort,
+            timeout=timeout,
+            connect_timeout=CONNECT_TIMEOUT,
+            max_retries=retries,
         )
-    except anthropic.APIStatusError as error:
-        logging.error(" ---> ~FRReorganize model call failed with status %s" % error.status_code)
-        return {"data": None, "stop_reason": ERROR_STOP_REASON, "input_tokens": 0, "output_tokens": 0}
-    except anthropic.APIError as error:
-        logging.error(" ---> ~FRReorganize model call failed: %s" % type(error).__name__)
+    except TASK_MODEL_ERRORS as error:
+        status_code = getattr(error, "status_code", None)
+        if status_code is not None:
+            logging.error(" ---> ~FRReorganize model call failed with status %s" % status_code)
+        else:
+            logging.error(" ---> ~FRReorganize model call failed: %s" % type(error).__name__)
         return {"data": None, "stop_reason": ERROR_STOP_REASON, "input_tokens": 0, "output_tokens": 0}
 
-    input_tokens, output_tokens = _usage_tokens(response.usage)
+    usage = response.usage
     result = {
         "data": None,
         "stop_reason": response.stop_reason,
-        "input_tokens": input_tokens,
-        "output_tokens": output_tokens,
+        "input_tokens": usage.input_tokens if usage else 0,
+        "output_tokens": usage.output_tokens if usage else 0,
     }
     if response.stop_reason in DECLINED_STOP_REASONS:
-        details = getattr(response, "stop_details", None)
-        category = (
-            details.get("category") if isinstance(details, dict) else getattr(details, "category", None)
-        )
-        logging.info(" ---> ~FYReorganize model call stopped: %s (%s)" % (response.stop_reason, category))
+        logging.info(" ---> ~FYReorganize model call stopped: %s" % response.stop_reason)
         return result
 
-    text = next(
-        (
-            block.text
-            for block in response.content
-            if getattr(block, "type", None) == "text" and isinstance(getattr(block, "text", None), str)
-        ),
-        None,
-    )
     try:
-        data = json.loads(text) if text is not None else None
+        # response.text concatenates every text block the provider returned. Reorganize's answer is
+        # one JSON text block, so this reads the same first-and-only text block the legacy Anthropic
+        # path read, and thinking/tool blocks are already excluded (apps/ask_ai/providers.py).
+        data = json.loads(response.text) if response.text is not None else None
     except ValueError:
         data = None
     result["data"] = data if isinstance(data, dict) else None
@@ -1109,7 +1109,7 @@ class _Run:
     """The model calls of one generate_proposal() run: their tokens and cost, and the progress reports.
 
     Each call records its own usage once its answer is handed over, priced on its own prompt, since
-    the price per token of ANTHROPIC_MODEL rises for a long prompt (MODEL_PRICING in
+    the price per token of the legacy Anthropic model rises for a long prompt (MODEL_PRICING in
     utils/llm_costs.py) and the calls of a run are each short of that while their sum is not. So every
     answered call is recorded exactly once, whether the run finishes, fails, or stops waiting for it
     at its deadline. call_all() makes calls from worker threads, so the run's sums are kept under a
@@ -1118,9 +1118,12 @@ class _Run:
     clock is only read there too.
     """
 
-    def __init__(self, user, model_call, progress, total, deadline=None, clock=time.monotonic):
+    def __init__(
+        self, user, model_call, progress, total, deadline=None, clock=time.monotonic, task_model=None
+    ):
         self.user = user
         self.model_call = model_call
+        self.task_model = task_model or get_task_model("reorganize")
         self.progress = progress
         self.total = total
         self.deadline = deadline
@@ -1147,7 +1150,9 @@ class _Run:
             result = self.model_call(system, content, schema, effort, **limits)
             input_tokens = _token_count(result.get("input_tokens"))
             output_tokens = _token_count(result.get("output_tokens"))
-            cost = LLMCostTracker.calculate_cost(ANTHROPIC_MODEL, input_tokens, output_tokens)
+            cost = LLMCostTracker.calculate_cost(
+                self.task_model.model_id, input_tokens, output_tokens, provider=self.task_model.vendor
+            )
             with self.lock:
                 self.input_tokens += input_tokens
                 self.output_tokens += output_tokens
@@ -1164,8 +1169,8 @@ class _Run:
             # utils/llm_costs.py writes this feature's usage to Redis and MongoDB only, with no Django
             # ORM query, so a worker thread can record it.
             LLMCostTracker.record_usage(
-                provider="anthropic",
-                model=ANTHROPIC_MODEL,
+                provider=self.task_model.vendor,
+                model=self.task_model.model_id,
                 feature=COST_FEATURE,
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
@@ -1213,10 +1218,13 @@ class _Run:
         busy = 0
         messages = queue.SimpleQueue()
         sending = True
-        executor = ThreadPoolExecutor(max_workers=ASSIGN_WORKERS, thread_name_prefix="reorganize-assign")
+        workers = (
+            ASSIGN_WORKERS if self.task_model.max_concurrency is None else self.task_model.max_concurrency
+        )
+        executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="reorganize-assign")
         try:
             while unsent or out:
-                while sending and unsent and busy < ASSIGN_WORKERS:
+                while sending and unsent and busy < workers:
                     limits = self.limits()
                     if limits is None:
                         # The time left only shrinks, so no later request would fit either.

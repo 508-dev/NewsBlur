@@ -8426,6 +8426,9 @@ msgstr "L'AI non è disponibile al momento. Riprova più tardi."
 msgid "The AI leaves this folder and its sites alone."
 msgstr "L’IA lascia in pace questa cartella e i siti al suo interno."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "Il servizio di IA ha impiegato troppo tempo a rispondere. Riprova."
 

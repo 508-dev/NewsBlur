@@ -8402,6 +8402,9 @@ msgstr "De AI is momenteel niet beschikbaar. Probeer het later opnieuw."
 msgid "The AI leaves this folder and its sites alone."
 msgstr "De AI laat deze map en de sites erin met rust."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "De AI-dienst deed er te lang over om te reageren. Probeer het opnieuw."
 
