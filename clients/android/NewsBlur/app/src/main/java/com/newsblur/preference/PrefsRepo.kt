@@ -1013,10 +1013,16 @@ class PrefsRepo(
     fun isShowStoryButton(button: StoryButton): Boolean =
         if (button == StoryButton.ASK_AI) isShowAskAi() else prefs.getBoolean(button.prefKey, true)
 
-    fun getAskAiModel(): String? = prefs.getString(PrefConstants.ASK_AI_MODEL, null)
+    private fun askAiModelKey(): String {
+        val server = getCustomServer().orEmpty()
+        val user = getUserName().orEmpty()
+        return "${PrefConstants.ASK_AI_MODEL}_${server.length}:$server$user"
+    }
+
+    fun getAskAiModel(): String? = prefs.getString(askAiModelKey(), null)
 
     fun setAskAiModel(value: String) {
-        prefs.edit { putString(PrefConstants.ASK_AI_MODEL, value) }
+        prefs.edit { putString(askAiModelKey(), value) }
     }
 
     fun isBackgroundNeeded(context: Context) = isEnableNotifications() || isOfflineEnabled() || hasActiveAppWidgets(context)

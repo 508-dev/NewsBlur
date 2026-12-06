@@ -23,12 +23,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Before
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +41,54 @@ class AskAiViewModelTest {
     private val askAiApi = mockk<AskAiApi>()
     private val prefsRepo = mockk<PrefsRepo>()
     private val socketClient = mockk<NewsBlurSocketClient>(relaxed = true)
+
+    @Before
+    fun setupServer() {
+        every { prefsRepo.getCustomServer() } returns null
+        coEvery { askAiApi.getModels() } returns null
+    }
+
+    @Test
+    fun firstResponseMayTakeNinetySecondsEvenAfterStart() = runTest {
+        val startHandler = slot<(Any?) -> Unit>()
+        every { prefsRepo.getAskAiModel() } returns null
+        every { prefsRepo.isShowAskAi() } returns true
+        every { prefsRepo.getIsArchive() } returns false
+        every { prefsRepo.getIsPro() } returns false
+        every { prefsRepo.getUserName() } returns "reader"
+        every { socketClient.subscribe("ask_ai:start", capture(startHandler)) } just runs
+        coEvery { askAiApi.sendQuestion(any()) } returns AskAiQuestionResponse(code = 1)
+        val viewModel = AskAiViewModel(askAiApi, prefsRepo, socketClient).apply { ioDispatcher = dispatcherRule.dispatcher }
+        viewModel.initialize("story", "Title")
+        viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+        runCurrent()
+        startHandler.captured(mapOf("story_hash" to "story", "request_id" to viewModel.uiState.value.currentRequestId))
+        dispatcherRule.dispatcher.scheduler.advanceTimeBy(89_000)
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isStreaming)
+        dispatcherRule.dispatcher.scheduler.advanceTimeBy(1_001)
+        runCurrent()
+        assertEquals("Request timed out", viewModel.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun delayedModelListDoesNotOverwriteNewSelection() = runTest {
+        val result = CompletableDeferred<List<AskAiProvider>?>()
+        coEvery { askAiApi.getModels() } coAnswers { result.await() }
+        every { prefsRepo.getAskAiModel() } returns null
+        every { prefsRepo.isShowAskAi() } returns true
+        every { prefsRepo.getIsArchive() } returns false
+        every { prefsRepo.getIsPro() } returns false
+        every { prefsRepo.getUserName() } returns "reader"
+        every { prefsRepo.setAskAiModel(any()) } just runs
+        val viewModel = AskAiViewModel(askAiApi, prefsRepo, socketClient).apply { ioDispatcher = dispatcherRule.dispatcher }
+        viewModel.initialize("story", "Title")
+        runCurrent()
+        viewModel.selectModel(AskAiProvider.OPENAI)
+        result.complete(listOf(AskAiProvider.ANTHROPIC.copy(isDefault = true), AskAiProvider.OPENAI))
+        runCurrent()
+        assertEquals(AskAiProvider.OPENAI.rawValue, viewModel.uiState.value.selectedModel.rawValue)
+    }
 
     @Test
     fun sendQuestionCompletesStreamingConversation() =
@@ -151,7 +201,7 @@ class AskAiViewModelTest {
         }
 
     @Test
-    fun streamingTimeoutCompletesWhenTextAlreadyArrived() =
+    fun streamingTimeoutReportsInterruptedResponse() =
         runTest {
             val chunkHandler = slot<(Any?) -> Unit>()
 
@@ -188,10 +238,11 @@ class AskAiViewModelTest {
             advanceUntilIdle()
 
             val state = viewModel.uiState.value
-            assertTrue(state.isComplete)
+            assertFalse(state.isComplete)
             assertFalse(state.isStreaming)
-            assertEquals(1, state.completedBlocks.size)
-            assertEquals("The main argument is margin pressure.", state.completedBlocks.first().responseText)
+            assertTrue(state.completedBlocks.isEmpty())
+            assertEquals("Stream interrupted", state.errorMessage)
+            assertEquals("The main argument is margin pressure.", state.currentResponseText)
         }
 
     @Test
@@ -331,5 +382,118 @@ class AskAiViewModelTest {
             advanceUntilIdle()
 
             assertNotSame(testThread, apiThread.await())
+        }
+
+    @Test
+    fun savedOpaqueModelSurvivesPendingDiscoveryAndLegacyFailure() =
+        runTest {
+            val discovery = CompletableDeferred<List<AskAiProvider>?>()
+            val requests = mutableListOf<AskAiQuestionRequest>()
+            coEvery { askAiApi.getModels() } coAnswers { discovery.await() }
+            coEvery { askAiApi.sendQuestion(capture(requests)) } returns AskAiQuestionResponse(code = 1)
+            every { prefsRepo.getAskAiModel() } returns "qwen38"
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+            viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+            runCurrent()
+            assertEquals("qwen38", requests.single().model)
+
+            discovery.complete(null)
+            runCurrent()
+            viewModel.sendQuestion(AskAiQuestionType.BULLETS)
+            runCurrent()
+            assertEquals(listOf("qwen38", "qwen38"), requests.map { it.model })
+        }
+
+    @Test
+    fun legacyFailureKeepsBuiltinsButAuthoritativeEmptyListDoesNot() =
+        runTest {
+            every { prefsRepo.getAskAiModel() } returns null
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val legacyViewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+            legacyViewModel.initialize("story", "Title")
+            runCurrent()
+            assertEquals(AskAiProvider.entries, legacyViewModel.uiState.value.availableModels)
+
+            coEvery { askAiApi.getModels() } returns emptyList()
+            val emptyViewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+            emptyViewModel.initialize("story", "Title")
+            runCurrent()
+            assertTrue(emptyViewModel.uiState.value.availableModels.isEmpty())
+        }
+
+    @Test
+    fun vanishedSavedModelResolvesToAdvertisedServerDefault() =
+        runTest {
+            val local = AskAiProvider("local", "Local", "Local", "openai_compatible", 0xFF526A83, isDefault = true)
+            coEvery { askAiApi.getModels() } returns listOf(local, AskAiProvider.OPENAI)
+            every { prefsRepo.getAskAiModel() } returns "vanished-local"
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+
+            assertEquals("local", viewModel.uiState.value.selectedModel.rawValue)
+            assertEquals(listOf(local, AskAiProvider.OPENAI), viewModel.uiState.value.availableModels)
+        }
+
+    @Test
+    fun warmupRunsOnlyForModelsThatAdvertiseIt() =
+        runTest {
+            val plain = AskAiProvider("plain", "Plain", "Plain", "openai_compatible", 0xFF526A83, isDefault = true)
+            val warm = plain.copy(rawValue = "warm", displayName = "Warm", shortName = "Warm", warmup = true)
+            coEvery { askAiApi.getModels() } returns listOf(plain, warm)
+            coEvery { askAiApi.warmup(any()) } just runs
+            every { prefsRepo.getAskAiModel() } returns "plain"
+            every { prefsRepo.setAskAiModel(any()) } just runs
+            every { prefsRepo.isShowAskAi() } returns true
+            every { prefsRepo.getIsArchive() } returns false
+            every { prefsRepo.getIsPro() } returns false
+            every { prefsRepo.getUserName() } returns "reader"
+            every { socketClient.subscribe(any(), any()) } just runs
+            val viewModel =
+                AskAiViewModel(askAiApi, prefsRepo, socketClient).apply {
+                    ioDispatcher = dispatcherRule.dispatcher
+                }
+
+            viewModel.initialize("story", "Title")
+            runCurrent()
+            coVerify(exactly = 0) { askAiApi.warmup(any()) }
+
+            viewModel.selectModel(warm)
+            runCurrent()
+            coVerify(exactly = 1) { askAiApi.warmup("warm") }
+
+            viewModel.selectModel(plain)
+            runCurrent()
+            coVerify(exactly = 1) { askAiApi.warmup(any()) }
         }
 }

@@ -102,6 +102,8 @@ public class APIConstants {
     public static final String PATH_EXPORT_OPML = "/import/opml_export";
     public static final String PATH_IMPORT_OPML = "/import/opml_upload";
     public static final String PATH_ASK_AI_QUESTION = "/ask-ai/question";
+    public static final String PATH_ASK_AI_MODELS = "/ask-ai/models";
+    public static final String PATH_ASK_AI_WARMUP = "/ask-ai/warmup";
     public static final String PATH_ASK_AI_TRANSCRIBE = "/ask-ai/transcribe";
     public static final String PATH_BRIEFING_STORIES = "/briefing/stories";
     public static final String PATH_BRIEFING_PREFERENCES = "/briefing/preferences";

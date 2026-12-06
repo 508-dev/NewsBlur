@@ -3,9 +3,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
 
 const log = require('../log.js');
-const { listen } = require('../listen.js');
+const { listen, mp3_duration_seconds } = require('../listen.js');
 
 const JOB_ID = 'a'.repeat(32);
 const CACHE_KEY = 'segment-key';
@@ -105,8 +109,10 @@ function job_record(overrides) {
         model_id: 'eleven_v4_turbo',
         language_code: 'en',
         voice_settings: { stability: 0.5 },
+        provider: 'elevenlabs',
         output_format: 'mp3_44100_64',
         cache_key: CACHE_KEY,
+        storage: 's3',
         s3_put_url: S3_PUT_URL,
         s3_get_url: S3_GET_URL
     }, overrides));
@@ -125,6 +131,15 @@ const speech = {
                     parts.forEach(function (part) { controller.enqueue(bytes(part)); });
                     controller.close();
                 }
+            });
+            return Promise.resolve(new Response(body, { status: 200 }));
+        };
+    },
+    // Raw binary audio (e.g. synthetic MP3 frames), enqueued as one chunk.
+    audio_buffer: function (buf) {
+        return function () {
+            const body = new ReadableStream({
+                start: function (controller) { controller.enqueue(buf); controller.close(); }
             });
             return Promise.resolve(new Response(body, { status: 200 }));
         };
@@ -257,7 +272,7 @@ function make_server(options) {
     const script = (options.speech || []).slice();
     const calls = { speech: [], s3: [] };
     const fetch = function (url, init) {
-        if (url.startsWith('https://api.elevenlabs.io/')) {
+        if (url.startsWith('https://api.elevenlabs.io/') || url.endsWith('/audio/speech')) {
             calls.speech.push({ url: url, init: init || {} });
             const next = script.shift();
             if (!next) return Promise.reject(new Error(`Unscripted ElevenLabs request to ${url}`));
@@ -284,7 +299,21 @@ function make_server(options) {
         await within(route.handler(req, res), HANDLER_LIMIT_MS, 'the stream handler never finished');
         return res;
     };
-    return { redis: redis, calls: calls, request: request };
+    const request_audio = async function (url) {
+        const parts = url.split('?');
+        const path = parts[0];
+        const query = parts[1] || '';
+        const route = routes.find(function (candidate) { return candidate.pattern.test(path); });
+        assert.ok(route, 'no /listen/audio/ route');
+        const req = new EventEmitter();
+        req.method = 'GET';
+        req.params = route.pattern.exec(path).slice(1);
+        req.query = Object.fromEntries(new URLSearchParams(query));
+        const res = make_response();
+        await within(route.handler(req, res), HANDLER_LIMIT_MS, 'the audio handler never finished');
+        return res;
+    };
+    return { redis: redis, calls: calls, request: request, request_audio: request_audio };
 }
 
 // =============================================================
@@ -497,4 +526,228 @@ test('releases the lock when it refuses a job that has used its generations', as
     assert.equal(res.statusCode, 429);
     assert.equal(server.calls.speech.length, 0);
     assert.equal(redis.store.has(LOCK_KEY), false, 'a refused job kept the generation lock');
+});
+
+// =============================================================
+// = Local backend (node/listen.coffee: T4)                     =
+// =============================================================
+
+// A single MPEG-1 Layer III frame, 128 kbps, 44.1 kHz, no padding (417 bytes, 1152 samples).
+function mp3_frame() {
+    const frame = Buffer.alloc(417);
+    Buffer.from([0xFF, 0xFB, 0x90, 0x00]).copy(frame, 0);
+    return frame;
+}
+
+function mp3(frames) {
+    return Buffer.concat(Array.from({ length: frames }, mp3_frame));
+}
+
+// The real cache key is a 40-char sha1 hex digest (apps/listen/storage.py cache_key).
+const LOCAL_CACHE_KEY = 'f'.repeat(40);
+const SIGNING_SECRET = 'test-secret';
+const FUTURE = Math.floor(Date.now() / 1000) + 3600;
+
+const LOCAL_ENV = [
+    'LISTEN_TTS_PROVIDER', 'LISTEN_TTS_BASE_URL', 'LISTEN_STORAGE',
+    'LISTEN_LOCAL_DIR', 'LISTEN_LOCAL_TTL_SECONDS', 'LISTEN_URL_SIGNING_KEY'
+];
+
+function clear_local_env() {
+    for (const key of LOCAL_ENV) delete process.env[key];
+}
+
+function signed_url(key, expires, secret) {
+    const sig = crypto.createHmac('sha256', secret).update(`${key}:${expires}`).digest('hex');
+    return `/listen/audio/${key}.mp3?expires=${expires}&sig=${sig}`;
+}
+
+function local_job_record(s3_get_url) {
+    return job_record({
+        model_id: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+        voice_id: 'af_heart',
+        output_format: 'mp3',
+        provider: 'openai_compatible',
+        storage: 'local',
+        cache_key: LOCAL_CACHE_KEY,
+        s3_put_url: null,
+        s3_get_url: s3_get_url || ''
+    });
+}
+
+function id3v2_header(size, footer) {
+    const header = Buffer.alloc(10);
+    header.write('ID3', 0, 'ascii');
+    header[3] = 4; // v2.4
+    header[5] = footer ? 0x10 : 0;
+    header[6] = (size >> 21) & 0x7f;
+    header[7] = (size >> 14) & 0x7f;
+    header[8] = (size >> 7) & 0x7f;
+    header[9] = size & 0x7f;
+    return header;
+}
+
+test('mp3_duration_seconds sums frame samples over the sample rate', function () {
+    assert.ok(Math.abs(mp3_duration_seconds(mp3(3)) - (3 * 1152 / 44100)) < 1e-6);
+});
+
+test('mp3_duration_seconds skips a leading ID3v2 tag', function () {
+    const audio = Buffer.concat([id3v2_header(0, false), mp3(2)]);
+    assert.ok(Math.abs(mp3_duration_seconds(audio) - (2 * 1152 / 44100)) < 1e-6);
+});
+
+test('mp3_duration_seconds skips an ID3v2.4 footer', function () {
+    const footer = Buffer.alloc(10);
+    footer.write('3DI', 0, 'ascii');
+    const audio = Buffer.concat([id3v2_header(0, true), footer, mp3(2)]);
+    assert.ok(Math.abs(mp3_duration_seconds(audio) - (2 * 1152 / 44100)) < 1e-6);
+});
+
+test('mp3_duration_seconds rejects a reserved MPEG version', function () {
+    const frame = Buffer.alloc(417);
+    Buffer.from([0xFF, 0xEA, 0x90, 0x00]).copy(frame, 0); // version bits 01 = reserved
+    assert.equal(mp3_duration_seconds(frame), 0);
+});
+
+test('mp3_duration_seconds rejects a reserved sample-rate index', function () {
+    const frame = Buffer.alloc(417);
+    Buffer.from([0xFF, 0xFB, 0x9C, 0x00]).copy(frame, 0); // sample index 3 = reserved
+    assert.equal(mp3_duration_seconds(frame), 0);
+});
+
+test('local backend streams, caches locally with a real duration, and serves a signed URL', async function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-listen-'));
+    const url = signed_url(LOCAL_CACHE_KEY, FUTURE, SIGNING_SECRET);
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
+    process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
+    process.env.LISTEN_LOCAL_DIR = dir;
+    process.env.LISTEN_URL_SIGNING_KEY = SIGNING_SECRET;
+    const server = make_server({ redis: make_redis({ [JOB_KEY]: local_job_record(url) }), speech: [speech.audio_buffer(mp3(3))] });
+    try {
+        const first = await server.request();
+        assert.equal(first.statusCode, 200);
+        assert.ok(Buffer.concat(first.chunks).equals(mp3(3)), 'the player did not receive the mp3 bytes');
+
+        assert.equal(server.calls.speech.length, 1);
+        assert.equal(server.calls.speech[0].url, 'http://speaches.test/audio/speech');
+        assert.deepEqual(JSON.parse(server.calls.speech[0].init.body), {
+            model: 'speaches-ai/Kokoro-82M-v1.0-ONNX',
+            input: 'A paragraph of the story.',
+            voice: 'af_heart',
+            response_format: 'mp3'
+        });
+        assert.equal(server.calls.s3.length, 0, 'local storage still tried an S3 upload');
+        const marker = JSON.parse(server.redis.store.get(`listen:cached:${LOCAL_CACHE_KEY}`));
+        assert.ok(Math.abs(marker.duration - (3 * 1152 / 44100)) < 0.01, `wrong duration ${marker.duration}`);
+        assert.ok(fs.existsSync(path.join(dir, `${LOCAL_CACHE_KEY}.mp3`)), 'the mp3 was not written to the local dir');
+
+        // A second request redirects to the signed local audio URL.
+        const second = await server.request();
+        assert.equal(second.statusCode, 302);
+        assert.equal(second.redirected_to, url);
+
+        // The /listen/audio/ route serves the cached bytes for a valid signature.
+        const audio = await server.request_audio(url);
+        assert.equal(audio.statusCode, 200);
+        assert.ok(Buffer.concat(audio.chunks).equals(mp3(3)), 'the local audio route served the wrong bytes');
+    } finally {
+        clear_local_env();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('refuses a job whose provider does not match the node config (drift)', async function () {
+    // Node defaults to elevenlabs (and ELEVENLABS_API_KEY is set at the top of this file); the job says local.
+    const server = make_server({ redis: make_redis({ [JOB_KEY]: local_job_record('') }), speech: [speech.audio_buffer(mp3(1))] });
+    try {
+        const res = await server.request();
+        assert.equal(res.statusCode, 503);
+        assert.equal(server.calls.speech.length, 0, 'a mismatched job still reached a speech server');
+    } finally {
+        clear_local_env();
+    }
+});
+
+test('refuses every job when the node provider is unknown (typo)', async function () {
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatble'; // typo
+    const server = make_server({ redis: make_redis({ [JOB_KEY]: job_record() }), speech: [speech.audio_buffer(mp3(1))] });
+    try {
+        const res = await server.request();
+        assert.equal(res.statusCode, 503);
+        assert.equal(server.calls.speech.length, 0, 'an unknown provider still reached a speech server');
+    } finally {
+        clear_local_env();
+    }
+});
+
+test('local audio URLs verify signature and expiry', async function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-listen-'));
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
+    process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
+    process.env.LISTEN_LOCAL_DIR = dir;
+    process.env.LISTEN_URL_SIGNING_KEY = SIGNING_SECRET;
+    fs.writeFileSync(path.join(dir, `${LOCAL_CACHE_KEY}.mp3`), mp3(2));
+    const server = make_server({ redis: make_redis(), speech: [] });
+    try {
+        // Valid signature and future expiry.
+        const ok = await server.request_audio(signed_url(LOCAL_CACHE_KEY, FUTURE, SIGNING_SECRET));
+        assert.equal(ok.statusCode, 200);
+
+        // Expired.
+        const expired = await server.request_audio(signed_url(LOCAL_CACHE_KEY, Math.floor(Date.now() / 1000) - 10, SIGNING_SECRET));
+        assert.equal(expired.statusCode, 403);
+
+        // Tampered signature.
+        const tampered = await server.request_audio(signed_url(LOCAL_CACHE_KEY, FUTURE, 'wrong-secret'));
+        assert.equal(tampered.statusCode, 403);
+
+        // Missing signature.
+        const unsigned = await server.request_audio(`/listen/audio/${LOCAL_CACHE_KEY}.mp3`);
+        assert.equal(unsigned.statusCode, 403);
+    } finally {
+        clear_local_env();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('local audio is refused when the node has no signing secret', async function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-listen-'));
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
+    process.env.LISTEN_LOCAL_DIR = dir;
+    fs.writeFileSync(path.join(dir, `${LOCAL_CACHE_KEY}.mp3`), mp3(1));
+    const server = make_server({ redis: make_redis(), speech: [] });
+    try {
+        const res = await server.request_audio(signed_url(LOCAL_CACHE_KEY, FUTURE, SIGNING_SECRET));
+        assert.equal(res.statusCode, 403);
+    } finally {
+        clear_local_env();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+test('TTL sweep deletes expired files and their cached markers', async function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nb-listen-'));
+    const old_key = 'a'.repeat(40);
+    fs.writeFileSync(path.join(dir, `${old_key}.mp3`), mp3(1));
+    const past = new Date(Date.now() - 60 * 60 * 1000);
+    fs.utimesSync(path.join(dir, `${old_key}.mp3`), past, past);
+
+    process.env.LISTEN_TTS_PROVIDER = 'openai_compatible';
+    process.env.LISTEN_TTS_BASE_URL = 'http://speaches.test';
+    process.env.LISTEN_LOCAL_DIR = dir;
+    process.env.LISTEN_LOCAL_TTL_SECONDS = '60';
+    const redis = make_redis({
+        [JOB_KEY]: local_job_record(''),
+        [`listen:cached:${old_key}`]: JSON.stringify({ duration: 1, bytes: 417 })
+    });
+    const server = make_server({ redis: redis, speech: [speech.audio_buffer(mp3(1))] });
+    try {
+        const res = await server.request();
+        assert.equal(res.statusCode, 200);
+        assert.equal(fs.existsSync(path.join(dir, `${old_key}.mp3`)), false, 'the expired file was not deleted');
+        assert.equal(redis.store.has(`listen:cached:${old_key}`), false, 'the expired marker was not deleted');
+    } finally {
+        clear_local_env();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
 });
