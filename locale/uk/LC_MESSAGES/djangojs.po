@@ -8591,6 +8591,9 @@ msgstr "ШІ наразі недоступний. Спробуйте пізні�
 msgid "The AI leaves this folder and its sites alone."
 msgstr "ШІ не змінює цю папку та сайти в ній."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "Служба ШІ надто довго не відповідала. Спробуйте ще раз."
 

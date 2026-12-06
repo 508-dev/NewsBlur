@@ -33,6 +33,7 @@ from apps.reorganize.generate import (
     MODEL_DECLINED,
     MODEL_FAILED,
     NO_API_KEY,
+    NO_MODEL,
     NOTHING_TO_ORGANIZE,
     UNCHANGED,
 )
@@ -67,6 +68,7 @@ STEPS = ("asked", "got", "applied", "undid")
 # error counts as "other_error", so the outcome label keeps a fixed set of values.
 ERRORS = (
     NO_API_KEY,
+    NO_MODEL,
     NOTHING_TO_ORGANIZE,
     MODEL_DECLINED,
     MODEL_FAILED,

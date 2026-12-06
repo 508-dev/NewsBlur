@@ -6651,6 +6651,7 @@ NEWSBLUR.ReaderOrganizerAI.prototype = {
             'superseded': gettext('A later reorganization was applied, so this one can no longer be undone.'),
             'undo_failed': gettext("The reorganization couldn't be undone. Please try again."),
             'no_api_key': gettext("The AI isn't available right now. Please try again later."),
+            'no_model': gettext("The AI model isn't configured on this server. Please try again later."),
             'nothing_to_organize': gettext('There was nothing for the AI to organize. Open more of your folders, or choose Reorganize so it can add folders.'),
             'model_declined': gettext("The AI couldn't finish a proposal for your sites. Please try again."),
             'model_failed': gettext('The AI had trouble answering. Please try again.'),

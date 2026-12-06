@@ -8406,6 +8406,9 @@ msgstr "AI sedang tidak tersedia. Silakan coba lagi nanti."
 msgid "The AI leaves this folder and its sites alone."
 msgstr "AI tidak akan mengubah folder ini dan situs-situs di dalamnya."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "Layanan AI terlalu lama merespons. Silakan coba lagi."
 

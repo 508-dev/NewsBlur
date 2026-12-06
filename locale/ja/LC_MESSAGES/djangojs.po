@@ -8089,6 +8089,9 @@ msgstr "現在AIを利用できません。しばらくしてからもう一度�
 msgid "The AI leaves this folder and its sites alone."
 msgstr "AIはこのフォルダーとそのサイトに手を加えません。"
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "AIサービスからの応答に時間がかかりすぎています。もう一度お試しください。"
 

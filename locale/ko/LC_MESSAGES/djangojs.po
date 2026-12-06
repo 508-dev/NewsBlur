@@ -8097,6 +8097,9 @@ msgstr "현재 AI를 사용할 수 없습니다. 나중에 다시 시도해 주�
 msgid "The AI leaves this folder and its sites alone."
 msgstr "AI가 이 폴더와 폴더 안의 사이트에는 손대지 않습니다."
 
+msgid "The AI model isn't configured on this server. Please try again later."
+msgstr ""
+
 msgid "The AI service took too long to respond. Please try again."
 msgstr "AI 서비스 응답이 너무 오래 걸립니다. 다시 시도해 주세요."
 
