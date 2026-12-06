@@ -5503,6 +5503,12 @@ msgstr "この記事パターンは現在ページ上にある特定の項目に
 msgid "That username is not registered. Please try again."
 msgstr "そのユーザー名は登録されていません。もう一度お試しください。"
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "ブログ"
 

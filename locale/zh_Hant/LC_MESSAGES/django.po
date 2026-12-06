@@ -5558,6 +5558,12 @@ msgstr "此文章模式與目前頁面上的特定項目綁定，因此永遠無
 msgid "That username is not registered. Please try again."
 msgstr "此使用者名稱尚未註冊。請再試一次。"
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "部落格"
 

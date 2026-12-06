@@ -5671,6 +5671,12 @@ msgstr "이 스토리 패턴은 현재 페이지의 정확한 항목에 연결�
 msgid "That username is not registered. Please try again."
 msgstr "해당 사용자 이름은 등록되어 있지 않습니다. 다시 시도해 주세요."
 
+msgid "The AI model made too many tool calls. Please try again."
+msgstr ""
+
+msgid "The AI model took too long to respond. Please try again."
+msgstr ""
+
 msgid "The Blog"
 msgstr "블로그"
 
