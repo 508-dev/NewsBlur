@@ -5645,6 +5645,9 @@ msgstr ""
 "NewsBlur，突出显示你关注的作者和主题，并隐藏其余内容。文章会用不同颜色标记，让你一眼浏览各个订阅源。随着时间推移，阅读器会逐渐适应你的兴趣。The Old Reader "
 "没有过滤或训练系统，因此管理大量订阅源需要更多手动操作。"
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "NewsBlur 支持的 21 种语言各自的默认收听语音"
 
