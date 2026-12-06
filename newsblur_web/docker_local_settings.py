@@ -198,6 +198,20 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
 
+# --- T2: local embeddings ---
+# EMBEDDINGS_BACKEND = "openai_compatible"
+# EMBEDDINGS_MODEL = "qwen3-embedding-cpu:0.6b"
+# EMBEDDINGS_BASE_URL = "http://ollama.internal:11434/v1"
+# EMBEDDINGS_API_KEY = "local"
+# EMBEDDINGS_DIMS = 1024
+# EMBEDDINGS_MAX_INPUT_TOKENS = 8192
+# EMBEDDINGS_QUERY_PREFIX = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: "
+# EMBEDDINGS_DOCUMENT_PREFIX = ""
+# EMBEDDINGS_SPACE_ID = "qwen3-embedding-cpu-0.6b-v1"
+# EMBEDDINGS_STORY_INDEX = "discover-stories-local-v1"
+# EMBEDDINGS_FEED_INDEX = "discover-feeds-local-v1"
+# EMBEDDINGS_SINGLE_SUBSCRIBER = True
+
 # --- T1: local decisions (AI prompt filters) ---
 # By default AI prompt filters run on OpenRouter's Decisions API (typesafe/jev-1.14), scoring
 # text and image filters at a threshold of 0.6. Point them at a local model instead:
