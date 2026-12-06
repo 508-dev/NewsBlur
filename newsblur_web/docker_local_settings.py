@@ -152,6 +152,26 @@ ANTHROPIC_API_KEY = "sk-ant-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 GOOGLE_GEMINI_API_KEY = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 XAI_GROK_API_KEY = "xai-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 ELEVENLABS_API_KEY = "sk_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"  # Listen: stories read aloud
+
+# --- T4: local speech -------------------------------------------------------
+# Voice questions and Listen can also run on your own OpenAI-compatible speech
+# server (e.g. speaches, which serves both /v1/audio/transcriptions and
+# /v1/audio/speech) instead of OpenAI Whisper and ElevenLabs. Leave all of these
+# commented out to keep today's behaviour. The node stream server
+# (node/listen.coffee) reads the matching LISTEN_* values from node/.env.
+# TRANSCRIPTION_BASE_URL = "http://speaches:8000/v1"  # voice questions (STT)
+# TRANSCRIPTION_MODEL = "Systran/faster-whisper-small"
+# TRANSCRIPTION_LANGUAGE = ""  # empty lets the model auto-detect
+# LISTEN_TTS_PROVIDER = "openai_compatible"  # Listen (TTS)
+# LISTEN_TTS_BASE_URL = "http://speaches:8000/v1"
+# LISTEN_TTS_MODEL = "speaches-ai/Kokoro-82M-v1.0-ONNX"
+# LISTEN_STORAGE = "local"  # keep generated MP3s on the node server instead of S3
+# LISTEN_LOCAL_DIR = "listen_audio"
+# LISTEN_LOCAL_TTL_SECONDS = None  # optional cleanup, off by default
+# # Required when LISTEN_STORAGE is "local": signs /listen/audio/<key>.mp3 URLs.
+# # A dedicated key, not SECRET_KEY, and node must get the same value from node/.env.
+# # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
+# LISTEN_URL_SIGNING_KEY = "put_the_same_64_hex_chars_in_node_.env"
 ASK_AI_MODEL = "anthropic"  # Options: anthropic, openai, google, xai
 BRIEFING_MODEL = "openai"  # Options: anthropic, openai, google, xai
 WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
@@ -170,8 +190,11 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 #     "extra_body": {"top_k": 40},  # optional request fields
 #     "max_tokens_parameter": "max_tokens",  # optional non-streaming token limit field
 #     "max_tokens_multiplier": 1,  # optional, work around thinking tokens included in max_tokens
+#     "warmup": True,  # optional: allow speculative warm-up when a mobile client selects this model
 # }
 # ASK_AI_MODELS = {"local": LOCAL_MODEL}
+# Route unavailable mobile model choices to the configured default.
+# ASK_AI_UNAVAILABLE_MODEL_FALLBACK = True
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
 
@@ -188,6 +211,36 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 # EMBEDDINGS_STORY_INDEX = "discover-stories-local-v1"
 # EMBEDDINGS_FEED_INDEX = "discover-feeds-local-v1"
 # EMBEDDINGS_SINGLE_SUBSCRIBER = True
+
+# --- T1: local decisions (AI prompt filters) ---
+# By default AI prompt filters run on OpenRouter's Decisions API (typesafe/jev-1.14), scoring
+# text and image filters at a threshold of 0.6. Point them at a local model instead:
+#   DECISIONS_BACKEND = "logprobs"
+#   DECISIONS_LOGPROBS_MODEL = "local"      # a key in ASK_AI_MODELS / BRIEFING_MODELS above
+# The logprobs backend asks the chat model "yes or no" and reads the answer from its logprobs,
+# so it needs no extra VRAM and no extra server. Image filters are scored separately:
+#   DECISIONS_IMAGE_BACKEND = "vision"
+#   DECISIONS_IMAGE_MODEL = "qwen3-vl"      # a vision registry key; see the GPU note below
+# Other text backends: DECISIONS_BACKEND = "systemone" (TypeSafe Jev / openjev /v1/systemone)
+# or "decisions" (OpenAI /v1/decisions), with DECISIONS_BASE_URL, DECISIONS_MODEL and
+# DECISIONS_API_KEY. Every setting is optional and unset reproduces upstream.
+#   # DECISIONS_MATCH_THRESHOLD = 0.6        # re-calibrate when the model changes
+# Note: a vision model must run on CPU while the resident chat model fills the GPU, e.g. an
+# Ollama model created with `PARAMETER num_gpu 0`; never place a vision model on the GPU while
+# qwen-serve's model is loaded, or its next load fails.
+
+# --- T3a: local task models ---
+# Optional per-feature keys from ASK_AI_MODELS (preferred) or BRIEFING_MODELS.
+# Leave unset to preserve each feature's existing provider and model. An explicit key selects
+# that registry entry's model; the built-in "anthropic" entry is the Sonnet chat tier.
+# AI_FEATURE_MODELS = {
+#     "describe": "local",
+#     "reorganize": "local",
+#     "archive_assistant": "local",
+#     "archive_categorize": "local",
+#     "filter_describe": "local",
+#     "global_shared": "local",
+# }
 
 # ===========
 # = Logging =
