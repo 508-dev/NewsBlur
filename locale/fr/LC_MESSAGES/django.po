@@ -6300,6 +6300,9 @@ msgstr ""
 "dispose d’aucun système de filtrage ou d’entraînement : gérer un grand nombre de flux demande donc "
 "davantage de travail manuel."
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "La voix par défaut d’Écouter pour chacune des 21 langues de NewsBlur"
 

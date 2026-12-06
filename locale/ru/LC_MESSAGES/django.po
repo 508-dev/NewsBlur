@@ -6259,6 +6259,9 @@ msgstr ""
 "адаптируется к вашим интересам. В The Old Reader нет системы фильтрации и обучения, поэтому управление "
 "большим количеством лент требует больше ручной работы."
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "Голос функции «Слушать» по умолчанию для каждого из 21 языка NewsBlur"
 

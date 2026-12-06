@@ -5762,6 +5762,9 @@ msgstr ""
 "있습니다. 스토리는 색상으로 구분되어 피드를 한눈에 훑어볼 수 있습니다. 시간이 지나면서 리더가 사용자의 관심사에 맞춰집니다. The Old Reader에는 필터링이나 학습 시스템이 없어, "
 "피드를 많이 관리하려면 수작업이 더 많이 필요합니다."
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "NewsBlur의 21개 언어별 기본 듣기 음성"
 
