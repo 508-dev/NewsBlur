@@ -4,6 +4,7 @@ import re
 import uuid
 
 import openai
+import redis
 from django.conf import settings
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
@@ -18,12 +19,45 @@ from utils.view_functions import required_params
 from . import providers
 from .prompts import get_prompt
 from .providers import MODEL_ALIASES, VALID_MODELS
-from .tasks import AskAIQuestion
+from .tasks import AskAIQuestion, AskAIWarmup
 from .usage import AskAIUsageTracker, TranscriptionUsageTracker
 
 MAX_CUSTOM_QUESTION_LENGTH = 5000
 MAX_AUDIO_SIZE_MB = 25  # OpenAI Whisper API limit
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{8,64}$")
+
+
+@ajax_login_required
+@require_http_methods(["POST"])
+@json.json_view
+def ask_ai_warmup(request):
+    model = request.POST.get("model", "")
+    config = providers.MODELS.get(model)
+    if (
+        not config
+        or config.get("warmup") is not True
+        or config["provider_class"] is not providers.OpenAICompatibleProvider
+    ):
+        return {"code": -1, "message": "Warm-up unavailable"}
+    if not config["provider_class"](config).is_configured():
+        return {"code": -1, "message": "Warm-up unavailable"}
+    client = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
+    if not client.set(f"ask-ai:warmup:user:{request.user.pk}", "1", nx=True, ex=30):
+        return {"code": 1}
+    token = uuid.uuid4().hex
+    # One speculative request at a time avoids swapping a shared single-model router.
+    if client.set("ask-ai:warmup:lock", token, nx=True, ex=150):
+        try:
+            AskAIWarmup.apply_async(args=[model, token], priority=9, expires=60)
+        except Exception:
+            client.eval(
+                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end",
+                1,
+                "ask-ai:warmup:lock",
+                token,
+            )
+            raise
+    return {"code": 1}
 
 
 @ajax_login_required

@@ -45,6 +45,8 @@ android {
 
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["socialCallbackScheme"] = "newsblur-auth-android-debug"
             isMinifyEnabled = false
             isShrinkResources = false
         }
