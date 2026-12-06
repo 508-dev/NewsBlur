@@ -19,6 +19,11 @@ from utils.view_functions import required_params
 from . import providers
 from .prompts import get_prompt
 from .providers import MODEL_ALIASES, VALID_MODELS
+from .stt import client as stt_client
+from .stt import is_configured as stt_is_configured
+from .stt import language as stt_language
+from .stt import model as stt_model
+from .stt import provider as stt_provider
 from .tasks import AskAIQuestion, AskAIWarmup
 from .usage import AskAIUsageTracker, TranscriptionUsageTracker
 
@@ -209,27 +214,27 @@ def transcribe_audio(request):
         )
         return {"code": -1, "message": limit_message}
 
-    # Check OpenAI API key is configured
-    from apps.ask_ai.providers import OpenAIProvider
-
-    if not OpenAIProvider().is_configured():
+    # Check transcription is configured (OpenAI, or a local OpenAI-compatible STT server)
+    if not stt_is_configured():
         return {"code": -1, "message": gettext("OpenAI API key not configured")}
 
     try:
-        client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+        client = stt_client()
 
         logging.user(
             request.user,
             f"~BB~FGAsk AI Transcribe: ~SB{audio_file.name}~SN ({audio_file.size} bytes)",
         )
 
-        # Transcribe using OpenAI Whisper API
-        # OpenAI SDK expects a tuple of (filename, file_content, content_type) for uploaded files
-        # Read the file content from Django's InMemoryUploadedFile
+        # Transcribe. OpenAI SDK expects a tuple of (filename, file_content, content_type) for uploaded files.
+        # Read the file content from Django's InMemoryUploadedFile.
         audio_file.seek(0)  # Ensure we're at the start of the file
         file_tuple = (audio_file.name, audio_file.read(), audio_file.content_type)
 
-        transcript = client.audio.transcriptions.create(model="whisper-1", file=file_tuple, language="en")
+        transcription_kwargs = {"model": stt_model(), "file": file_tuple}
+        if stt_language():
+            transcription_kwargs["language"] = stt_language()
+        transcript = client.audio.transcriptions.create(**transcription_kwargs)
 
         transcribed_text = transcript.text.strip()
 
@@ -250,6 +255,8 @@ def transcribe_audio(request):
             user_id=request.user.pk,
             request_id=request.POST.get("request_id", ""),
             metadata={"file_size": audio_file.size, "file_name": audio_file.name},
+            model=stt_model(),
+            provider=stt_provider(),
         )
 
         logging.user(
