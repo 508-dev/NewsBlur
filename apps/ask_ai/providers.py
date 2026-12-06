@@ -693,6 +693,25 @@ def get_models_for_frontend() -> list:
     )
 
 
+def get_available_models() -> list:
+    """Return public model details only for providers configured on this server."""
+    return [
+        entry
+        for entry in get_models_for_frontend()
+        if MODELS[entry["key"]]["provider_class"](MODELS[entry["key"]]).is_configured()
+    ]
+
+
+def resolve_available_model(model_name: str) -> Optional[str]:
+    """Choose an available model or the configured default, without probing the backend."""
+    key = _resolve_key(model_name, MODELS) if model_name else DEFAULT_MODEL
+    if key not in MODELS or not MODELS[key]["provider_class"](MODELS[key]).is_configured():
+        key = DEFAULT_MODEL
+    if key not in MODELS or not MODELS[key]["provider_class"](MODELS[key]).is_configured():
+        return None
+    return key
+
+
 def get_provider(model_name: str, thinking: bool = False) -> tuple[LLMProvider, str, Optional[dict]]:
     """
     Get a provider instance, model ID, and optional thinking config for the given model name.

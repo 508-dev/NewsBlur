@@ -172,6 +172,8 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 #     "max_tokens_multiplier": 1,  # optional, work around thinking tokens included in max_tokens
 # }
 # ASK_AI_MODELS = {"local": LOCAL_MODEL}
+# Route unavailable mobile model choices to the configured default.
+# ASK_AI_UNAVAILABLE_MODEL_FALLBACK = True
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
 
