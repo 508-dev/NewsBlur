@@ -5970,6 +5970,9 @@ msgstr ""
 "חטוף. עם הזמן, הקורא מסתגל לתחומי העניין שלכם. ל‑The Old Reader אין מערכת סינון או אימון, ולכן ניהול של "
 "פידים רבים דורש יותר עבודה ידנית."
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "קול ברירת המחדל להאזנה לכל אחת מ־21 השפות של NewsBlur"
 

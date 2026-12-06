@@ -5581,6 +5581,9 @@ msgstr ""
 "最大の機能差は、NewsBlurのインテリジェンス学習機能です。すべてのフィードの記事を読む代わりに、関心のある著者やトピックをNewsBlurに学習させて強調表示し、それ以外を非表示にできます。記事は色分けされるため、フィードをひと目で確認できます。使い続けるうちに、リーダーはあなたの関心に合わせて変化します。The"
 " Old Readerにはフィルタリングや学習の仕組みがないため、多数のフィードを管理するには、より多くの手作業が必要です。"
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "NewsBlurの21言語それぞれに設定された読み上げのデフォルト音声"
 

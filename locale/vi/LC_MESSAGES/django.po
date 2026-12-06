@@ -6105,6 +6105,9 @@ msgstr ""
 "thời gian, trình đọc sẽ thích ứng với sở thích của bạn. The Old Reader không có hệ thống lọc hay huấn "
 "luyện, vì vậy việc quản lý nhiều nguồn cấp đồng nghĩa với nhiều thao tác thủ công hơn."
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "Giọng đọc mặc định của tính năng Nghe cho từng ngôn ngữ trong số 21 ngôn ngữ của NewsBlur"
 

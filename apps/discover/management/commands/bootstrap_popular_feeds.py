@@ -35,6 +35,7 @@ class Command(BaseCommand):
             default="all",
             help="Type of feeds to bootstrap (default: all)",
         )
+        parser.add_argument("--category", help="Only import the named curated category")
         parser.add_argument(
             "--dry-run",
             action="store_true",
@@ -119,6 +120,8 @@ class Command(BaseCommand):
 
         if feed_type != "all":
             all_feeds = [entry for entry in all_feeds if entry["feed_type"] == feed_type]
+        if options["category"]:
+            all_feeds = [entry for entry in all_feeds if entry["category"] == options["category"]]
 
         total_before_slice = len(all_feeds)
         offset = options["offset"]
