@@ -241,6 +241,32 @@ class Test_LLMCostPricing(TestCase):
         cost = LLMCostTracker.calculate_cost("claude-sonnet-5-5", 1_000_000, 1_000_000)
         self.assertAlmostEqual(cost, 2.00 + 10.00)
 
+    def test_openai_compatible_models_are_free_without_unknown_model_warnings(self):
+        from utils.llm_costs import LLMCostTracker
+
+        with patch("utils.llm_costs.logging.warning") as warning:
+            self.assertEqual(
+                LLMCostTracker.calculate_cost("qwen36-35b", 1000, 100, provider="openai_compatible"), 0.0
+            )
+        warning.assert_not_called()
+
+    def test_openai_compatible_usage_records_zero_cost(self):
+        from utils.llm_costs import LLMCostTracker
+
+        with patch("apps.monitor.models.MLLMCost") as cost_model, patch(
+            "apps.statistics.rllm_costs.RLLMCosts.record"
+        ), patch("apps.analyzer.ai_credits.spend"), patch("utils.llm_costs.logging.warning") as warning:
+            LLMCostTracker.record_usage(
+                provider="openai_compatible",
+                model="qwen36-35b",
+                feature="filter_describe",
+                input_tokens=1000,
+                output_tokens=100,
+            )
+        self.assertEqual(cost_model.call_args.kwargs["cost_usd"], 0.0)
+        self.assertEqual(cost_model.call_args.kwargs["provider"], "openai_compatible")
+        warning.assert_not_called()
+
     def test_haiku_5_5_short_prompt_uses_base_rates(self):
         from utils.llm_costs import LLMCostTracker
 

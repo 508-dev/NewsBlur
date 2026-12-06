@@ -1,0 +1,16 @@
+{
+ "default": "af_heart",
+ "voices": [
+  {"voice_id": "af_heart", "name": "Bella", "gender": "female", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "af_bella", "name": "Bella (alt)", "gender": "female", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "af_nicole", "name": "Nicole", "gender": "female", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "af_sarah", "name": "Sarah", "gender": "female", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "am_michael", "name": "Michael", "gender": "male", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "am_adam", "name": "Adam", "gender": "male", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "am_eric", "name": "Eric", "gender": "male", "accent": "american", "language": "en", "source": "local"},
+  {"voice_id": "bf_emma", "name": "Emma", "gender": "female", "accent": "british", "language": "en", "source": "local"},
+  {"voice_id": "bf_isabella", "name": "Isabella", "gender": "female", "accent": "british", "language": "en", "source": "local"},
+  {"voice_id": "bm_george", "name": "George", "gender": "male", "accent": "british", "language": "en", "source": "local"},
+  {"voice_id": "bm_lewis", "name": "Lewis", "gender": "male", "accent": "british", "language": "en", "source": "local"}
+ ]
+}

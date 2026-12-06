@@ -172,7 +172,9 @@ class LLMCostTracker:
     """
 
     @classmethod
-    def calculate_cost(cls, model, input_tokens=0, output_tokens=0, duration_minutes=0, characters=0):
+    def calculate_cost(
+        cls, model, input_tokens=0, output_tokens=0, duration_minutes=0, characters=0, provider=None
+    ):
         """
         Calculate the cost for a given model and token counts.
 
@@ -182,10 +184,15 @@ class LLMCostTracker:
             output_tokens: Number of output tokens
             duration_minutes: For audio models like Whisper, the duration in minutes
             characters: For text to speech models, the characters spoken
+            provider: Provider name; openai_compatible usage is free
 
         Returns:
             Cost in USD (float)
         """
+        # --- T3a: local task models ---
+        if provider == "openai_compatible":
+            return 0.0
+
         pricing = MODEL_PRICING.get(model)
         if not pricing:
             logging.warning(f"Unknown model for pricing: {model}")
@@ -261,7 +268,9 @@ class LLMCostTracker:
         from apps.monitor.models import MLLMCost
         from apps.statistics.rllm_costs import RLLMCosts
 
-        cost_usd = cls.calculate_cost(model, input_tokens, output_tokens, duration_minutes, characters)
+        cost_usd = cls.calculate_cost(
+            model, input_tokens, output_tokens, duration_minutes, characters, provider=provider
+        )
         total_tokens = input_tokens + output_tokens
 
         # Record to Redis for fast Prometheus metrics
@@ -324,7 +333,15 @@ class LLMCostTracker:
             return None
 
     @classmethod
-    def record_transcription(cls, duration_seconds, user_id=None, request_id=None, metadata=None):
+    def record_transcription(
+        cls,
+        duration_seconds,
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        model="whisper-1",
+        provider="openai",
+    ):
         """
         Convenience method for recording Whisper transcription costs.
 
@@ -333,6 +350,8 @@ class LLMCostTracker:
             user_id: User ID (optional)
             request_id: Request correlation ID (optional)
             metadata: Additional context dict (optional)
+            model: The STT model id (a local model for an OpenAI-compatible backend)
+            provider: The provider name; local/openai_compatible usage records $0
 
         Returns:
             MLLMCost document instance
@@ -340,8 +359,8 @@ class LLMCostTracker:
         duration_minutes = duration_seconds / 60.0
 
         return cls.record_usage(
-            provider="openai",
-            model="whisper-1",
+            provider=provider,
+            model=model,
             feature="transcription",
             duration_minutes=duration_minutes,
             user_id=user_id,
@@ -350,23 +369,33 @@ class LLMCostTracker:
         )
 
     @classmethod
-    def record_speech(cls, model, characters, feature="listen", user_id=None, request_id=None, metadata=None):
+    def record_speech(
+        cls,
+        model,
+        characters,
+        feature="listen",
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        provider="elevenlabs",
+    ):
         """
-        Convenience method for recording ElevenLabs text to speech costs (apps/listen).
+        Convenience method for recording text to speech costs (apps/listen).
 
         Args:
-            model: ElevenLabs model ID (e.g., "eleven_v4_turbo")
+            model: TTS model ID (e.g. "eleven_v4_turbo", or a local model id)
             characters: Characters sent to be spoken
             feature: Feature name (default listen)
             user_id: User ID (optional)
             request_id: Request correlation ID (optional)
             metadata: Additional context dict (optional)
+            provider: The provider name; local/openai_compatible usage records $0
 
         Returns:
             MLLMCost document instance
         """
         return cls.record_usage(
-            provider="elevenlabs",
+            provider=provider,
             model=model,
             feature=feature,
             characters=characters,

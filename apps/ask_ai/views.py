@@ -4,6 +4,7 @@ import re
 import uuid
 
 import openai
+import redis
 from django.conf import settings
 from django.utils.translation import gettext
 from django.views.decorators.http import require_http_methods
@@ -15,14 +16,53 @@ from utils.llm_costs import LLMCostTracker
 from utils.user_functions import ajax_login_required
 from utils.view_functions import required_params
 
+from . import providers
 from .prompts import get_prompt
 from .providers import MODEL_ALIASES, VALID_MODELS
-from .tasks import AskAIQuestion
+from .stt import client as stt_client
+from .stt import is_configured as stt_is_configured
+from .stt import language as stt_language
+from .stt import model as stt_model
+from .stt import provider as stt_provider
+from .tasks import AskAIQuestion, AskAIWarmup
 from .usage import AskAIUsageTracker, TranscriptionUsageTracker
 
 MAX_CUSTOM_QUESTION_LENGTH = 5000
 MAX_AUDIO_SIZE_MB = 25  # OpenAI Whisper API limit
 REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_\-]{8,64}$")
+
+
+@ajax_login_required
+@require_http_methods(["POST"])
+@json.json_view
+def ask_ai_warmup(request):
+    model = request.POST.get("model", "")
+    config = providers.MODELS.get(model)
+    if (
+        not config
+        or config.get("warmup") is not True
+        or config["provider_class"] is not providers.OpenAICompatibleProvider
+    ):
+        return {"code": -1, "message": "Warm-up unavailable"}
+    if not config["provider_class"](config).is_configured():
+        return {"code": -1, "message": "Warm-up unavailable"}
+    client = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
+    if not client.set(f"ask-ai:warmup:user:{request.user.pk}", "1", nx=True, ex=30):
+        return {"code": 1}
+    token = uuid.uuid4().hex
+    # One speculative request at a time avoids swapping a shared single-model router.
+    if client.set("ask-ai:warmup:lock", token, nx=True, ex=150):
+        try:
+            AskAIWarmup.apply_async(args=[model, token], priority=9, expires=60)
+        except Exception:
+            client.eval(
+                "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end",
+                1,
+                "ask-ai:warmup:lock",
+                token,
+            )
+            raise
+    return {"code": 1}
 
 
 @ajax_login_required
@@ -61,7 +101,11 @@ def ask_ai_question(request):
 
     # Validate model (optional, defaults to server setting if not provided).
     # Older mobile clients still send legacy keys ("opus") — map them to vendor keys.
-    if model:
+    if getattr(settings, "ASK_AI_UNAVAILABLE_MODEL_FALLBACK", False):
+        model = providers.resolve_available_model(model)
+        if model is None:
+            return {"code": -1, "message": gettext("The default Ask AI model is not configured")}
+    elif model:
         model = MODEL_ALIASES.get(model, model)
         if model not in VALID_MODELS:
             return {"code": -1, "message": f"Invalid model. Valid options: {', '.join(VALID_MODELS)}"}
@@ -127,7 +171,15 @@ def ask_ai_question(request):
         "request_id": request_id,
         "story_hash": story_hash,
         "question_id": question_id,
+        "resolved_model": model or providers.DEFAULT_MODEL,
     }
+
+
+@ajax_login_required
+@require_http_methods(["GET"])
+@json.json_view
+def ask_ai_models(request):
+    return {"code": 1, "models": providers.get_available_models()}
 
 
 @ajax_login_required
@@ -162,27 +214,27 @@ def transcribe_audio(request):
         )
         return {"code": -1, "message": limit_message}
 
-    # Check OpenAI API key is configured
-    from apps.ask_ai.providers import OpenAIProvider
-
-    if not OpenAIProvider().is_configured():
+    # Check transcription is configured (OpenAI, or a local OpenAI-compatible STT server)
+    if not stt_is_configured():
         return {"code": -1, "message": gettext("OpenAI API key not configured")}
 
     try:
-        client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+        client = stt_client()
 
         logging.user(
             request.user,
             f"~BB~FGAsk AI Transcribe: ~SB{audio_file.name}~SN ({audio_file.size} bytes)",
         )
 
-        # Transcribe using OpenAI Whisper API
-        # OpenAI SDK expects a tuple of (filename, file_content, content_type) for uploaded files
-        # Read the file content from Django's InMemoryUploadedFile
+        # Transcribe. OpenAI SDK expects a tuple of (filename, file_content, content_type) for uploaded files.
+        # Read the file content from Django's InMemoryUploadedFile.
         audio_file.seek(0)  # Ensure we're at the start of the file
         file_tuple = (audio_file.name, audio_file.read(), audio_file.content_type)
 
-        transcript = client.audio.transcriptions.create(model="whisper-1", file=file_tuple, language="en")
+        transcription_kwargs = {"model": stt_model(), "file": file_tuple}
+        if stt_language():
+            transcription_kwargs["language"] = stt_language()
+        transcript = client.audio.transcriptions.create(**transcription_kwargs)
 
         transcribed_text = transcript.text.strip()
 
@@ -203,6 +255,8 @@ def transcribe_audio(request):
             user_id=request.user.pk,
             request_id=request.POST.get("request_id", ""),
             metadata={"file_size": audio_file.size, "file_name": audio_file.name},
+            model=stt_model(),
+            provider=stt_provider(),
         )
 
         logging.user(

@@ -2,6 +2,8 @@ package com.newsblur.network
 
 import android.content.ContentValues
 import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
+import com.newsblur.askai.AskAiProvider
 import com.newsblur.network.domain.AskAiQuestionResponse
 import com.newsblur.network.domain.AskAiTranscriptionResponse
 import okhttp3.MultipartBody
@@ -15,6 +17,35 @@ class AskAiApiImpl
         private val gson: Gson,
         private val networkClient: NetworkClient,
     ) : AskAiApi {
+        override suspend fun getModels(): List<AskAiProvider>? {
+            val response = networkClient.get(APIConstants.buildUrl(APIConstants.PATH_ASK_AI_MODELS))
+            if (response.isError || response.responseBody.isNullOrBlank()) return null
+            return try {
+                val parsed = gson.fromJson(response.responseBody, ModelsResponse::class.java)
+                if (parsed.code != 1 || parsed.models == null) return null
+                parsed.models.map { item ->
+                    require(!item.key.isNullOrBlank() && !item.displayName.isNullOrBlank())
+                    val known = AskAiProvider.entries.firstOrNull { it.providerName == item.vendor }
+                    AskAiProvider(
+                        rawValue = item.key,
+                        displayName = item.displayName,
+                        shortName = item.displayName,
+                        providerName = item.vendor.orEmpty(),
+                        colorHex = known?.colorHex ?: 0xFF526A83,
+                        isDefault = item.isDefault,
+                        warmup = item.warmup,
+                    )
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        override suspend fun warmup(model: String) {
+            val values = ContentValues().apply { put(APIConstants.PARAMETER_MODEL, model) }
+            networkClient.post(APIConstants.buildUrl(APIConstants.PATH_ASK_AI_WARMUP), values)
+        }
+
         override suspend fun sendQuestion(request: AskAiQuestionRequest): AskAiQuestionResponse {
             val values =
                 ContentValues().apply {
@@ -80,3 +111,13 @@ class AskAiApiImpl
                 fallback
             }
     }
+
+private data class ModelsResponse(val code: Int = -1, val models: List<ModelEntry>? = null)
+
+private data class ModelEntry(
+    val key: String?,
+    @SerializedName("display_name") val displayName: String?,
+    val vendor: String?,
+    @SerializedName("is_default") val isDefault: Boolean = false,
+    val warmup: Boolean = false,
+)
