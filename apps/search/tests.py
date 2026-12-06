@@ -485,7 +485,7 @@ class Test_SearchFeedNeighbours(TestCase):
     @classmethod
     def tearDownClass(cls):
         SearchFeed.drop()
-        SearchFeed.index_name = cls.real_index_name
+        SearchFeed.index_name = cls.__dict__["real_index_name"]
         super().tearDownClass()
 
     def vector(self, *weights):

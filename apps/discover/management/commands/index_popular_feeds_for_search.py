@@ -24,6 +24,7 @@ class Command(BaseCommand):
     VALID_TYPES = ["rss", "youtube", "reddit", "newsletter", "podcast"]
 
     def add_arguments(self, parser):
+        parser.add_argument("--category", help="Only index the named curated category")
         parser.add_argument(
             "--type",
             type=str,
@@ -63,6 +64,8 @@ class Command(BaseCommand):
         qs = PopularFeed.objects.filter(is_active=True)
         if feed_type:
             qs = qs.filter(feed_type=feed_type)
+        if options["category"]:
+            qs = qs.filter(category=options["category"])
         qs = qs.order_by("pk")
 
         total = qs.count()
@@ -177,6 +180,7 @@ class Command(BaseCommand):
                     link=link,
                     num_subscribers=num_subscribers,
                     content_vector=content_vector,
+                    replace=reindex,
                 )
                 indexed += 1
 

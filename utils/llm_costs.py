@@ -406,7 +406,14 @@ class LLMCostTracker:
 
     @classmethod
     def record_embedding(
-        cls, model, input_tokens, feature="search", user_id=None, request_id=None, metadata=None
+        cls,
+        model,
+        input_tokens,
+        feature="search",
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        provider="openai",
     ):
         """
         Convenience method for recording embedding API costs.
@@ -425,7 +432,7 @@ class LLMCostTracker:
             MLLMCost document instance
         """
         return cls.record_usage(
-            provider="openai",
+            provider=provider,
             model=model,
             feature=feature,
             input_tokens=input_tokens,

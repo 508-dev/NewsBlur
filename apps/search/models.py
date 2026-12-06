@@ -22,9 +22,16 @@ import urllib3
 from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from mongoengine.queryset import NotUniqueError
 from openai import APITimeoutError, OpenAI
 
+from apps.search.embeddings import (
+    EmbeddingSpaceMismatch,
+    embed_text,
+    embedding_fingerprint,
+    validate_index_cached,
+)
 from apps.search.projection_matrix import project_vector
 from apps.search.tasks import (
     FinishIndexSubscriptionsForDiscover,
@@ -932,7 +939,19 @@ class DiscoverStory:
 
     @classmethod
     def index_name(cls):
-        return "%s-index" % cls.name
+        return getattr(settings, "EMBEDDINGS_STORY_INDEX", None) or "%s-index" % cls.name
+
+    @classmethod
+    def vector_dims(cls):
+        return (
+            256
+            if getattr(settings, "EMBEDDINGS_BACKEND", "openai") == "openai"
+            else getattr(settings, "EMBEDDINGS_DIMS", 1536)
+        )
+
+    @classmethod
+    def validate_vector_index(cls):
+        validate_index_cached(cls.ES(), cls.index_name(), cls.vector_dims())
 
     @classmethod
     def doc_type(cls):
@@ -964,7 +983,7 @@ class DiscoverStory:
             },
             "content_vector": {
                 "type": "dense_vector",
-                "dims": 256,  # Reduced from openai embedding size of 1536 to 256
+                "dims": cls.vector_dims(),
                 "index": True,
                 "index_options": {"type": "bbq_hnsw"},  # Use bbq_hnsw index options for faster search
             },
@@ -972,7 +991,14 @@ class DiscoverStory:
 
         try:
             cls.ES().indices.create(
-                cls.index_name(), body={"mappings": {"_source": {"enabled": True}, "properties": mapping}}
+                cls.index_name(),
+                body={
+                    "mappings": {
+                        "_source": {"enabled": True},
+                        "properties": mapping,
+                        "_meta": {"embedding_fingerprint": embedding_fingerprint()},
+                    }
+                },
             )
             logging.debug(" ---> ~FCCreating search index for ~FM%s" % cls.index_name())
         except elasticsearch.exceptions.RequestError as e:
@@ -998,23 +1024,24 @@ class DiscoverStory:
         verbose=False,
     ):
         cls.create_elasticsearch_mapping()
+        cls.validate_vector_index()
 
         # Check if already indexed to avoid expensive vector generation
         try:
             if cls.ES().exists(index=cls.index_name(), id=story_hash, doc_type=cls.doc_type()):
                 if verbose:
                     logging.debug(f" ---> ~FBStory already indexed: {story_hash}")
-                return
+                return False
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for checking discover story: {e}")
-            return
+            return False
 
         if not story_content_vector:
             story_content_vector = cls.generate_story_content_vector(story_hash)
 
         if not story_content_vector:
             logging.debug(f" ***> ~FRNo content vector found for story {story_hash}")
-            return
+            return False
 
         doc = {
             "feed_id": story_feed_id,
@@ -1029,11 +1056,14 @@ class DiscoverStory:
             )
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for discover story indexing: {e}")
+            return False
         # if settings.DEBUG:
         #     logging.debug(f" ***> ~FBIndexed {story_hash}")
+        return True
 
     @classmethod
     def remove(cls, story_hash):
+        cls.validate_vector_index()
         if not cls.ES().exists(index=cls.index_name(), id=story_hash, doc_type=cls.doc_type()):
             return
 
@@ -1061,6 +1091,7 @@ class DiscoverStory:
         feed_ids_to_exclude=None,
         story_hashes_to_exclude=None,
     ):
+        cls.validate_vector_index()
         must_clauses = [
             {
                 "script_score": {
@@ -1113,6 +1144,7 @@ class DiscoverStory:
 
     @classmethod
     def fetch_story_content_vector(cls, story_hash):
+        cls.validate_vector_index()
         # Fetch the content vector from ES for the specified story_hash
         body = {"query": {"ids": {"values": [story_hash]}}}
         try:
@@ -1175,6 +1207,20 @@ class DiscoverStory:
 
         # Remove extra whitespace
         story_text = " ".join(story_text.split())
+
+        if not story_text.strip():
+            # A story with no title, tags or content has nothing to embed; skip it so both the
+            # online indexing path and the offline rebuild count the same set of stories.
+            logging.debug(f" ***> ~FRNo content for story {story_hash}")
+            return []
+
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
+            return embed_text(
+                story_text,
+                role="document",
+                feature="search_story_embedding",
+                metadata={"story_hash": story_hash},
+            )
 
         # Send to OpenAI
         model_name = "text-embedding-3-small"
@@ -1286,7 +1332,11 @@ class SearchFeed:
     @classmethod
     def index_name(cls):
         # feeds-index
-        return "%s-index" % cls.name
+        return getattr(settings, "EMBEDDINGS_FEED_INDEX", None) or "%s-index" % cls.name
+
+    @classmethod
+    def validate_vector_index(cls):
+        validate_index_cached(cls.ES(), cls.index_name(), getattr(settings, "EMBEDDINGS_DIMS", 1536))
 
     @classmethod
     def doc_type(cls):
@@ -1364,19 +1414,21 @@ class SearchFeed:
             },
             "content_vector": {
                 "type": "dense_vector",
-                "dims": 1536,  # Numbers of dims from text-embedding-3-small
+                "dims": getattr(settings, "EMBEDDINGS_DIMS", 1536),
             },
         }
         cls.ES().indices.put_mapping(
             body={
                 "properties": mapping,
+                "_meta": {"embedding_fingerprint": embedding_fingerprint()},
             },
             index=cls.index_name(),
         )
         cls.ES().indices.flush(cls.index_name())
 
     @classmethod
-    def index(cls, feed_id, title, address, link, num_subscribers, content_vector):
+    def index(cls, feed_id, title, address, link, num_subscribers, content_vector, replace=False):
+        cls.validate_vector_index()
         doc = {
             "feed_id": feed_id,
             "title": title,
@@ -1386,9 +1438,16 @@ class SearchFeed:
             "content_vector": content_vector,
         }
         try:
-            cls.ES().create(index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type(), ignore=409)
+            if replace:
+                cls.ES().index(index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type())
+            else:
+                cls.ES().create(
+                    index=cls.index_name(), id=feed_id, body=doc, doc_type=cls.doc_type(), ignore=409
+                )
         except (elasticsearch.exceptions.ConnectionError, urllib3.exceptions.NewConnectionError) as e:
             logging.debug(f" ***> ~FRNo search server available for feed indexing: {e}")
+            return False
+        return True
 
     @classmethod
     def drop(cls):
@@ -1408,6 +1467,7 @@ class SearchFeed:
         - Wildcard matching on link
         - function_score to boost results by subscriber count while preserving relevance
         """
+        cls.validate_vector_index()
         # Escape all Elasticsearch query_string reserved characters
         escaped_text = re.sub(r'([+\-=&|!(){}\[\]^"~*?:\\/])', r"\\\1", text)
 
@@ -1486,6 +1546,7 @@ class SearchFeed:
 
     @classmethod
     def vector_query(cls, query_vector, offset=0, max_results=10, feed_ids_to_exclude=None):
+        cls.validate_vector_index()
         must_not_clauses = []
         if feed_ids_to_exclude:
             must_not_clauses.append({"terms": {"feed_id": feed_ids_to_exclude}})
@@ -1568,18 +1629,26 @@ class SearchFeed:
             # half only refines the text results gathered above. Cap the embedding call
             # instead of using the client defaults (600s read timeout, two retries), which
             # leave a typeahead request hanging when OpenAI is slow or unreachable.
-            client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=5.0, max_retries=1)
-            response = client.embeddings.create(model="text-embedding-3-small", input=text.lower())
+            if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
+                query_vector = embed_text(
+                    text.lower(),
+                    role="query",
+                    feature="search_query_embedding",
+                    metadata={"query": text[:100]},
+                    timeout=5.0,
+                )
+            else:
+                client = OpenAI(api_key=settings.OPENAI_API_KEY, timeout=5.0, max_retries=1)
+                response = client.embeddings.create(model="text-embedding-3-small", input=text.lower())
 
-            # Track embedding cost
-            LLMCostTracker.record_embedding(
-                model="text-embedding-3-small",
-                input_tokens=response.usage.total_tokens,
-                feature="search_query_embedding",
-                metadata={"query": text[:100]},
-            )
-
-            query_vector = response.data[0].embedding
+                # Track embedding cost
+                LLMCostTracker.record_embedding(
+                    model="text-embedding-3-small",
+                    input_tokens=response.usage.total_tokens,
+                    feature="search_query_embedding",
+                    metadata={"query": text[:100]},
+                )
+                query_vector = response.data[0].embedding
 
             semantic_results = cls.vector_query(query_vector, max_results=max_results)
             for hit in semantic_results:
@@ -1595,6 +1664,8 @@ class SearchFeed:
                         "text_score": 0,
                         "semantic_score": semantic_score,
                     }
+        except (EmbeddingSpaceMismatch, ImproperlyConfigured):
+            raise
         except Exception as e:
             logging.debug(f" ***> ~FRSemantic search failed, using text-only: {e}")
 
@@ -1624,6 +1695,7 @@ class SearchFeed:
 
     @classmethod
     def fetch_feed_content_vector(cls, feed_id):
+        cls.validate_vector_index()
         # Fetch the content vector from ES for the specified feed_id
         body = {"query": {"term": {"feed_id": feed_id}}}
 
@@ -1656,6 +1728,7 @@ class SearchFeed:
         stored vector is passed over: nothing here makes one, since that would ask OpenAI. A request
         that fails is logged, and its feeds passed over.
         """
+        cls.validate_vector_index()
         feed_ids = sorted({int(feed_id) for feed_id in feed_ids})
         for start in range(0, len(feed_ids), cls.VECTOR_CHUNK):
             chunk = feed_ids[start : start + cls.VECTOR_CHUNK]
@@ -1685,6 +1758,7 @@ class SearchFeed:
         (index.max_terms_count), so a caller that excludes more still finds some of them. A query, or
         the request, that fails is logged and finds nothing.
         """
+        cls.validate_vector_index()
         if not queries:
             return []
         # The script vector_query() scores with.
@@ -1771,6 +1845,11 @@ class SearchFeed:
         # Remove extra whitespace
         text = " ".join(text.split())
 
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
+            return embed_text(
+                text, role="document", feature="search_feed_embedding", metadata={"feed_id": feed_id}
+            )
+
         # Send to OpenAI
         model_name = "text-embedding-3-small"
         encoding = setup_openai_model(model_name)
@@ -1810,6 +1889,9 @@ class SearchFeed:
 
         if not text.strip():
             return None
+
+        if getattr(settings, "EMBEDDINGS_BACKEND", "openai") != "openai":
+            return embed_text(text, role="document", feature=feature, metadata=metadata)
 
         model_name = "text-embedding-3-small"
         encoding = setup_openai_model(model_name)
