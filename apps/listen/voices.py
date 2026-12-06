@@ -15,10 +15,11 @@ import redis
 from django.conf import settings
 from django.utils.translation import gettext
 
-from apps.listen import elevenlabs
+from apps.listen import elevenlabs, provider
 from utils.languages import LANGUAGES
 
 CATALOG_PATH = Path(__file__).resolve().parent / "voice_catalog.json"
+LOCAL_CATALOG_PATH = Path(__file__).resolve().parent / "local_voice_catalog.json"
 LIBRARY_PAGE_SIZE = 30
 LIBRARY_CACHE_SECONDS = 60 * 60
 VOICE_METADATA_SECONDS = 60 * 60 * 24 * 365
@@ -77,6 +78,30 @@ def _redis():
 
 
 _catalog_cache = {}
+_local_catalog_cache = {}
+
+
+def local_catalog():
+    """The fixed local voice list, from LISTEN_VOICES when set, else the bundled local_voice_catalog.json.
+
+    Shape: {"default": "<voice_id>", "voices": [{"voice_id", "name", "gender", ...}]}. Local voices are
+    Kokoro English voices, so every language falls back to this list's default voice.
+    """
+    override = getattr(settings, "LISTEN_VOICES", None)
+    if override:
+        return override
+    try:
+        modified = LOCAL_CATALOG_PATH.stat().st_mtime
+    except FileNotFoundError:
+        return {"default": FALLBACK_VOICES["female"], "voices": []}
+    if _local_catalog_cache.get("modified") != modified:
+        _local_catalog_cache["data"] = json.loads(LOCAL_CATALOG_PATH.read_text())
+        _local_catalog_cache["modified"] = modified
+    return _local_catalog_cache["data"]
+
+
+def local_voice_ids():
+    return {voice["voice_id"] for voice in local_catalog().get("voices", [])}
 
 
 def catalog():
@@ -117,14 +142,25 @@ def normalize_voice(raw, source="library"):
 
 
 def premade_voice_ids():
+    if provider.is_local():
+        return local_voice_ids()
     return {voice["voice_id"] for voice in catalog().get("premade", [])} | set(FALLBACK_VOICES.values())
 
 
 def curated_voices(language):
+    if provider.is_local():
+        # Kokoro is English-only here, so only "en" has voices; other languages fall back to the default.
+        return local_catalog().get("voices", []) if language == "en" else []
     return catalog().get("languages", {}).get(language, {}).get("voices", [])
 
 
 def default_voice_id(language):
+    if provider.is_local():
+        catalog_data = local_catalog()
+        if catalog_data.get("default"):
+            return catalog_data["default"]
+        voices = catalog_data.get("voices") or []
+        return voices[0]["voice_id"] if voices else FALLBACK_VOICES["female"]
     entry = catalog().get("languages", {}).get(language, {})
     if entry.get("default"):
         return entry["default"]
@@ -139,6 +175,8 @@ def remember_voice(voice):
 
 
 def catalog_voice_ids():
+    if provider.is_local():
+        return local_voice_ids()
     ids = {voice["voice_id"] for voice in catalog().get("premade", [])}
     for entry in catalog().get("languages", {}).values():
         ids.update(voice["voice_id"] for voice in entry.get("voices", []))
@@ -148,7 +186,9 @@ def catalog_voice_ids():
 def is_known_voice(voice_id):
     """Voices Listen may use: well-formed ids from our catalog, the premade set, or a library search (which already
     left out surcharge voices, apps/listen/elevenlabs.py). Our account's private voices and arbitrary ids never
-    reach ElevenLabs."""
+    reach ElevenLabs. Local voices are the fixed local list (no 20-char id constraint)."""
+    if provider.is_local():
+        return voice_id in local_voice_ids()
     if not isinstance(voice_id, str) or not VOICE_ID_RE.match(voice_id):
         return False
     if voice_id in catalog_voice_ids() or voice_id in FALLBACK_VOICES.values():
@@ -161,6 +201,25 @@ def usable_voice_id(voice_id, language):
 
 
 def voice_metadata(voice_id):
+    if provider.is_local():
+        for voice in local_catalog().get("voices", []):
+            if voice["voice_id"] == voice_id:
+                return voice
+        return {
+            "voice_id": voice_id,
+            "name": gettext("Custom voice"),
+            "description": "",
+            "gender": "",
+            "age": "",
+            "accent": "",
+            "use_case": "",
+            "descriptive": "",
+            "language": "",
+            "locale": None,
+            "preview_url": None,
+            "category": "",
+            "source": "local",
+        }
     for voice in catalog().get("premade", []):
         if voice["voice_id"] == voice_id:
             return voice
@@ -196,7 +255,10 @@ def fallback_voice_id(voice):
 
     Ties go to the earliest voice in apps/listen/voice_catalog.json, so a story's stand-in never changes
     between segments. Without a premade voice of that gender, FALLBACK_VOICES picks by gender alone.
+    Local voices have no premade/library split, so the voice is its own fallback.
     """
+    if provider.is_local():
+        return voice.get("voice_id") or default_voice_id(None)
     gender = voice.get("gender") or ""
     same_gender = [premade for premade in catalog().get("premade", []) if premade.get("gender") == gender]
     if not same_gender:
@@ -213,6 +275,8 @@ def fallback_voice_id(voice):
 
 def library_voices_blocked():
     """Set by node/listen.coffee when ElevenLabs refuses library voices (an account without a paid plan)."""
+    if provider.is_local():
+        return False
     return bool(_redis().get("listen:library_blocked"))
 
 
@@ -308,6 +372,8 @@ def selected_voices(preferences):
 
 def library_filters():
     """Filter choices for the voice browser. Accents come from the catalog because they vary by language."""
+    if provider.is_local():
+        return {"gender": [], "age": [], "use_case": [], "descriptive": [], "accent": {}, "sort": []}
     return {
         "gender": [
             {"value": "female", "label": gettext("Female")},
@@ -352,4 +418,6 @@ def library_filters():
 
 
 def delivery_presets():
+    if provider.is_local():
+        return []
     return [{"id": preset_id, **values} for preset_id, values in DELIVERY_PRESETS.items()]

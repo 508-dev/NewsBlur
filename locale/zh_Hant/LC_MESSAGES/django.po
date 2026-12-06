@@ -5636,6 +5636,9 @@ msgstr ""
 "最大的功能差異在於 NewsBlur 的智慧訓練。你不必逐一閱讀每個訂閱來源的所有文章，而是可以訓練 NewsBlur "
 "突顯你感興趣的作者和主題，並隱藏其他內容。文章會以顏色標示，讓你一眼掌握各訂閱來源。隨著時間推移，閱讀器會逐漸適應你的興趣。The Old Reader 沒有篩選或訓練系統，因此管理大量訂閱來源需要更多手動操作。"
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "NewsBlur 21 種語言各自的「聆聽」預設語音"
 

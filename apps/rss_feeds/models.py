@@ -592,7 +592,7 @@ class Feed(models.Model):
 
     def index_feed_for_search(self):
         min_subscribers = 1
-        if settings.DEBUG:
+        if settings.DEBUG or getattr(settings, "EMBEDDINGS_SINGLE_SUBSCRIBER", False):
             min_subscribers = 0
         if (
             self.num_subscribers > min_subscribers

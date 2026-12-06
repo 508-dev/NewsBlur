@@ -333,7 +333,15 @@ class LLMCostTracker:
             return None
 
     @classmethod
-    def record_transcription(cls, duration_seconds, user_id=None, request_id=None, metadata=None):
+    def record_transcription(
+        cls,
+        duration_seconds,
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        model="whisper-1",
+        provider="openai",
+    ):
         """
         Convenience method for recording Whisper transcription costs.
 
@@ -342,6 +350,8 @@ class LLMCostTracker:
             user_id: User ID (optional)
             request_id: Request correlation ID (optional)
             metadata: Additional context dict (optional)
+            model: The STT model id (a local model for an OpenAI-compatible backend)
+            provider: The provider name; local/openai_compatible usage records $0
 
         Returns:
             MLLMCost document instance
@@ -349,8 +359,8 @@ class LLMCostTracker:
         duration_minutes = duration_seconds / 60.0
 
         return cls.record_usage(
-            provider="openai",
-            model="whisper-1",
+            provider=provider,
+            model=model,
             feature="transcription",
             duration_minutes=duration_minutes,
             user_id=user_id,
@@ -359,23 +369,33 @@ class LLMCostTracker:
         )
 
     @classmethod
-    def record_speech(cls, model, characters, feature="listen", user_id=None, request_id=None, metadata=None):
+    def record_speech(
+        cls,
+        model,
+        characters,
+        feature="listen",
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        provider="elevenlabs",
+    ):
         """
-        Convenience method for recording ElevenLabs text to speech costs (apps/listen).
+        Convenience method for recording text to speech costs (apps/listen).
 
         Args:
-            model: ElevenLabs model ID (e.g., "eleven_v4_turbo")
+            model: TTS model ID (e.g. "eleven_v4_turbo", or a local model id)
             characters: Characters sent to be spoken
             feature: Feature name (default listen)
             user_id: User ID (optional)
             request_id: Request correlation ID (optional)
             metadata: Additional context dict (optional)
+            provider: The provider name; local/openai_compatible usage records $0
 
         Returns:
             MLLMCost document instance
         """
         return cls.record_usage(
-            provider="elevenlabs",
+            provider=provider,
             model=model,
             feature=feature,
             characters=characters,
@@ -386,7 +406,14 @@ class LLMCostTracker:
 
     @classmethod
     def record_embedding(
-        cls, model, input_tokens, feature="search", user_id=None, request_id=None, metadata=None
+        cls,
+        model,
+        input_tokens,
+        feature="search",
+        user_id=None,
+        request_id=None,
+        metadata=None,
+        provider="openai",
     ):
         """
         Convenience method for recording embedding API costs.
@@ -405,7 +432,7 @@ class LLMCostTracker:
             MLLMCost document instance
         """
         return cls.record_usage(
-            provider="openai",
+            provider=provider,
             model=model,
             feature=feature,
             input_tokens=input_tokens,
