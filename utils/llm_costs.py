@@ -184,13 +184,13 @@ class LLMCostTracker:
             output_tokens: Number of output tokens
             duration_minutes: For audio models like Whisper, the duration in minutes
             characters: For text to speech models, the characters spoken
-            provider: Provider name; openai_compatible/local usage is free
+            provider: Provider name; openai_compatible usage is free
 
         Returns:
             Cost in USD (float)
         """
         # --- T3a: local task models ---
-        if provider in ("openai_compatible", "local"):
+        if provider == "openai_compatible":
             return 0.0
 
         pricing = MODEL_PRICING.get(model)

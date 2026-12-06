@@ -170,10 +170,30 @@ WEBFEED_MODEL = "openai"  # Options: anthropic, openai, google, xai
 #     "extra_body": {"top_k": 40},  # optional request fields
 #     "max_tokens_parameter": "max_tokens",  # optional non-streaming token limit field
 #     "max_tokens_multiplier": 1,  # optional, work around thinking tokens included in max_tokens
+#     "warmup": True,  # optional: allow speculative warm-up when a mobile client selects this model
 # }
 # ASK_AI_MODELS = {"local": LOCAL_MODEL}
+# Route unavailable mobile model choices to the configured default.
+# ASK_AI_UNAVAILABLE_MODEL_FALLBACK = True
 # BRIEFING_MODELS = {"local": LOCAL_MODEL}
 # ASK_AI_MODEL = BRIEFING_MODEL = WEBFEED_MODEL = "local"
+
+# --- T1: local decisions (AI prompt filters) ---
+# By default AI prompt filters run on OpenRouter's Decisions API (typesafe/jev-1.14), scoring
+# text and image filters at a threshold of 0.6. Point them at a local model instead:
+#   DECISIONS_BACKEND = "logprobs"
+#   DECISIONS_LOGPROBS_MODEL = "local"      # a key in ASK_AI_MODELS / BRIEFING_MODELS above
+# The logprobs backend asks the chat model "yes or no" and reads the answer from its logprobs,
+# so it needs no extra VRAM and no extra server. Image filters are scored separately:
+#   DECISIONS_IMAGE_BACKEND = "vision"
+#   DECISIONS_IMAGE_MODEL = "qwen3-vl"      # a vision registry key; see the GPU note below
+# Other text backends: DECISIONS_BACKEND = "systemone" (TypeSafe Jev / openjev /v1/systemone)
+# or "decisions" (OpenAI /v1/decisions), with DECISIONS_BASE_URL, DECISIONS_MODEL and
+# DECISIONS_API_KEY. Every setting is optional and unset reproduces upstream.
+#   # DECISIONS_MATCH_THRESHOLD = 0.6        # re-calibrate when the model changes
+# Note: a vision model must run on CPU while the resident chat model fills the GPU, e.g. an
+# Ollama model created with `PARAMETER num_gpu 0`; never place a vision model on the GPU while
+# qwen-serve's model is loaded, or its next load fails.
 
 # --- T3a: local task models ---
 # Optional per-feature keys from ASK_AI_MODELS (preferred) or BRIEFING_MODELS.

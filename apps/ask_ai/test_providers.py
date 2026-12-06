@@ -9,8 +9,10 @@ from django.test import SimpleTestCase, override_settings
 from apps.ask_ai import providers
 from apps.ask_ai.providers import (
     AnthropicProvider,
+    GeminiProvider,
     OpenAICompatibleProvider,
     OpenAIProvider,
+    TaskModelError,
     TaskToolResult,
     UnsupportedTaskCapability,
     get_task_model,
@@ -201,7 +203,7 @@ class Test_TaskModelResolution(SimpleTestCase):
 
     def test_other_providers_report_unsupported_task_capabilities(self):
         with self.assertRaises(UnsupportedTaskCapability):
-            OpenAIProvider().complete_task([], "gpt-test")
+            GeminiProvider().complete_task([], "gemini-test")
 
 
 class Test_AnthropicTaskWireContracts(SimpleTestCase):
@@ -354,6 +356,19 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
         self.addCleanup(patch.stopall)
         self.provider = OpenAICompatibleProvider(_registry_model())
 
+    def test_hosted_openai_supports_task_completion(self):
+        self.client.return_value.chat.completions.create.return_value = _openai_response("hosted")
+        provider = OpenAIProvider()
+        response = provider.complete_task(
+            messages=[{"role": "user", "content": "test"}], model_id="gpt-test", max_tokens=200
+        )
+        self.assertEqual(response.text, "hosted")
+        self.client.assert_called_once_with(api_key=settings.OPENAI_API_KEY)
+        request = self.client.return_value.chat.completions.create.call_args.kwargs
+        self.assertEqual(request["model"], "gpt-test")
+        self.assertEqual(request["max_completion_tokens"], 16384)
+        self.assertNotIn("max_tokens", request)
+
     def test_forced_tool_request_usage_and_continuation(self):
         call = _openai_tool_call("call_1", "describe_filter", '{"description":"sports"}')
         self.client.return_value.chat.completions.create.return_value = _openai_response(
@@ -411,19 +426,38 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
         )
         self.assertNotIn("output_config", json.dumps(request))
 
+    def test_json_schema_strict_can_be_disabled_per_model(self):
+        provider = OpenAICompatibleProvider(_registry_model(task_json_schema_strict=False))
+        self.client.return_value.chat.completions.create.return_value = _openai_response('{"targets":[]}')
+        provider.complete_task(
+            messages=[{"role": "user", "content": "sites"}],
+            model_id="qwen36-35b",
+            json_schema={"type": "object"},
+            schema_name="reorganize",
+        )
+        request = self.client.return_value.chat.completions.create.call_args.kwargs
+        self.assertFalse(request["response_format"]["json_schema"]["strict"])
+
+    def test_empty_choices_raise_a_task_model_error(self):
+        self.client.return_value.chat.completions.create.return_value = SimpleNamespace(
+            choices=[], usage=None
+        )
+        with self.assertRaises(TaskModelError):
+            self.provider.complete_task(messages=[{"role": "user", "content": "test"}], model_id="qwen36-35b")
+
     def test_stream_accumulates_fragmented_parallel_tools_and_usage(self):
         usage = SimpleNamespace(prompt_tokens=120, completion_tokens=30)
         chunks = [
             _openai_stream_chunk(content="Working"),
             _openai_stream_chunk(
                 tool_calls=[
-                    _openai_tool_call("call_1", "describe_filter", '{"des', index=0),
+                    _openai_tool_call("", "describe_", '{"des', index=0),
                     _openai_tool_call("call_2", "other", "{", index=1),
                 ]
             ),
             _openai_stream_chunk(
                 tool_calls=[
-                    _openai_tool_call("", "describe_filter", 'cription":"sports"}', index=0),
+                    _openai_tool_call("call_1", "filter", 'cription":"sports"}', index=0),
                     _openai_tool_call("", "", '"x":1}', index=1),
                 ],
                 finish_reason="tool_calls",
@@ -443,7 +477,10 @@ class Test_OpenAICompatibleTask(SimpleTestCase):
             [event.type for event in emitted],
             ["text", "tool_call_start", "tool_call_start", "tool_call", "tool_call", "done"],
         )
-        self.assertEqual(emitted[1].tool_call.name, "describe_filter")
+        starts = {
+            event.tool_call.id: event.tool_call.name for event in emitted if event.type == "tool_call_start"
+        }
+        self.assertEqual(starts, {"call_1": "describe_filter", "call_2": "other"})
         response = emitted[-1].response
         self.assertEqual(response.text, "Working")
         self.assertEqual(response.stop_reason, "tool_use")
