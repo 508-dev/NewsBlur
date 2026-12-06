@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 from apps.discover.models import PopularFeed
 from apps.reader.models import UserSubscription
 from apps.rss_feeds.models import Feed, MFeedIcon, MStory
+from apps.search.embeddings import EmbeddingSpaceMismatch
 from apps.search.models import MUserSearch, SearchFeed
 from apps.statistics.rdiscover_usage import RDiscoverUsage
 from apps.statistics.rtrending import RTrendingStory
@@ -1397,6 +1398,8 @@ def popular_feeds(request):
                             if subscribed_ids:
                                 extra_feeds_qs = extra_feeds_qs.exclude(pk__in=subscribed_ids)
                             extra_semantic_feeds = list(extra_feeds_qs)
+            except EmbeddingSpaceMismatch:
+                raise
             except Exception as e:
                 logging.debug(f" ***> ~FRSemantic search failed for popular_feeds: {e}")
 

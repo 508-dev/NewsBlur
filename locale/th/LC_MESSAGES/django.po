@@ -6011,6 +6011,9 @@ msgstr ""
 "ช่วยให้คุณกวาดตาดูฟีดได้อย่างรวดเร็ว เมื่อเวลาผ่านไป โปรแกรมอ่านจะปรับตามความสนใจของคุณ The Old Reader "
 "ไม่มีระบบกรองหรือฝึก ดังนั้นการจัดการฟีดจำนวนมากจึงต้องทำด้วยตนเองมากขึ้น"
 
+msgid "The default Ask AI model is not configured"
+msgstr ""
+
 msgid "The default Listen voice for each of NewsBlur’s 21 languages"
 msgstr "เสียงเริ่มต้นของฟังสำหรับแต่ละภาษาจากทั้งหมด 21 ภาษาของ NewsBlur"
 
