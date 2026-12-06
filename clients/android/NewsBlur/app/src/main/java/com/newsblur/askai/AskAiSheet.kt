@@ -235,6 +235,7 @@ private fun AskAiQuestionContent(
             value = state.customQuestion,
             placeholder = stringResource(R.string.ask_ai_ask_question),
             selectedModel = state.selectedModel,
+            availableModels = state.availableModels,
             palette = palette,
             isRecording = state.isRecording,
             isTranscribing = state.isTranscribing,
@@ -323,6 +324,7 @@ private fun AskAiResponseContent(
                 value = state.customQuestion,
                 placeholder = stringResource(R.string.ask_ai_follow_up),
                 selectedModel = state.selectedModel,
+                availableModels = state.availableModels,
                 palette = palette,
                 isRecording = state.isRecording,
                 isTranscribing = state.isTranscribing,
@@ -392,6 +394,7 @@ private fun AskAiComposer(
     value: String,
     placeholder: String,
     selectedModel: AskAiProvider,
+    availableModels: List<AskAiProvider>,
     palette: AskAiPalette,
     isRecording: Boolean,
     isTranscribing: Boolean,
@@ -448,6 +451,7 @@ private fun AskAiComposer(
 
             ModelSelector(
                 selectedModel = selectedModel,
+                availableModels = availableModels,
                 palette = palette,
                 enabled = !isTranscribing,
                 onSelected = onModelSelected,
@@ -719,6 +723,7 @@ private fun AskAiTextField(
 @Composable
 private fun ModelSelector(
     selectedModel: AskAiProvider,
+    availableModels: List<AskAiProvider>,
     palette: AskAiPalette,
     enabled: Boolean,
     onSelected: (AskAiProvider) -> Unit,
@@ -755,7 +760,7 @@ private fun ModelSelector(
             onDismissRequest = { expanded = false },
             containerColor = palette.cardBackground,
         ) {
-            AskAiProvider.entries.forEach { model ->
+            availableModels.forEach { model ->
                 DropdownMenuItem(
                     text = {
                         Text(
