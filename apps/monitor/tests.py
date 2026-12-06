@@ -248,7 +248,6 @@ class Test_LLMCostPricing(TestCase):
             self.assertEqual(
                 LLMCostTracker.calculate_cost("qwen36-35b", 1000, 100, provider="openai_compatible"), 0.0
             )
-            self.assertEqual(LLMCostTracker.calculate_cost("qwen36-35b", 1000, 100, provider="local"), 0.0)
         warning.assert_not_called()
 
     def test_openai_compatible_usage_records_zero_cost(self):

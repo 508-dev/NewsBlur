@@ -33,8 +33,16 @@ def _is_placeholder(key):
     return bool(re.match(r"^[\w-]*X{8,}$", key))
 
 
-class UnsupportedTaskCapability(RuntimeError):
+class TaskModelError(RuntimeError):
+    """A task-model request or response cannot be used."""
+
+
+class UnsupportedTaskCapability(TaskModelError):
     """The selected provider cannot serve a requested task-model capability."""
+
+
+class TaskResponseError(TaskModelError):
+    """The provider returned a malformed task response."""
 
 
 @dataclass(frozen=True)
@@ -89,7 +97,7 @@ class TaskStreamEvent:
     response: Optional[TaskResponse] = None
 
 
-TASK_MODEL_ERRORS = (anthropic.AnthropicError, openai.OpenAIError, genai_errors.APIError)
+TASK_MODEL_ERRORS = (TaskModelError, anthropic.AnthropicError, openai.OpenAIError, genai_errors.APIError)
 
 
 def _token_count(value):
@@ -104,6 +112,16 @@ def _parse_tool_arguments(raw_arguments):
     except (TypeError, ValueError):
         return None
     return arguments if isinstance(arguments, dict) else None
+
+
+def _extend_tool_name(current, name):
+    if not current:
+        return name
+    if current.startswith(name):
+        return current
+    if name.startswith(current):
+        return name
+    return current + name
 
 
 def _normalized_stop_reason(reason):
@@ -275,6 +293,8 @@ def _openai_assistant_message(message):
 
 
 def _openai_task_response(response):
+    if not response.choices:
+        raise TaskResponseError("OpenAI-compatible provider returned no choices")
     choice = response.choices[0]
     message = choice.message
     tool_calls = [
@@ -593,12 +613,23 @@ class AnthropicProvider(LLMProvider):
 class OpenAIProvider(LLMProvider):
     """OpenAI provider implementation."""
 
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
+
     def is_configured(self) -> bool:
         key = getattr(settings, "OPENAI_API_KEY", None)
         return bool(key) and key.startswith("sk-") and not _is_placeholder(key)
 
-    def _client(self):
-        return openai.OpenAI(api_key=settings.OPENAI_API_KEY)
+    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {"api_key": settings.OPENAI_API_KEY}
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return openai.OpenAI(**kwargs)
 
     def _token_limit(self, max_tokens: int) -> dict:
         # providers.py: OpenAI reasoning models (gpt-5-*) include internal reasoning
@@ -676,69 +707,6 @@ class OpenAIProvider(LLMProvider):
                 return "OpenAI API rate limit exceeded. Please try again later."
         return f"OpenAI API error: {str(error)}"
 
-
-class OpenAICompatibleProvider(OpenAIProvider):
-    """A server that speaks OpenAI's Chat Completions API, such as Ollama, vLLM, llama.cpp,
-    LM Studio or OpenRouter. Each ASK_AI_MODELS or BRIEFING_MODELS entry with
-    "provider": "openai_compatible" names its server with "base_url" and, when the server
-    checks one, its key with "api_key". apps/ask_ai/providers.py
-
-    Optional "extra_body" adds request fields to both streaming and non-streaming
-    calls, for example {"top_k": 40}. Explicit thinking_config.reasoning_effort
-    overrides the same field in extra_body; other fields pass through unchanged.
-
-    Non-streaming calls accept "max_tokens_parameter" (default "max_tokens") and
-    "max_tokens_multiplier" (default 1) to name and scale the caller's token limit.
-    Most local & hosted providers include reasoning in the token budget; the
-    multiplier works around this (see "OpenAIProvider._token_limit()").
-    """
-
-    # providers.py: The OpenAI SDK won't build a client without a key, and servers without
-    # authentication ignore it. Never fall back to OPENAI_API_KEY, which would hand the
-    # hosted key to a server it wasn't issued for.
-    UNAUTHENTICATED_API_KEY = "unused"
-    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
-
-    def is_configured(self) -> bool:
-        return bool(self.model_config.get("base_url"))
-
-    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
-        kwargs = {
-            "base_url": self.model_config["base_url"],
-            "api_key": self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
-        }
-        if connect_timeout is not None:
-            if timeout is None:
-                raise ValueError("connect_timeout requires timeout")
-            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
-        elif timeout is not None:
-            kwargs["timeout"] = timeout
-        if max_retries is not None:
-            kwargs["max_retries"] = max_retries
-        return openai.OpenAI(**kwargs)
-
-    def format_error(self, error: Exception) -> str:
-        # providers.py: OpenAIProvider's messages point at OPENAI_API_KEY, which this server never sees.
-        name = self.model_config.get("vendor_display") or "OpenAI-compatible"
-        if isinstance(error, openai.APITimeoutError):
-            return f"{name} API timeout"
-        status_code = getattr(error, "status_code", None)
-        if status_code in (401, 403):
-            return f"{name} rejected the API key. Please check this model's api_key setting."
-        if status_code == 429:
-            return f"{name} API rate limit exceeded. Please try again later."
-        return f"{name} API error: {str(error)}"
-
-    def _token_limit(self, max_tokens: int) -> dict:
-        parameter = self.model_config.get("max_tokens_parameter", "max_tokens")
-        multiplier = self.model_config.get("max_tokens_multiplier", 1)
-        return {parameter: int(max_tokens * multiplier)}
-
-    def _merged_extra_body(self, thinking_config: Optional[dict] = None) -> dict:
-        extra_body = dict(self.model_config.get("extra_body") or {})
-        extra_body.update(super()._merged_extra_body(thinking_config))
-        return extra_body
-
     def _task_request(
         self,
         messages,
@@ -771,7 +739,7 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 "type": "json_schema",
                 "json_schema": {
                     "name": schema_name or "task_response",
-                    "strict": True,
+                    "strict": self.model_config.get("task_json_schema_strict", True),
                     "schema": json_schema,
                 },
             }
@@ -868,17 +836,17 @@ class OpenAICompatibleProvider(OpenAIProvider):
                 yield TaskStreamEvent(type="text", text=delta.content)
             for delta_call in delta.tool_calls or []:
                 index = delta_call.index
-                is_new_call = index not in tool_parts
-                part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                part = tool_parts.setdefault(index, {"id": "", "name": "", "arguments": "", "started": False})
                 part["id"] = delta_call.id or part["id"]
                 function = getattr(delta_call, "function", None)
                 name = getattr(function, "name", None)
                 arguments = getattr(function, "arguments", None)
                 if name:
-                    part["name"] = name
+                    part["name"] = _extend_tool_name(part["name"], name)
                 if arguments:
                     part["arguments"] += arguments
-                if is_new_call:
+                if not part["started"] and part["id"] and part["name"]:
+                    part["started"] = True
                     yield TaskStreamEvent(
                         type="tool_call_start",
                         tool_call=TaskToolCall(id=part["id"], name=part["name"], arguments=None),
@@ -927,6 +895,69 @@ class OpenAICompatibleProvider(OpenAIProvider):
             for result in results
         )
         return messages
+
+
+class OpenAICompatibleProvider(OpenAIProvider):
+    """A server that speaks OpenAI's Chat Completions API, such as Ollama, vLLM, llama.cpp,
+    LM Studio or OpenRouter. Each ASK_AI_MODELS or BRIEFING_MODELS entry with
+    "provider": "openai_compatible" names its server with "base_url" and, when the server
+    checks one, its key with "api_key". apps/ask_ai/providers.py
+
+    Optional "extra_body" adds request fields to both streaming and non-streaming
+    calls, for example {"top_k": 40}. Explicit thinking_config.reasoning_effort
+    overrides the same field in extra_body; other fields pass through unchanged.
+
+    Non-streaming calls accept "max_tokens_parameter" (default "max_tokens") and
+    "max_tokens_multiplier" (default 1) to name and scale the caller's token limit.
+    Most local & hosted providers include reasoning in the token budget; the
+    multiplier works around this (see "OpenAIProvider._token_limit()").
+    """
+
+    # providers.py: The OpenAI SDK won't build a client without a key, and servers without
+    # authentication ignore it. Never fall back to OPENAI_API_KEY, which would hand the
+    # hosted key to a server it wasn't issued for.
+    UNAUTHENTICATED_API_KEY = "unused"
+    task_capabilities = frozenset({"text", "json_schema", "tools", "streaming"})
+
+    def is_configured(self) -> bool:
+        return bool(self.model_config.get("base_url"))
+
+    def _client(self, timeout=None, connect_timeout=None, max_retries=None):
+        kwargs = {
+            "base_url": self.model_config["base_url"],
+            "api_key": self.model_config.get("api_key") or self.UNAUTHENTICATED_API_KEY,
+        }
+        if connect_timeout is not None:
+            if timeout is None:
+                raise ValueError("connect_timeout requires timeout")
+            kwargs["timeout"] = httpx.Timeout(timeout, connect=connect_timeout)
+        elif timeout is not None:
+            kwargs["timeout"] = timeout
+        if max_retries is not None:
+            kwargs["max_retries"] = max_retries
+        return openai.OpenAI(**kwargs)
+
+    def format_error(self, error: Exception) -> str:
+        # providers.py: OpenAIProvider's messages point at OPENAI_API_KEY, which this server never sees.
+        name = self.model_config.get("vendor_display") or "OpenAI-compatible"
+        if isinstance(error, openai.APITimeoutError):
+            return f"{name} API timeout"
+        status_code = getattr(error, "status_code", None)
+        if status_code in (401, 403):
+            return f"{name} rejected the API key. Please check this model's api_key setting."
+        if status_code == 429:
+            return f"{name} API rate limit exceeded. Please try again later."
+        return f"{name} API error: {str(error)}"
+
+    def _token_limit(self, max_tokens: int) -> dict:
+        parameter = self.model_config.get("max_tokens_parameter", "max_tokens")
+        multiplier = self.model_config.get("max_tokens_multiplier", 1)
+        return {parameter: int(max_tokens * multiplier)}
+
+    def _merged_extra_body(self, thinking_config: Optional[dict] = None) -> dict:
+        extra_body = dict(self.model_config.get("extra_body") or {})
+        extra_body.update(super()._merged_extra_body(thinking_config))
+        return extra_body
 
 
 class XAIProvider(LLMProvider):
@@ -1141,6 +1172,8 @@ OPTIONAL_MODEL_SETTINGS = (
     "max_tokens_multiplier",
     "task_max_concurrency",
     "task_max_tool_turns",
+    "task_json_schema_strict",
+    "warmup",
 )
 
 
@@ -1318,6 +1351,29 @@ def get_models_for_frontend() -> list:
     )
 
 
+def get_available_models() -> list:
+    """Return public model details only for providers configured on this server."""
+    return [
+        {
+            **entry,
+            "warmup": MODELS[entry["key"]].get("warmup") is True
+            and MODELS[entry["key"]]["provider_class"] is OpenAICompatibleProvider,
+        }
+        for entry in get_models_for_frontend()
+        if MODELS[entry["key"]]["provider_class"](MODELS[entry["key"]]).is_configured()
+    ]
+
+
+def resolve_available_model(model_name: str) -> Optional[str]:
+    """Choose an available model or the configured default, without probing the backend."""
+    key = _resolve_key(model_name, MODELS) if model_name else DEFAULT_MODEL
+    if key not in MODELS or not MODELS[key]["provider_class"](MODELS[key]).is_configured():
+        key = DEFAULT_MODEL
+    if key not in MODELS or not MODELS[key]["provider_class"](MODELS[key]).is_configured():
+        return None
+    return key
+
+
 def get_provider(model_name: str, thinking: bool = False) -> tuple[LLMProvider, str, Optional[dict]]:
     """
     Get a provider instance, model ID, and optional thinking config for the given model name.
@@ -1486,7 +1542,7 @@ _TASK_MODEL_DEFAULTS = {
 
 
 def _make_task_model(feature, registry_key, provider, model_id, vendor, model_config):
-    local = vendor in ("openai_compatible", "local")
+    local = vendor == "openai_compatible"
     max_concurrency = model_config.get("task_max_concurrency")
     max_tool_turns = model_config.get("task_max_tool_turns")
     if local:
