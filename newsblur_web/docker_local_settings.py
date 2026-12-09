@@ -261,6 +261,40 @@ if len(logging._handlerList) < 1:
 MAILGUN_ACCESS_KEY = "key-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 MAILGUN_SERVER_NAME = "newsblur.com"
 
+# --- Self-hosted email newsletters (IMAP polling) ---------------------------
+# A self-hosted NewsBlur has no public webhook, so newsletters can be pulled from
+# an IMAP mailbox instead of POSTed to /newsletters/receive. Leave all of these
+# commented out to keep today's behaviour (webhook-only, @newsletters.newsblur.com).
+#
+# The domains a forwarding address may use, first one displayed in the web modal:
+# NEWSLETTER_EMAIL_DOMAINS = ["newsletters.newsblur.com", "improvmx.newsblur.com"]
+#
+# Mailboxes to poll, one dict each (empty list = feature off). The password is an
+# app password, never a personal credential. The mailbox is opened read-only and
+# messages are fetched with BODY.PEEK[]; only mark_seen=True writes the \Seen flag.
+#   host, username, password, user (NewsBlur username) are required.
+#   port (default 993), ssl (default True), folder (default "INBOX"),
+#   address (optional, shown in the UI), mark_seen (default False),
+#   backfill_days (default 7) are optional.
+# NEWSLETTER_IMAP_MAILBOXES = [{
+#     "host": "imap.example.com",
+#     "port": 993,
+#     "ssl": True,
+#     "username": "newsletters@example.com",
+#     "password": "an-app-password",
+#     "folder": "INBOX",
+#     "user": "your-username",
+#     "address": "newsletters@example.com",
+#     "mark_seen": False,
+#     "backfill_days": 7,
+# }]
+#
+# How often (seconds) the beat task polls the mailboxes above:
+# NEWSLETTER_IMAP_POLL_SECONDS = 300
+#
+# Messages larger than this (bytes) are skipped without being fetched:
+# NEWSLETTER_IMAP_MAX_MESSAGE_BYTES = 25 * 1024 * 1024
+
 DO_TOKEN_LOG = "0000000000000000000000000000000000000000000000000000000000000000"
 DO_TOKEN_FABRIC = "0000000000000000000000000000000000000000000000000000000000000000"
 
