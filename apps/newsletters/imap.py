@@ -21,9 +21,10 @@ mailbox is opened read-only (EXAMINE) unless ``mark_seen=True``, which opens it 
 (SELECT) and stores ``\\Seen`` only after a message is ingested successfully. Nothing is ever
 deleted, moved, copied or expunged.
 
-Transport is secure by default: ``ssl=True`` (implicit TLS) or ``starttls=True``. A cleartext
-connection is refused unless the mailbox sets ``insecure=True``, which is only for local test
-servers.
+Transport is secure by default: ``ssl=True`` (implicit TLS) or ``starttls=True``. The server
+certificate is verified against the system CA store (hostname included); an optional
+``ca_file`` points at a private CA bundle. A cleartext connection is refused unless the
+mailbox sets ``insecure=True``, which is only for local test servers.
 
 State is a small MongoEngine document keyed by (host, username, folder), holding UIDVALIDITY
 and the last processed UID. A UIDVALIDITY change forces a rescan of the backfill window.
@@ -42,6 +43,7 @@ import hashlib
 import imaplib
 import json
 import re
+import ssl
 
 import mongoengine as mongo
 import redis
@@ -194,10 +196,10 @@ def _connect(mailbox):
     host = mailbox.get("host")
     port = int(mailbox.get("port", DEFAULT_IMAP_PORT))
     if mailbox.get("ssl", True):
-        connection = imaplib.IMAP4_SSL(host, port)
+        connection = imaplib.IMAP4_SSL(host, port, ssl_context=_ssl_context(mailbox))
     elif mailbox.get("starttls", False):
         connection = imaplib.IMAP4(host, port)
-        connection.starttls()
+        connection.starttls(ssl_context=_ssl_context(mailbox))
     elif mailbox.get("insecure", False):
         connection = imaplib.IMAP4(host, port)
     else:
@@ -209,6 +211,21 @@ def _connect(mailbox):
         )
     connection.login(mailbox.get("username"), mailbox.get("password"))
     return connection
+
+
+def _ssl_context(mailbox):
+    """A TLS context that verifies the server certificate and hostname.
+
+    On this container's Python, ``IMAP4_SSL`` and ``starttls`` default to an unverified context
+    (no certificate or hostname check), which would let a MITM capture the mailbox password.
+    ``ssl.create_default_context()`` requires CERT_REQUIRED and checks the hostname; an optional
+    ``ca_file`` points at a private CA bundle for servers whose CA is not in the system store.
+    apps/newsletters/imap.py
+    """
+    ca_file = mailbox.get("ca_file")
+    if ca_file:
+        return ssl.create_default_context(cafile=ca_file)
+    return ssl.create_default_context()
 
 
 def _poll_connected(connection, mailbox, user, dry_run=False):
