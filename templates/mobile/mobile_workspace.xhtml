@@ -23,6 +23,8 @@
       'secret_token'            : "{{ user.profile.secret_token }}",
       'newsletter_email_domain' : "{% newsletter_email_domain %}",
       'newsletter_imap_address' : "{% newsletter_imap_address user %}",
+      'newsletter_imap_mailboxes_enabled' : {% newsletter_imap_mailboxes_enabled %},
+      'newsletter_imap_settings_mailboxes' : {% newsletter_imap_settings_mailboxes user %},
       'username'                : "{{ user.username|safe }}",
       'email'                   : "{{ user.email|safe }}",
       'MEDIA_URL'               : "{{ MEDIA_URL }}"
