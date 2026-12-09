@@ -262,7 +262,9 @@ def _uidvalidity(connection, folder):
 
 def _search_uids(connection, mailbox, last_uid):
     if last_uid is not None:
-        typ, data = connection.uid("SEARCH", None, "%d:*" % (last_uid + 1))
+        # The explicit "UID" search key is the portable form of a UID range; some servers
+        # (greenmail) reject the bare "SEARCH <set>" spelling. apps/newsletters/imap.py
+        typ, data = connection.uid("SEARCH", None, "UID", "%d:*" % (last_uid + 1))
     else:
         backfill_days = int(mailbox.get("backfill_days", DEFAULT_IMAP_BACKFILL_DAYS))
         since = (datetime.datetime.now() - datetime.timedelta(days=backfill_days)).strftime("%d-%b-%Y")

@@ -126,9 +126,12 @@ class FakeIMAP:
     def _search(self, *args):
         criteria = args[1:]
         uids = sorted(self.messages.keys())
-        if criteria and str(criteria[0]).endswith(":*"):
-            start = int(str(criteria[0]).rstrip(":*"))
-            uids = [u for u in uids if u >= start]
+        # A trailing "<start>:*" criterion (optionally after the "UID" keyword) is a UID range.
+        for criterion in criteria:
+            text = str(criterion)
+            if text.endswith(":*"):
+                start = int(text.rstrip(":*"))
+                uids = [u for u in uids if u >= start]
         return ("OK", [b" ".join(str(u).encode() for u in uids)])
 
     def _fetch(self, *args):
