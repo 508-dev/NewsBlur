@@ -279,7 +279,14 @@ def _assert_public_host(mailbox):
 
     Settings mailboxes are admin-configured and trusted, so they are not checked. The check
     re-resolves the host, so a name that pointed at a public address at save time but has since
-    been rebound to a private one is refused here. apps/newsletters/imap.py
+    been rebound to a private one is refused here.
+
+    This closes most of the gap but not all of it: the re-resolve here and imaplib's own
+    resolution are two separate lookups, so a hostile resolver that answers differently on the
+    two calls could still hand imaplib a private address (a DNS TOCTOU). That cannot reach a
+    rebound internal host with the credential in practice, because user mailboxes must use
+    TLS with hostname verification, and a private address will not present a certificate for
+    the hostname. apps/newsletters/imap.py
     """
     if not mailbox.get("user_mailbox"):
         return

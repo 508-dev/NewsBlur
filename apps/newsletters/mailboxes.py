@@ -17,6 +17,7 @@ import mongoengine as mongo
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from django.conf import settings
 
+from utils import log as logging
 from utils.url_safety import UnsafeUrlError, validate_public_host
 
 DEFAULT_ALLOWED_PORTS = [993, 143]
@@ -114,7 +115,12 @@ def validate_mailbox_host(host, port):
 
 
 def encryption_keys():
-    """The configured Fernet keys, as a list of Fernet instances (first one encrypts)."""
+    """The configured Fernet keys, as a list of Fernet instances (first one encrypts).
+
+    A malformed key is treated as unset, so the feature behaves as "not configured" instead of
+    raising during ``Fernet(...)``. apps/newsletters/mailboxes.py
+    """
+    global _bad_key_logged
     raw = getattr(settings, "NEWSLETTER_IMAP_ENCRYPTION_KEY", None)
     if not raw:
         return []
@@ -122,7 +128,20 @@ def encryption_keys():
         keys = list(raw)
     else:
         keys = [raw]
-    return [Fernet(str(key)) for key in keys]
+    result = []
+    for key in keys:
+        try:
+            result.append(Fernet(str(key)))
+        except (ValueError, TypeError):
+            if not _bad_key_logged:
+                _bad_key_logged = True
+                logging.error(
+                    " ---> NEWSLETTER_IMAP_ENCRYPTION_KEY is not a valid Fernet key; treating it as unset"
+                )
+    return result
+
+
+_bad_key_logged = False
 
 
 def encryption_available():
