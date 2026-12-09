@@ -16,7 +16,7 @@
     "connect-busboy": "^0.0.2",
     "dotenv": "^8.2.0",
     "esm": "^3.2.25",
-    "express": "^4.17.1",
+    "express": "^4.22.3",
     "json-loader": "^0.5.7",
     "mkdirp": "^0.5.5",
     "moment-timezone": "^0.5.31",
