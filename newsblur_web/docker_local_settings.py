@@ -301,6 +301,30 @@ MAILGUN_SERVER_NAME = "newsblur.com"
 #
 # Messages larger than this (bytes) are skipped without being fetched:
 # NEWSLETTER_IMAP_MAX_MESSAGE_BYTES = 25 * 1024 * 1024
+#
+# Socket timeout (seconds) for every IMAP connection, settings mailboxes included:
+# NEWSLETTER_IMAP_TIMEOUT_SECONDS = 30
+#
+# --- User-managed mailboxes (self-service in the Newsletters dialog) -------------
+# Turn on the UI and the endpoints. When off, the endpoints 404 and the UI section is hidden.
+# NEWSLETTER_IMAP_USER_MAILBOXES = True
+#
+# The Fernet key used to encrypt stored mailbox passwords, or a list of keys for rotation
+# (the first one encrypts). Generate one with:
+#   python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# If the feature is on but this is missing, adding a mailbox is refused and the poller skips
+# DB mailboxes.
+# NEWSLETTER_IMAP_ENCRYPTION_KEY = "put-a-fernet-key-here"
+#
+# Ports users may enter, and the per-user mailbox cap:
+# NEWSLETTER_IMAP_ALLOWED_PORTS = [993, 143]
+# NEWSLETTER_IMAP_MAX_MAILBOXES_PER_USER = 5
+#
+# Let users enter LAN or private IMAP hosts (single-user self-hosters only):
+# NEWSLETTER_IMAP_ALLOW_PRIVATE_HOSTS = True
+#
+# A global private-CA bundle for every mailbox; a per-mailbox ca_file in settings wins:
+# NEWSLETTER_IMAP_CA_FILE = "/etc/ssl/private-ca.pem"
 
 DO_TOKEN_LOG = "0000000000000000000000000000000000000000000000000000000000000000"
 DO_TOKEN_FABRIC = "0000000000000000000000000000000000000000000000000000000000000000"

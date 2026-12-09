@@ -55,6 +55,22 @@ def validate_public_url(url):
     return url
 
 
+def validate_public_host(host, port=443):
+    """Resolve a bare hostname and require every address to be public.
+
+    Returns the resolved addresses so a caller can re-check them at connect time. Raises
+    ``UnsafeUrlError`` if the host resolves to a private, loopback, link-local, multicast,
+    reserved or unspecified address. utils/url_safety.py
+    """
+    hostname = (host or "").strip().strip("[]")
+    if not hostname:
+        raise UnsafeUrlError("A hostname is required.")
+    addresses = _resolve_hostname(hostname, port)
+    for address in addresses:
+        _validate_public_ip(address)
+    return addresses
+
+
 def safe_requests_get(url, **kwargs):
     return safe_requests_request("GET", url, **kwargs)
 
