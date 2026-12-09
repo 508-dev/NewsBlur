@@ -380,6 +380,22 @@ def newsletter_imap_address(user):
 
 
 @register.simple_tag
+def newsletter_imap_mailboxes_enabled():
+    """Whether the user-managed mailbox feature is on (NEWSLETTER_IMAP_USER_MAILBOXES)."""
+    from apps.newsletters.mailboxes import feature_enabled
+
+    return "true" if feature_enabled() else "false"
+
+
+@register.simple_tag
+def newsletter_imap_settings_mailboxes(user):
+    """The settings-configured mailboxes mapped to a user, as a JSON list for the modal."""
+    from apps.newsletters.imap import settings_mailboxes_for_user
+
+    return json.dumps(settings_mailboxes_for_user(user))
+
+
+@register.simple_tag
 def organize_prompt_percent():
     """Today's share of readers, 0 to 100, that the growth prompt inviting them into Reorganize with
     AI reaches, as a bare number for NEWSBLUR.Globals in templates/base.html
