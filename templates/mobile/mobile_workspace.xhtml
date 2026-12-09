@@ -21,6 +21,8 @@
       'is_anonymous'            : {{ user.is_anonymous|yesno:"true,false" }},
       'is_premium'              : {{ user.profile.is_premium|yesno:"true,false" }},
       'secret_token'            : "{{ user.profile.secret_token }}",
+      'newsletter_email_domain' : "{% newsletter_email_domain %}",
+      'newsletter_imap_address' : "{% newsletter_imap_address user %}",
       'username'                : "{{ user.username|safe }}",
       'email'                   : "{{ user.email|safe }}",
       'MEDIA_URL'               : "{{ MEDIA_URL }}"

@@ -35,6 +35,22 @@ from utils.languages import account_translation
 from utils.scrubber import Scrubber
 from utils.story_functions import linkify
 
+# The domains a reader's newsletter forwarding address may use, in the order the first one is
+# displayed in the web modal. The default is exactly today's two domains, so an unconfigured
+# self-hosted server behaves byte-for-byte like upstream. apps/newsletters/models.py
+DEFAULT_NEWSLETTER_EMAIL_DOMAINS = ["newsletters.newsblur.com", "improvmx.newsblur.com"]
+
+
+def newsletter_email_domains():
+    """The domains a newsletter forwarding address may use (NEWSLETTER_EMAIL_DOMAINS)."""
+    return getattr(settings, "NEWSLETTER_EMAIL_DOMAINS", DEFAULT_NEWSLETTER_EMAIL_DOMAINS)
+
+
+def newsletter_email_domain():
+    """The forwarding domain shown to readers: the first NEWSLETTER_EMAIL_DOMAINS entry."""
+    domains = newsletter_email_domains()
+    return domains[0] if domains else DEFAULT_NEWSLETTER_EMAIL_DOMAINS[0]
+
 
 class EmailNewsletter:
     HEADER_NAMES_TO_SAVE = {
@@ -64,9 +80,12 @@ class EmailNewsletter:
         "x-simplelogin-original-from",
     }
 
-    def receive_newsletter(self, params):
+    def receive_newsletter(self, params, user=None):
         logging.debug(f" ---> receive_newsletter called with recipient: {params.get('recipient')}")
-        user = self._user_from_email(params["recipient"])
+        # apps/newsletters/models.py: a caller that already knows the reader (the IMAP poller)
+        # passes user= and skips the recipient lookup; the provider webhook path is unchanged.
+        if user is None:
+            user = self._user_from_email(params.get("recipient"))
         if not user:
             logging.debug(" ***> receive_newsletter: No user found, returning early")
             return
@@ -272,8 +291,13 @@ class EmailNewsletter:
         logging.user(user, "~BB~FM~SBSending first newsletter email to: %s" % user.email)
 
     def _user_from_email(self, email):
-        # Support both @newsletters.newsblur.com and @improvmx.newsblur.com
-        tokens = re.search(r"(\w+)[\+\-\.](\w+)@(?:newsletters|improvmx)\.newsblur\.com", email)
+        # Accept any configured forwarding domain (regex-escaped), defaulting to today's two
+        # @newsletters.newsblur.com and @improvmx.newsblur.com domains. apps/newsletters/models.py
+        if not email:
+            logging.debug(" ***> Newsletter email is empty")
+            return
+        escaped_domains = "|".join(re.escape(domain) for domain in newsletter_email_domains())
+        tokens = re.search(r"(\w+)[\+\-\.](\w+)@(?:%s)" % escaped_domains, email)
         if not tokens:
             logging.debug(f" ***> Newsletter email regex failed for: {email}")
             return
