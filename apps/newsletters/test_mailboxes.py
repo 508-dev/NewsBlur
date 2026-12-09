@@ -17,7 +17,12 @@ from apps.newsletters.mailboxes import (
 )
 from apps.newsletters.tests import NewsletterFixture
 from apps.newsletters.test_imap import FakeIMAP, build_raw
-from apps.newsletters.views import ratelimit_newsletter_mailbox
+from apps.newsletters.views import (
+    add_mailbox,
+    ratelimit_newsletter_mailbox,
+    test_mailbox,
+    update_mailbox,
+)
 from apps.rss_feeds.models import MStory
 
 TEST_KEY = Fernet.generate_key().decode()
@@ -99,6 +104,19 @@ class Test_Credentials(MailboxFixture, TestCase):
     @patch("apps.newsletters.mailboxes.validate_public_host")
     def test_missing_key_refuses_add(self, mock_validate):
         mock_validate.return_value = set()
+        response = self.post("newsletter-mailboxes-add", form_data())
+        data = json.loads(response.content)
+        self.assertEqual(data["code"], -1)
+        self.assertIn("encryption", data["message"].lower())
+        self.assertEqual(MNewsletterMailbox.objects.count(), 0)
+
+    @override_settings(NEWSLETTER_IMAP_ENCRYPTION_KEY="not-a-valid-fernet-key")
+    def test_malformed_key_is_treated_as_unconfigured(self):
+        from apps.newsletters.mailboxes import encryption_available, encryption_keys
+
+        self.assertEqual(encryption_keys(), [])
+        self.assertFalse(encryption_available())
+
         response = self.post("newsletter-mailboxes-add", form_data())
         data = json.loads(response.content)
         self.assertEqual(data["code"], -1)
@@ -189,6 +207,76 @@ class Test_Endpoints(MailboxFixture, TestCase):
         self.assertIsNone(doc.username)
         self.assertIsNone(doc.password_encrypted)
 
+    @patch("apps.newsletters.mailboxes.validate_public_host")
+    @patch("apps.newsletters.views.test_mailbox_connection")
+    def test_changing_the_destination_requires_a_password(self, mock_test, mock_validate):
+        mock_validate.return_value = set()
+        doc = self.make_mailbox_doc()
+
+        response = self.post(
+            "newsletter-mailboxes-update",
+            form_data(password="", mailbox_id=str(doc.pk), host="other.example.com"),
+        )
+
+        data = json.loads(response.content)
+        self.assertEqual(data["code"], -1)
+        mock_test.assert_not_called()  # the stored password was never sent anywhere
+        doc.reload()
+        self.assertEqual(doc.host, "imap.example.com")
+
+    @patch("apps.newsletters.mailboxes.validate_public_host")
+    @patch("apps.newsletters.views.test_mailbox_connection")
+    def test_changing_the_username_requires_a_password(self, mock_test, mock_validate):
+        mock_validate.return_value = set()
+        doc = self.make_mailbox_doc()
+
+        response = self.post(
+            "newsletter-mailboxes-update",
+            form_data(password="", mailbox_id=str(doc.pk), username="new@example.com"),
+        )
+
+        data = json.loads(response.content)
+        self.assertEqual(data["code"], -1)
+        mock_test.assert_not_called()
+        doc.reload()
+        self.assertEqual(doc.username, "u@example.com")
+
+    @patch("apps.newsletters.mailboxes.validate_public_host")
+    @patch("apps.newsletters.views.test_mailbox_connection")
+    def test_changing_the_folder_reuses_the_stored_password(self, mock_test, mock_validate):
+        mock_validate.return_value = set()
+        mock_test.return_value = (True, None)
+        doc = self.make_mailbox_doc()
+
+        response = self.post(
+            "newsletter-mailboxes-update",
+            form_data(password="", mailbox_id=str(doc.pk), folder="Archive"),
+        )
+
+        data = json.loads(response.content)
+        self.assertEqual(data["code"], 1)
+        doc.reload()
+        self.assertEqual(doc.folder, "Archive")
+        called = mock_test.call_args[0][0]
+        self.assertEqual(called["password"], "secret")
+        self.assertEqual(called["folder"], "Archive")
+
+    @patch("apps.newsletters.mailboxes.validate_public_host")
+    def test_decrypt_failure_returns_a_user_error(self, mock_validate):
+        mock_validate.return_value = set()
+        doc = self.make_mailbox_doc()
+        doc.password_encrypted = "not-a-valid-ciphertext"
+        doc.save()
+
+        response = self.post(
+            "newsletter-mailboxes-update",
+            form_data(password="", mailbox_id=str(doc.pk), folder="Archive"),
+        )
+
+        data = json.loads(response.content)
+        self.assertEqual(data["code"], -1)
+        self.assertIn("decrypt", data["message"].lower())
+
     def test_idor_another_user_cannot_see_or_change_mailboxes(self):
         doc = self.make_mailbox_doc()
         self.client.force_login(self.other_user)
@@ -216,6 +304,9 @@ class Test_Endpoints(MailboxFixture, TestCase):
     def test_add_and_test_are_rate_limited_per_user(self):
         self.assertEqual(ratelimit_newsletter_mailbox().requests, 10)
         self.assertEqual(ratelimit_newsletter_mailbox().minutes, 60)
+        # add, test and update all carry the per-user limiter.
+        for view in (add_mailbox, test_mailbox, update_mailbox):
+            self.assertEqual(view.ratelimit.requests, 10)
         request = MagicMock()
         request.user = MagicMock(pk=123)
         key = ratelimit_newsletter_mailbox().key_extra(request)

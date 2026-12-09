@@ -336,6 +336,7 @@ def add_mailbox(request):
 
 @ajax_login_required
 @require_http_methods(["POST"])
+@ratelimit_newsletter_mailbox()
 @json_functions.json_view
 def update_mailbox(request):
     _require_feature()
@@ -348,28 +349,46 @@ def update_mailbox(request):
     except MailboxConfigError as e:
         return {"code": -1, "message": str(e)}
 
-    connection_changed = (
+    # The destination (host/port/security/username) is separate from the folder: changing it
+    # would hand the stored password to a new server, so it requires the password to be
+    # re-entered. apps/newsletters/views.py
+    destination_changed = (
         fields["host"] != mailbox.host
         or fields["port"] != mailbox.port
         or fields["security"] != mailbox.security
         or fields["username"] != mailbox.username
-        or fields["folder"] != mailbox.folder
     )
+    folder_changed = fields["folder"] != mailbox.folder
 
     password_provided = password is not None
-    if not password_provided:
-        # A blank password keeps the stored one. apps/newsletters/views.py
+    if destination_changed and not password_provided:
+        return {
+            "code": -1,
+            "message": gettext("Enter your password to change the server."),
+        }
+
+    test_password = None
+    if password_provided:
+        test_password = password
+    elif folder_changed:
+        # Reuse the stored password to open the new folder on the same server.
         if not encryption_available():
             return {
                 "code": -1,
                 "message": gettext("Mailbox encryption is not configured on this server."),
             }
-        from apps.newsletters.mailboxes import decrypt_password
+        from apps.newsletters.mailboxes import NewsletterCryptoError, decrypt_password
 
-        password = decrypt_password(mailbox.password_encrypted)
+        try:
+            test_password = decrypt_password(mailbox.password_encrypted)
+        except NewsletterCryptoError:
+            return {
+                "code": -1,
+                "message": gettext("This mailbox's password can't be decrypted. Re-enter it to keep the change."),
+            }
 
-    if connection_changed or password_provided:
-        ok, error = test_mailbox_connection(_poller_dict(fields, password, request.user.username))
+    if destination_changed or folder_changed or password_provided:
+        ok, error = test_mailbox_connection(_poller_dict(fields, test_password, request.user.username))
         if not ok:
             return {"code": -1, "message": gettext("Could not connect: %(error)s") % {"error": error}}
 
