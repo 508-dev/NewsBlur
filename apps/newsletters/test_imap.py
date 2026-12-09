@@ -4,6 +4,7 @@ import email
 import email.policy
 import imaplib
 import json
+import ssl
 from email.message import EmailMessage
 from unittest.mock import MagicMock, patch
 
@@ -118,8 +119,9 @@ class FakeIMAP:
         if self.raise_on_login is not None:
             raise self.raise_on_login
 
-    def starttls(self):
+    def starttls(self, ssl_context=None):
         self.starttls_called = True
+        self.starttls_ssl_context = ssl_context
         return ("OK", [])
 
     def response(self, code):
@@ -433,6 +435,39 @@ class Test_IMAPPolling(IMAPFixture, TestCase):
         self.assertTrue(fake.starttls_called)
         self.assertEqual(fake.login_args, [("newsletters@example.com", "super-secret-password")])
         self.assertEqual(self.story_count(), 1)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_ssl_uses_a_verifying_context(self, mock_ssl):
+        fake = FakeIMAP({1: build_raw(message_id="%s-sslctx@example.com" % self.guid_prefix)})
+        mock_ssl.return_value = fake
+
+        self.poll()
+
+        context = mock_ssl.call_args.kwargs["ssl_context"]
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4")
+    def test_starttls_uses_a_verifying_context(self, mock_imap4):
+        fake = FakeIMAP({1: build_raw(message_id="%s-starttlsctx@example.com" % self.guid_prefix)})
+        mock_imap4.return_value = fake
+
+        self.poll(self.make_mailbox(ssl=False, starttls=True))
+
+        context = fake.starttls_ssl_context
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+
+    @patch("apps.newsletters.imap.ssl.create_default_context")
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_ca_file_is_honoured(self, mock_ssl, mock_create_default_context):
+        fake = FakeIMAP({1: build_raw(message_id="%s-cafile@example.com" % self.guid_prefix)})
+        mock_ssl.return_value = fake
+        mock_create_default_context.return_value = MagicMock()
+
+        self.poll(self.make_mailbox(ca_file="/etc/ssl/private-ca.pem"))
+
+        mock_create_default_context.assert_called_once_with(cafile="/etc/ssl/private-ca.pem")
 
     @patch("apps.newsletters.imap.imaplib.IMAP4")
     @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")

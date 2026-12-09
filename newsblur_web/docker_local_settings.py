@@ -276,13 +276,16 @@ MAILGUN_SERVER_NAME = "newsblur.com"
 #   port (default 993), ssl (default True, implicit TLS), starttls (default False),
 #   folder (default "INBOX"), address (optional, shown in the UI), mark_seen (default False),
 #   backfill_days (default 7) are optional.
-#   Transport is secure by default: use ssl=True (or ssl=False with starttls=True). A cleartext
-#   connection is refused unless insecure=True, which is only for local test servers.
+#   Transport is secure by default: use ssl=True (or ssl=False with starttls=True). The server
+#   certificate is verified against the system CA store (hostname included); set ca_file to a
+#   private CA bundle if the server's CA is not in the store. A cleartext connection is refused
+#   unless insecure=True, which is only for local test servers.
 # NEWSLETTER_IMAP_MAILBOXES = [{
 #     "host": "imap.example.com",
 #     "port": 993,
 #     "ssl": True,
 #     # "starttls": True,   # use this instead of ssl for an implicit-TLS-less server
+#     # "ca_file": "/etc/ssl/private-ca.pem",   # for a server signed by a private CA
 #     "username": "newsletters@example.com",
 #     "password": "an-app-password",
 #     "folder": "INBOX",
