@@ -269,17 +269,20 @@ MAILGUN_SERVER_NAME = "newsblur.com"
 # The domains a forwarding address may use, first one displayed in the web modal:
 # NEWSLETTER_EMAIL_DOMAINS = ["newsletters.newsblur.com", "improvmx.newsblur.com"]
 #
-# Mailboxes to poll, one dict each (empty list = feature off). The password is an
-# app password, never a personal credential. The mailbox is opened read-only and
-# messages are fetched with BODY.PEEK[]; only mark_seen=True writes the \Seen flag.
+# Mailboxes to poll, one dict each (empty list = feature off). The password can be the
+# dedicated mailbox's own password or an app password. Messages are fetched with BODY.PEEK[];
+# only mark_seen=True writes the \Seen flag after a message is ingested.
 #   host, username, password, user (NewsBlur username) are required.
-#   port (default 993), ssl (default True), folder (default "INBOX"),
-#   address (optional, shown in the UI), mark_seen (default False),
+#   port (default 993), ssl (default True, implicit TLS), starttls (default False),
+#   folder (default "INBOX"), address (optional, shown in the UI), mark_seen (default False),
 #   backfill_days (default 7) are optional.
+#   Transport is secure by default: use ssl=True (or ssl=False with starttls=True). A cleartext
+#   connection is refused unless insecure=True, which is only for local test servers.
 # NEWSLETTER_IMAP_MAILBOXES = [{
 #     "host": "imap.example.com",
 #     "port": 993,
 #     "ssl": True,
+#     # "starttls": True,   # use this instead of ssl for an implicit-TLS-less server
 #     "username": "newsletters@example.com",
 #     "password": "an-app-password",
 #     "folder": "INBOX",
@@ -287,6 +290,7 @@ MAILGUN_SERVER_NAME = "newsblur.com"
 #     "address": "newsletters@example.com",
 #     "mark_seen": False,
 #     "backfill_days": 7,
+#     # "insecure": True,   # only for a local test server with no TLS
 # }]
 #
 # How often (seconds) the beat task polls the mailboxes above:

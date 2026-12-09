@@ -11,6 +11,7 @@ from django.test import TestCase, override_settings
 
 from apps.newsletters.imap import (
     MNewsletterIMAPState,
+    _quote_folder,
     message_to_params,
     poll_mailbox,
     poll_newsletter_mailboxes,
@@ -96,20 +97,43 @@ class FakeIMAP:
         self.stored_seen = []
         self.searches = []
         self.selected = []
+        self.status_calls = []
         self.login_args = []
         self.logged_out = False
         self.raise_on_login = None
+        self.starttls_called = False
+        self.readonly = None
+        # Whether response("UIDVALIDITY") surfaces the value, as a real server's SELECT/EXAMINE
+        # untagged response does. False forces the STATUS fallback path.
+        self.respond_uidvalidity = True
+        # When True, STORE on a read-only (EXAMINE) mailbox returns NO, like a real server.
+        self.reject_store_readonly = True
+        # When True, STORE always returns NO, to exercise the failure logging path.
+        self.store_returns_no = False
+        # UIDs whose FETCH (RFC822.SIZE or BODY.PEEK[]) raises, simulating a connection error.
+        self.fail_fetch_uids = set()
 
     def login(self, username, password):
         self.login_args.append((username, password))
         if self.raise_on_login is not None:
             raise self.raise_on_login
 
+    def starttls(self):
+        self.starttls_called = True
+        return ("OK", [])
+
+    def response(self, code):
+        if code.upper() == "UIDVALIDITY" and self.respond_uidvalidity:
+            return [str(self.uidvalidity).encode()]
+        return [None]
+
     def select(self, folder, readonly=False):
         self.selected.append((folder, readonly))
+        self.readonly = readonly
         return ("OK", [b"1"])
 
     def status(self, folder, *args):
+        self.status_calls.append(folder)
         return ("OK", [('"%s" (UIDVALIDITY %d)' % (folder, self.uidvalidity)).encode()])
 
     def uid(self, command, *args):
@@ -119,6 +143,8 @@ class FakeIMAP:
         if command == "FETCH":
             return self._fetch(*args)
         if command == "STORE":
+            if (self.reject_store_readonly and self.readonly) or self.store_returns_no:
+                return ("NO", [b"STORE not allowed"])
             self.stored_seen.append(args[0])
             return ("OK", [b""])
         return ("OK", [b""])
@@ -137,6 +163,8 @@ class FakeIMAP:
     def _fetch(self, *args):
         uid = int(args[0])
         what = args[1]
+        if uid in self.fail_fetch_uids:
+            raise imaplib.IMAP4.error("simulated fetch failure")
         raw = self.messages[uid]
         if what == "(RFC822.SIZE)":
             return ("OK", [b"%d (UID %d RFC822.SIZE %d)" % (uid, uid, len(raw))])
@@ -235,7 +263,7 @@ class Test_IMAPPolling(IMAPFixture, TestCase):
 
         self.poll()
 
-        self.assertEqual(fake.selected, [("INBOX", True)])
+        self.assertEqual(fake.selected, [('"INBOX"', True)])
         self.assertEqual(fake.stored_seen, [])
         self.assertEqual(self.story_count(), 1)
 
@@ -256,6 +284,8 @@ class Test_IMAPPolling(IMAPFixture, TestCase):
         with patch.object(EmailNewsletter, "receive_newsletter", flaky_receive):
             self.poll(self.make_mailbox(mark_seen=True))
 
+        # mark_seen opens the mailbox read-write (SELECT), so STORE is accepted.
+        self.assertEqual(fake.selected, [('"INBOX"', False)])
         # Only the successfully ingested message is marked seen.
         self.assertEqual(fake.stored_seen, ["2"])
         self.assertEqual(self.story_count(), 1)
@@ -364,6 +394,143 @@ class Test_IMAPPolling(IMAPFixture, TestCase):
         story = MStory.objects.get(story_guid="%s-listid@example.com" % self.guid_prefix)
         self.assertEqual(story.newsletter_identity, "list-id:hipersonica.substack.com")
         self.assertEqual(story.newsletter_identity_source, "list-id")
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_store_failure_is_logged(self, mock_ssl):
+        fake = FakeIMAP({1: build_raw(message_id="%s-storefail@example.com" % self.guid_prefix)})
+        fake.store_returns_no = True
+        mock_ssl.return_value = fake
+
+        with patch("apps.newsletters.imap.logging.error") as mock_error:
+            self.poll(self.make_mailbox(mark_seen=True))
+
+        self.assertEqual(self.story_count(), 1)
+        self.assertTrue(any("mark uid 1 seen" in str(c) for c in mock_error.call_args_list))
+
+    def test_quote_folder_escapes_special_chars(self):
+        self.assertEqual(_quote_folder("INBOX"), '"INBOX"')
+        self.assertEqual(_quote_folder("My Folder"), '"My Folder"')
+        self.assertEqual(_quote_folder('say "hi"'), '"say \\"hi\\""')
+        self.assertEqual(_quote_folder("a\\b"), '"a\\\\b"')
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_folder_name_is_quoted_on_select(self, mock_ssl):
+        fake = FakeIMAP({1: build_raw(message_id="%s-folder@example.com" % self.guid_prefix)})
+        mock_ssl.return_value = fake
+
+        self.poll(self.make_mailbox(folder="[Gmail]/All Mail"))
+
+        self.assertEqual(fake.selected[0][0], '"[Gmail]/All Mail"')
+        self.assertEqual(self.story_count(), 1)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4")
+    def test_starttls_used_when_configured(self, mock_imap4):
+        fake = FakeIMAP({1: build_raw(message_id="%s-starttls@example.com" % self.guid_prefix)})
+        mock_imap4.return_value = fake
+
+        self.poll(self.make_mailbox(ssl=False, starttls=True))
+
+        self.assertTrue(fake.starttls_called)
+        self.assertEqual(fake.login_args, [("newsletters@example.com", "super-secret-password")])
+        self.assertEqual(self.story_count(), 1)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4")
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_cleartext_refused_without_insecure(self, mock_ssl, mock_imap4):
+        with patch("apps.newsletters.imap.logging.error") as mock_error:
+            self.poll(self.make_mailbox(ssl=False))
+
+        self.assertFalse(mock_imap4.called)
+        self.assertFalse(mock_ssl.called)
+        self.assertTrue(any("insecure=True" in str(c) for c in mock_error.call_args_list))
+        self.assertEqual(self.story_count(), 0)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4")
+    def test_insecure_allows_cleartext(self, mock_imap4):
+        fake = FakeIMAP({1: build_raw(message_id="%s-insecure@example.com" % self.guid_prefix)})
+        mock_imap4.return_value = fake
+
+        self.poll(self.make_mailbox(ssl=False, insecure=True))
+
+        self.assertEqual(fake.login_args, [("newsletters@example.com", "super-secret-password")])
+        self.assertEqual(self.story_count(), 1)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_fetch_failure_stops_cursor(self, mock_ssl):
+        fake = FakeIMAP({
+            1: build_raw(message_id="%s-ff-1@example.com" % self.guid_prefix),
+            2: build_raw(message_id="%s-ff-2@example.com" % self.guid_prefix),
+            3: build_raw(message_id="%s-ff-3@example.com" % self.guid_prefix),
+        })
+        fake.fail_fetch_uids = {2}
+        mock_ssl.return_value = fake
+
+        self.poll()
+
+        state = MNewsletterIMAPState.objects.get()
+        self.assertEqual(state.last_uid, 1)
+        self.assertEqual(self.story_count(), 1)
+
+        # Once the fetch succeeds, uid 2 and 3 are picked up on the next poll.
+        fake = FakeIMAP({
+            1: build_raw(message_id="%s-ff-1@example.com" % self.guid_prefix),
+            2: build_raw(message_id="%s-ff-2@example.com" % self.guid_prefix),
+            3: build_raw(message_id="%s-ff-3@example.com" % self.guid_prefix),
+        })
+        mock_ssl.return_value = fake
+        self.poll()
+
+        state = MNewsletterIMAPState.objects.get()
+        self.assertEqual(state.last_uid, 3)
+        self.assertEqual(self.story_count(), 3)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_poison_message_advances_cursor(self, mock_ssl):
+        fake = FakeIMAP({
+            1: build_raw(subject="Good1", message_id="%s-p-1@example.com" % self.guid_prefix),
+            2: build_raw(subject="Poison", message_id="%s-p-2@example.com" % self.guid_prefix),
+            3: build_raw(subject="Good3", message_id="%s-p-3@example.com" % self.guid_prefix),
+        })
+        mock_ssl.return_value = fake
+
+        real_receive = EmailNewsletter.receive_newsletter
+
+        def flaky_receive(self_instance, params, user=None):
+            if params.get("subject") == "Poison":
+                raise RuntimeError("poison")
+            return real_receive(self_instance, params, user=user)
+
+        with patch.object(EmailNewsletter, "receive_newsletter", flaky_receive):
+            self.poll()
+
+        state = MNewsletterIMAPState.objects.get()
+        self.assertEqual(state.last_uid, 3)
+        self.assertEqual(self.story_count(), 2)
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_uidvalidity_read_from_response_not_status(self, mock_ssl):
+        fake = FakeIMAP({1: build_raw(message_id="%s-uv-1@example.com" % self.guid_prefix)})
+        mock_ssl.return_value = fake
+
+        self.poll()
+
+        state = MNewsletterIMAPState.objects.get()
+        self.assertEqual(state.uidvalidity, 12345)
+        self.assertEqual(fake.status_calls, [])
+
+    @patch("apps.newsletters.imap.imaplib.IMAP4_SSL")
+    def test_uidvalidity_falls_back_to_status(self, mock_ssl):
+        fake = FakeIMAP({1: build_raw(message_id="%s-uvfb-1@example.com" % self.guid_prefix)})
+        fake.respond_uidvalidity = False
+        mock_ssl.return_value = fake
+
+        self.poll()
+
+        state = MNewsletterIMAPState.objects.get()
+        self.assertEqual(state.uidvalidity, 12345)
+        self.assertNotEqual(fake.status_calls, [])
+
+
 class Test_DefaultPath(NewsletterFixture, TestCase):
     def test_default_domains_are_today_s_two(self):
         self.assertEqual(

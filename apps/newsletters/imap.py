@@ -16,15 +16,23 @@ from an IMAP mailbox. Each mailbox is a dict in ``NEWSLETTER_IMAP_MAILBOXES``::
         "backfill_days": 7,          # optional, default 7 (first-poll lookback)
     }]
 
-The mailbox is always opened read-only and messages are fetched with ``BODY.PEEK[]``, so the
-default path never changes the mailbox. Only ``mark_seen=True`` stores the ``\\Seen`` flag,
-and only after a message is ingested successfully. Nothing is ever deleted, moved, copied or
-expunged.
+Messages are always fetched with ``BODY.PEEK[]``, which never changes flags by itself. The
+mailbox is opened read-only (EXAMINE) unless ``mark_seen=True``, which opens it read-write
+(SELECT) and stores ``\\Seen`` only after a message is ingested successfully. Nothing is ever
+deleted, moved, copied or expunged.
+
+Transport is secure by default: ``ssl=True`` (implicit TLS) or ``starttls=True``. A cleartext
+connection is refused unless the mailbox sets ``insecure=True``, which is only for local test
+servers.
 
 State is a small MongoEngine document keyed by (host, username, folder), holding UIDVALIDITY
 and the last processed UID. A UIDVALIDITY change forces a rescan of the backfill window.
 Re-polling the same message never creates a second story: the Message-ID becomes the story
 signature, which ``EmailNewsletter.receive_newsletter`` already dedups on.
+
+The cursor advances past successfully ingested and permanently skipped messages (oversized, or
+a message that fails to ingest). It stops before a message whose fetch fails, so that message
+is retried on the next poll rather than silently dropped.
 """
 
 import datetime
@@ -102,10 +110,23 @@ def _normalize_mailbox(mailbox):
     mailbox = dict(mailbox)
     mailbox.setdefault("port", DEFAULT_IMAP_PORT)
     mailbox.setdefault("ssl", True)
+    mailbox.setdefault("starttls", False)
+    mailbox.setdefault("insecure", False)
     mailbox.setdefault("folder", DEFAULT_IMAP_FOLDER)
     mailbox.setdefault("mark_seen", False)
     mailbox.setdefault("backfill_days", DEFAULT_IMAP_BACKFILL_DAYS)
     return mailbox
+
+
+def _quote_folder(folder):
+    """Quote a mailbox name as an IMAP quoted string, escaping backslash and double quote.
+
+    imaplib sends ``select``/``status`` arguments raw, so a folder with a space or a reserved
+    character would otherwise be mis-parsed by the server. Non-ASCII names (modified UTF-7)
+    are not handled; pass the encoded name explicitly if you need one. apps/newsletters/imap.py
+    """
+    escaped = str(folder).replace("\\", "\\\\").replace('"', '\\"')
+    return '"%s"' % escaped
 
 
 def _max_message_bytes():
@@ -174,15 +195,29 @@ def _connect(mailbox):
     port = int(mailbox.get("port", DEFAULT_IMAP_PORT))
     if mailbox.get("ssl", True):
         connection = imaplib.IMAP4_SSL(host, port)
-    else:
+    elif mailbox.get("starttls", False):
         connection = imaplib.IMAP4(host, port)
+        connection.starttls()
+    elif mailbox.get("insecure", False):
+        connection = imaplib.IMAP4(host, port)
+    else:
+        # A dedicated mailbox may log in with its regular password, so it must never travel
+        # in cleartext. apps/newsletters/imap.py
+        raise ValueError(
+            "IMAP mailbox %s has ssl=False and starttls=False; set ssl or starttls, or set "
+            "insecure=True only for a local test server" % mailbox_label(mailbox)
+        )
     connection.login(mailbox.get("username"), mailbox.get("password"))
     return connection
 
 
 def _poll_connected(connection, mailbox, user, dry_run=False):
     folder = mailbox.get("folder", DEFAULT_IMAP_FOLDER)
-    typ, _ = connection.select(folder, readonly=True)
+    mark_seen = bool(mailbox.get("mark_seen", False))
+    # EXAMINE (read-only) unless mark_seen is on, which needs SELECT (read-write) so UID STORE
+    # is accepted by the server. dry_run never writes either. apps/newsletters/imap.py
+    readonly = (not mark_seen) or dry_run
+    typ, _ = connection.select(_quote_folder(folder), readonly=readonly)
     if typ != "OK":
         logging.error(
             " ---> IMAP mailbox %s could not open folder %s" % (mailbox_label(mailbox), folder)
@@ -205,18 +240,36 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
         if last_uid is not None and uid <= last_uid:
             continue
 
-        size = _fetch_size(connection, uid)
+        try:
+            size = _fetch_size(connection, uid)
+        except Exception as e:  # noqa: BLE001 - a connection error must retry next poll
+            logging.error(
+                " ---> IMAP mailbox %s: could not read size for uid %s (%s); stopping, will retry"
+                % (mailbox_label(mailbox), uid, e)
+            )
+            break
         if size is not None and size > max_bytes:
             logging.debug(
-                " ---> IMAP mailbox %s: skipping message uid %s (%s bytes > %s)"
+                " ---> IMAP mailbox %s: skipping oversized message uid %s (%s bytes > %s)"
                 % (mailbox_label(mailbox), uid, size, max_bytes)
             )
+            new_last_uid = uid
             continue
 
-        raw = _fetch_raw(connection, uid)
+        try:
+            raw = _fetch_raw(connection, uid)
+        except Exception as e:  # noqa: BLE001 - a connection error must retry next poll
+            logging.error(
+                " ---> IMAP mailbox %s: could not fetch uid %s (%s); stopping, will retry"
+                % (mailbox_label(mailbox), uid, e)
+            )
+            break
         if raw is None:
-            logging.debug(" ---> IMAP mailbox %s: could not fetch uid %s" % (mailbox_label(mailbox), uid))
-            continue
+            logging.debug(
+                " ---> IMAP mailbox %s: could not fetch uid %s; stopping, will retry"
+                % (mailbox_label(mailbox), uid)
+            )
+            break
 
         try:
             message = email.message_from_bytes(raw, policy=email.policy.default)
@@ -235,12 +288,21 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
                 continue
 
             story = EmailNewsletter().receive_newsletter(params, user=user)
-            if mailbox.get("mark_seen", False) and story is not None:
-                connection.uid("STORE", str(uid), "+FLAGS", "\\Seen")
-        except Exception as e:  # noqa: BLE001 - one bad message must not stop the rest
+            if mark_seen and story is not None:
+                # imaplib's uid() does not wrap flags like store() does, so pass the flag list
+                # parenthesized. apps/newsletters/imap.py
+                typ, data = connection.uid("STORE", str(uid), "+FLAGS", "(\\Seen)")
+                if typ != "OK":
+                    logging.error(
+                        " ---> IMAP mailbox %s: could not mark uid %s seen: %s"
+                        % (mailbox_label(mailbox), uid, data)
+                    )
+        except Exception as e:  # noqa: BLE001 - a poison message is skipped, not retried forever
             logging.error(
-                " ---> IMAP mailbox %s: failed to ingest uid %s: %s" % (mailbox_label(mailbox), uid, e)
+                " ---> IMAP mailbox %s: failed to ingest uid %s, skipping: %s"
+                % (mailbox_label(mailbox), uid, e)
             )
+            new_last_uid = uid
             continue
 
         new_last_uid = uid
@@ -250,7 +312,23 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
 
 
 def _uidvalidity(connection, folder):
-    typ, data = connection.status(folder, "(UIDVALIDITY)")
+    # RFC 3501: read UIDVALIDITY from the SELECT/EXAMINE untagged response, not STATUS on the
+    # selected mailbox (which it says SHOULD NOT be done). STATUS is only a fallback for
+    # servers that don't surface the response code. apps/newsletters/imap.py
+    try:
+        response = connection.response("UIDVALIDITY")
+    except (AttributeError, KeyError, TypeError):
+        response = None
+    if response is not None:
+        # imaplib returns (code, data) with data a list of values, e.g. (b"UIDVALIDITY", [b"1"]).
+        values = response[1] if isinstance(response, tuple) and len(response) >= 2 else response
+        if values:
+            value = values[0] if isinstance(values, (list, tuple)) else values
+            uidvalidity = _parse_uidvalidity(value)
+            if uidvalidity is not None:
+                return uidvalidity
+
+    typ, data = connection.status(_quote_folder(folder), "(UIDVALIDITY)")
     if typ != "OK" or not data:
         return None
     text = " ".join(_decode(item) for item in data)
@@ -258,6 +336,15 @@ def _uidvalidity(connection, folder):
     if match:
         return int(match.group(1))
     return None
+
+
+def _parse_uidvalidity(value):
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", errors="replace")
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _search_uids(connection, mailbox, last_uid):
