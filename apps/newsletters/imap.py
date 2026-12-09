@@ -51,9 +51,21 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from mongoengine.queryset import NotUniqueError
 
+from apps.newsletters.encoding import fix_newsletter_encoding
+from apps.newsletters.mailboxes import (
+    NewsletterCryptoError,
+    active_mailboxes,
+    allow_private_hosts,
+    encryption_available,
+    feature_enabled,
+    poller_dict_for,
+    record_status,
+    sanitize_error,
+    timeout_seconds,
+)
 from apps.newsletters.models import EmailNewsletter, newsletter_email_domain
-from apps.newsletters.views import fix_newsletter_encoding
 from utils import log as logging
+from utils.url_safety import UnsafeUrlError, validate_public_host
 
 DEFAULT_IMAP_PORT = 993
 DEFAULT_IMAP_FOLDER = "INBOX"
@@ -93,6 +105,24 @@ def imap_address_for_user(user):
         if mailbox.get("user") == user.username:
             return mailbox.get("address") or ""
     return ""
+
+
+def settings_mailboxes_for_user(user):
+    """The settings-configured mailboxes mapped to a user, for the read-only UI list."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return []
+    result = []
+    for mailbox in imap_mailboxes():
+        if mailbox.get("user") == user.username:
+            result.append(
+                {
+                    "host": mailbox.get("host", ""),
+                    "folder": mailbox.get("folder", "INBOX"),
+                    "address": mailbox.get("address") or "",
+                    "mark_seen": bool(mailbox.get("mark_seen", False)),
+                }
+            )
+    return result
 
 
 def mailbox_label(mailbox):
@@ -136,10 +166,10 @@ def _max_message_bytes():
 
 
 def poll_newsletter_mailboxes(mailbox_filter=None, dry_run=False):
-    """Poll every configured mailbox, or just the one matching ``user@host``.
+    """Poll the settings mailboxes plus every active user-managed mailbox.
 
-    A per-mailbox error is logged and the next mailbox still runs. Returns the number of
-    mailboxes polled. apps/newsletters/imap.py
+    A per-mailbox error is logged (and recorded on the mailbox document) and the next mailbox
+    still runs. Returns the number of mailboxes polled. apps/newsletters/imap.py
     """
     polled = 0
     for raw in imap_mailboxes():
@@ -151,19 +181,44 @@ def poll_newsletter_mailboxes(mailbox_filter=None, dry_run=False):
             poll_mailbox(mailbox, dry_run=dry_run)
         except Exception as e:  # noqa: BLE001 - one bad mailbox must not stop the rest
             logging.error(" ---> IMAP poll failed for %s: %s" % (mailbox_label(mailbox), e))
+
+    if feature_enabled():
+        if not encryption_available():
+            logging.error(
+                " ---> Skipping user-managed IMAP mailboxes: NEWSLETTER_IMAP_ENCRYPTION_KEY is not configured"
+            )
+        else:
+            for doc in active_mailboxes():
+                try:
+                    user = User.objects.get(pk=doc.user_id)
+                except User.DoesNotExist:
+                    logging.error(
+                        " ---> IMAP mailbox for user %s has no NewsBlur user, skipping" % doc.user_id
+                    )
+                    continue
+                try:
+                    mailbox = poller_dict_for(doc, user)
+                except NewsletterCryptoError as e:
+                    logging.error(" ---> IMAP mailbox %s cannot be decrypted: %s" % (doc.host, e))
+                    record_status(doc, error=str(e))
+                    continue
+                mailbox["user_mailbox"] = True
+                polled += 1
+                new_count, error = poll_mailbox(mailbox, dry_run=dry_run)
+                record_status(doc, error=error, new_count=new_count)
     return polled
 
 
 def poll_mailbox(mailbox, dry_run=False):
-    """Poll one mailbox under a Redis lock, so overlapping polls never double-ingest."""
+    """Poll one mailbox under a Redis lock. Returns (new_count, error), one of which is set."""
     key = mailbox_key(mailbox)
     r = redis.Redis(connection_pool=settings.REDIS_STORY_HASH_POOL)
     lock = r.lock("newsletter_imap:%s" % key, timeout=10 * 60, blocking_timeout=0)
     if not lock.acquire(blocking=False):
         logging.debug(" ---> IMAP mailbox %s is already being polled, skipping" % mailbox_label(mailbox))
-        return
+        return (0, None)
     try:
-        _poll_mailbox(mailbox, dry_run=dry_run)
+        return _poll_mailbox(mailbox, dry_run=dry_run)
     finally:
         try:
             lock.release()
@@ -174,17 +229,21 @@ def poll_mailbox(mailbox, dry_run=False):
 def _poll_mailbox(mailbox, dry_run=False):
     user = User.objects.filter(username=mailbox.get("user")).first()
     if user is None:
+        message = "no NewsBlur user"
         logging.error(" ---> IMAP mailbox %s has no NewsBlur user, skipping" % mailbox_label(mailbox))
-        return
+        return (0, message)
 
     try:
         connection = _connect(mailbox)
     except Exception as e:  # noqa: BLE001 - connection/auth errors are logged without the password
         logging.error(" ---> IMAP error connecting to %s: %s" % (mailbox_label(mailbox), e))
-        return
+        return (0, str(e))
 
     try:
-        _poll_connected(connection, mailbox, user, dry_run=dry_run)
+        return (_poll_connected(connection, mailbox, user, dry_run=dry_run), None)
+    except Exception as e:  # noqa: BLE001 - a poll error is reported, not raised to the caller
+        logging.error(" ---> IMAP poll error for %s: %s" % (mailbox_label(mailbox), e))
+        return (0, str(e))
     finally:
         try:
             connection.logout()
@@ -195,13 +254,15 @@ def _poll_mailbox(mailbox, dry_run=False):
 def _connect(mailbox):
     host = mailbox.get("host")
     port = int(mailbox.get("port", DEFAULT_IMAP_PORT))
+    timeout = timeout_seconds()
+    _assert_public_host(mailbox)
     if mailbox.get("ssl", True):
-        connection = imaplib.IMAP4_SSL(host, port, ssl_context=_ssl_context(mailbox))
+        connection = imaplib.IMAP4_SSL(host, port, ssl_context=_ssl_context(mailbox), timeout=timeout)
     elif mailbox.get("starttls", False):
-        connection = imaplib.IMAP4(host, port)
+        connection = imaplib.IMAP4(host, port, timeout=timeout)
         connection.starttls(ssl_context=_ssl_context(mailbox))
     elif mailbox.get("insecure", False):
-        connection = imaplib.IMAP4(host, port)
+        connection = imaplib.IMAP4(host, port, timeout=timeout)
     else:
         # A dedicated mailbox may log in with its regular password, so it must never travel
         # in cleartext. apps/newsletters/imap.py
@@ -211,6 +272,23 @@ def _connect(mailbox):
         )
     connection.login(mailbox.get("username"), mailbox.get("password"))
     return connection
+
+
+def _assert_public_host(mailbox):
+    """Re-check a user-managed mailbox's host right before connecting (DNS rebinding).
+
+    Settings mailboxes are admin-configured and trusted, so they are not checked. The check
+    re-resolves the host, so a name that pointed at a public address at save time but has since
+    been rebound to a private one is refused here. apps/newsletters/imap.py
+    """
+    if not mailbox.get("user_mailbox"):
+        return
+    if allow_private_hosts():
+        return
+    try:
+        validate_public_host(mailbox.get("host"), int(mailbox.get("port", DEFAULT_IMAP_PORT)))
+    except UnsafeUrlError as e:
+        raise UnsafeUrlError("Mailbox host is not public: %s" % e)
 
 
 def _ssl_context(mailbox):
@@ -239,20 +317,21 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
         logging.error(
             " ---> IMAP mailbox %s could not open folder %s" % (mailbox_label(mailbox), folder)
         )
-        return
+        return 0
 
     uidvalidity = _uidvalidity(connection, folder)
-    state = _load_state(mailbox_key(mailbox))
+    cursor = _load_cursor(mailbox) or {}
     # On the first poll, or after a UIDVALIDITY change, rescan the backfill window instead of
     # trusting a cursor that refers to a different mailbox incarnation.
-    last_uid = state.last_uid if state and state.uidvalidity == uidvalidity else None
+    last_uid = cursor.get("last_uid") if cursor.get("uidvalidity") == uidvalidity else None
 
     uids = _search_uids(connection, mailbox, last_uid)
     if not uids:
-        return
+        return 0
 
     max_bytes = _max_message_bytes()
-    new_last_uid = state.last_uid if state else 0
+    new_last_uid = cursor.get("last_uid") or 0
+    new_count = 0
     for uid in uids:
         if last_uid is not None and uid <= last_uid:
             continue
@@ -305,15 +384,17 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
                 continue
 
             story = EmailNewsletter().receive_newsletter(params, user=user)
-            if mark_seen and story is not None:
-                # imaplib's uid() does not wrap flags like store() does, so pass the flag list
-                # parenthesized. apps/newsletters/imap.py
-                typ, data = connection.uid("STORE", str(uid), "+FLAGS", "(\\Seen)")
-                if typ != "OK":
-                    logging.error(
-                        " ---> IMAP mailbox %s: could not mark uid %s seen: %s"
-                        % (mailbox_label(mailbox), uid, data)
-                    )
+            if story is not None:
+                new_count += 1
+                if mark_seen:
+                    # imaplib's uid() does not wrap flags like store() does, so pass the flag
+                    # list parenthesized. apps/newsletters/imap.py
+                    typ, data = connection.uid("STORE", str(uid), "+FLAGS", "(\\Seen)")
+                    if typ != "OK":
+                        logging.error(
+                            " ---> IMAP mailbox %s: could not mark uid %s seen: %s"
+                            % (mailbox_label(mailbox), uid, data)
+                        )
         except Exception as e:  # noqa: BLE001 - a poison message is skipped, not retried forever
             logging.error(
                 " ---> IMAP mailbox %s: failed to ingest uid %s, skipping: %s"
@@ -325,7 +406,54 @@ def _poll_connected(connection, mailbox, user, dry_run=False):
         new_last_uid = uid
 
     if not dry_run:
-        _save_state(mailbox_key(mailbox), uidvalidity, new_last_uid)
+        _save_cursor(mailbox, uidvalidity, new_last_uid)
+
+    return new_count
+
+
+def _load_cursor(mailbox):
+    """The poll cursor for a mailbox: its own document, or the shared state document."""
+    doc = mailbox.get("_mailbox_doc")
+    if doc is not None:
+        return {"uidvalidity": doc.uidvalidity, "last_uid": doc.last_uid}
+    state = _load_state(mailbox_key(mailbox))
+    if state:
+        return {"uidvalidity": state.uidvalidity, "last_uid": state.last_uid}
+    return None
+
+
+def _save_cursor(mailbox, uidvalidity, last_uid):
+    doc = mailbox.get("_mailbox_doc")
+    if doc is not None:
+        doc.uidvalidity = uidvalidity
+        doc.last_uid = last_uid
+        doc.save()
+    else:
+        _save_state(mailbox_key(mailbox), uidvalidity, last_uid)
+
+
+def test_mailbox_connection(mailbox):
+    """Connect, log in and open the folder, for the UI's "test connection" action.
+
+    Returns (ok, error). The error is sanitized so it never carries the password or a private
+    address. apps/newsletters/imap.py
+    """
+    try:
+        connection = _connect(mailbox)
+    except Exception as e:  # noqa: BLE001 - reported to the caller, never raised
+        return (False, sanitize_error(str(e), mailbox.get("password")))
+    try:
+        typ, _ = connection.select(_quote_folder(mailbox.get("folder", DEFAULT_IMAP_FOLDER)), readonly=True)
+        if typ != "OK":
+            return (False, "Could not open that folder.")
+        return (True, None)
+    except Exception as e:  # noqa: BLE001 - reported to the caller, never raised
+        return (False, sanitize_error(str(e), mailbox.get("password")))
+    finally:
+        try:
+            connection.logout()
+        except Exception:  # noqa: BLE001 - the server may already be gone
+            pass
 
 
 def _uidvalidity(connection, folder):
