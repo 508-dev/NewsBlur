@@ -362,6 +362,40 @@ def settings_value(name):
 
 
 @register.simple_tag
+def newsletter_email_domain():
+    """The forwarding domain shown in the newsletters modal: the first NEWSLETTER_EMAIL_DOMAINS
+    entry (default "newsletters.newsblur.com"). Lazy import avoids a cycle during app loading."""
+    from apps.newsletters.models import newsletter_email_domain as domain
+
+    return domain()
+
+
+@register.simple_tag
+def newsletter_imap_address(user):
+    """The configured IMAP mailbox address for a user, or "" when none is configured. Used by the
+    newsletters modal to show the mailbox address instead of the forwarding address."""
+    from apps.newsletters.imap import imap_address_for_user
+
+    return imap_address_for_user(user)
+
+
+@register.simple_tag
+def newsletter_imap_mailboxes_enabled():
+    """Whether the user-managed mailbox feature is on (NEWSLETTER_IMAP_USER_MAILBOXES)."""
+    from apps.newsletters.mailboxes import feature_enabled
+
+    return "true" if feature_enabled() else "false"
+
+
+@register.simple_tag
+def newsletter_imap_settings_mailboxes(user):
+    """The settings-configured mailboxes mapped to a user, as a JSON list for the modal."""
+    from apps.newsletters.imap import settings_mailboxes_for_user
+
+    return json.dumps(settings_mailboxes_for_user(user))
+
+
+@register.simple_tag
 def organize_prompt_percent():
     """Today's share of readers, 0 to 100, that the growth prompt inviting them into Reorganize with
     AI reaches, as a bare number for NEWSBLUR.Globals in templates/base.html

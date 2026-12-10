@@ -659,6 +659,7 @@ CELERY_IMPORTS = (
     "apps.archive_assistant.tasks",
     "apps.briefing.tasks",
     "apps.clustering.tasks",
+    "apps.newsletters.tasks",
 )
 CELERY_TASK_IGNORE_RESULT = True
 CELERY_TASK_ACKS_LATE = True  # Retry if task fails
@@ -808,6 +809,14 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": datetime.timedelta(hours=24),
         "options": {"queue": "cron_queue"},
     },
+    # Polls configured IMAP mailboxes for self-hosted email newsletters. The interval is
+    # NEWSLETTER_IMAP_POLL_SECONDS (default 300, rebuilt below once local settings load) and
+    # the task no-ops when NEWSLETTER_IMAP_MAILBOXES is empty. apps/newsletters/tasks.py
+    "poll-newsletter-mailboxes": {
+        "task": "poll-newsletter-mailboxes",
+        "schedule": datetime.timedelta(seconds=300),
+        "options": {"queue": "cron_queue"},
+    },
 }
 
 # Beat tasks that should also run in worktrees during development.
@@ -817,6 +826,7 @@ CELERY_BEAT_SCHEDULE = {
 # Entries can be removed once a feature is stable and no longer needs worktree testing.
 CELERY_WORKTREE_BEAT_TASKS = {
     "generate-briefings",
+    "poll-newsletter-mailboxes",
 }
 
 if NEWSBLUR_WORKTREE:
@@ -923,6 +933,15 @@ try:
     from newsblur_web.local_settings import *
 except ModuleNotFoundError:
     pass
+
+# settings.py: the newsletter IMAP poll interval defaults to 300 seconds and is read from
+# NEWSLETTER_IMAP_POLL_SECONDS, documented in docker_local_settings.py. CELERY_BEAT_SCHEDULE
+# is defined above, before the local settings imports, so rebuild the interval here to honor
+# an override. In worktrees the task may have been filtered out of the schedule above.
+if "poll-newsletter-mailboxes" in CELERY_BEAT_SCHEDULE:
+    CELERY_BEAT_SCHEDULE["poll-newsletter-mailboxes"]["schedule"] = datetime.timedelta(
+        seconds=globals().get("NEWSLETTER_IMAP_POLL_SECONDS", 300)
+    )
 
 started_task_or_app = False
 try:
