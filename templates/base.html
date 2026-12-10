@@ -64,6 +64,10 @@
       'archive_feed_limit'      : {% firstof user_profile.archive_feed_limit 4096 %},
       'pro_feed_limit'          : {% firstof user_profile.pro_feed_limit 10000 %},
       'secret_token'            : "{{ user_profile.secret_token }}",
+      'newsletter_email_domain' : "{% newsletter_email_domain %}",
+      'newsletter_imap_address' : "{% newsletter_imap_address user %}",
+      'newsletter_imap_mailboxes_enabled' : {% newsletter_imap_mailboxes_enabled %},
+      'newsletter_imap_settings_mailboxes' : {% newsletter_imap_settings_mailboxes user %},
       'username'                : "{{ user.username|safe }}",
       {% if user.pk %}'user_id'                 : {{ user.pk }},{% endif %}
       'email'                   : "{{ user.email|safe }}",

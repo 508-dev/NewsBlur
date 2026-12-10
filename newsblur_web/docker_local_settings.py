@@ -261,6 +261,71 @@ if len(logging._handlerList) < 1:
 MAILGUN_ACCESS_KEY = "key-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 MAILGUN_SERVER_NAME = "newsblur.com"
 
+# --- Self-hosted email newsletters (IMAP polling) ---------------------------
+# A self-hosted NewsBlur has no public webhook, so newsletters can be pulled from
+# an IMAP mailbox instead of POSTed to /newsletters/receive. Leave all of these
+# commented out to keep today's behaviour (webhook-only, @newsletters.newsblur.com).
+#
+# The domains a forwarding address may use, first one displayed in the web modal:
+# NEWSLETTER_EMAIL_DOMAINS = ["newsletters.newsblur.com", "improvmx.newsblur.com"]
+#
+# Mailboxes to poll, one dict each (empty list = feature off). The password can be the
+# dedicated mailbox's own password or an app password. Messages are fetched with BODY.PEEK[];
+# only mark_seen=True writes the \Seen flag after a message is ingested.
+#   host, username, password, user (NewsBlur username) are required.
+#   port (default 993), ssl (default True, implicit TLS), starttls (default False),
+#   folder (default "INBOX"), address (optional, shown in the UI), mark_seen (default False),
+#   backfill_days (default 7) are optional.
+#   Transport is secure by default: use ssl=True (or ssl=False with starttls=True). The server
+#   certificate is verified against the system CA store (hostname included); set ca_file to a
+#   private CA bundle if the server's CA is not in the store. A cleartext connection is refused
+#   unless insecure=True, which is only for local test servers.
+# NEWSLETTER_IMAP_MAILBOXES = [{
+#     "host": "imap.example.com",
+#     "port": 993,
+#     "ssl": True,
+#     # "starttls": True,   # use this instead of ssl for an implicit-TLS-less server
+#     # "ca_file": "/etc/ssl/private-ca.pem",   # for a server signed by a private CA
+#     "username": "newsletters@example.com",
+#     "password": "an-app-password",
+#     "folder": "INBOX",
+#     "user": "your-username",
+#     "address": "newsletters@example.com",
+#     "mark_seen": False,
+#     "backfill_days": 7,
+#     # "insecure": True,   # only for a local test server with no TLS
+# }]
+#
+# How often (seconds) the beat task polls the mailboxes above:
+# NEWSLETTER_IMAP_POLL_SECONDS = 300
+#
+# Messages larger than this (bytes) are skipped without being fetched:
+# NEWSLETTER_IMAP_MAX_MESSAGE_BYTES = 25 * 1024 * 1024
+#
+# Socket timeout (seconds) for every IMAP connection, settings mailboxes included:
+# NEWSLETTER_IMAP_TIMEOUT_SECONDS = 30
+#
+# --- User-managed mailboxes (self-service in the Newsletters dialog) -------------
+# Turn on the UI and the endpoints. When off, the endpoints 404 and the UI section is hidden.
+# NEWSLETTER_IMAP_USER_MAILBOXES = True
+#
+# The Fernet key used to encrypt stored mailbox passwords, or a list of keys for rotation
+# (the first one encrypts). Generate one with:
+#   python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# If the feature is on but this is missing, adding a mailbox is refused and the poller skips
+# DB mailboxes.
+# NEWSLETTER_IMAP_ENCRYPTION_KEY = "put-a-fernet-key-here"
+#
+# Ports users may enter, and the per-user mailbox cap:
+# NEWSLETTER_IMAP_ALLOWED_PORTS = [993, 143]
+# NEWSLETTER_IMAP_MAX_MAILBOXES_PER_USER = 5
+#
+# Let users enter LAN or private IMAP hosts (single-user self-hosters only):
+# NEWSLETTER_IMAP_ALLOW_PRIVATE_HOSTS = True
+#
+# A global private-CA bundle for every mailbox; a per-mailbox ca_file in settings wins:
+# NEWSLETTER_IMAP_CA_FILE = "/etc/ssl/private-ca.pem"
+
 DO_TOKEN_LOG = "0000000000000000000000000000000000000000000000000000000000000000"
 DO_TOKEN_FABRIC = "0000000000000000000000000000000000000000000000000000000000000000"
 
