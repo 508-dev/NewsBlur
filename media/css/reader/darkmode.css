@@ -300,10 +300,6 @@ body.NB-dark .NB-modal-submit-button:is(:disabled, .NB-disabled):hover {
     color: #c0c0c0;
 }
 
-.NB-dark .read .NB-storytitles-title {
-    color: #797b7c;
-}
-
 .NB-dark .NB-feeds-header-user-interactions img,
 .NB-dark .NB-feeds-header-collapse-sidebar img {
     opacity: 0.9;
@@ -577,12 +573,29 @@ body.NB-dark .NB-modal-submit-button:is(:disabled, .NB-disabled):hover {
     box-shadow: 0 0 0 2px rgba(92, 137, 201, 0.2);
 }
 
-.NB-dark .NB-add-input-row .NB-add-url {
+.NB-dark .NB-add-input-row input {
     color: #D0D0D0;
 }
 
-.NB-dark .NB-add-input-row .NB-add-url::placeholder {
+.NB-dark .NB-add-input-row input::placeholder {
     color: #707070;
+}
+
+.NB-dark .NB-feed-auth-type {
+    color-scheme: dark;
+}
+
+.NB-dark .NB-private-feed-notice {
+    color: #bfcebf;
+    background: rgba(137, 173, 137, .1);
+}
+
+.NB-dark #NB-login-error {
+    color: #ff9c89;
+}
+
+.NB-dark .NB-feed-auth input::placeholder {
+    color: #C2C6CB;
 }
 
 .NB-dark .NB-add-input-row .NB-add-url-submit {
@@ -1774,17 +1787,45 @@ body.NB-dark .NB-modal select,
     border-bottom-color: #252623;
 }
 
-/* Filter popover auto-mark-read slider dark mode */
-.NB-dark .NB-filter-popover .NB-auto-mark-read-slider-container {
-    background: rgba(255, 255, 255, 0.05);
+/* Filter popover Compact Inspector dark tokens (views/feed_options_popover.js) */
+.NB-dark .NB-module-river .NB-feedbar-options .NB-feedbar-options-date {
+    color: #7eb0f5;
 }
 
-.NB-dark .NB-filter-popover .NB-auto-mark-read-slider-value {
-    color: #a0a0a0;
-}
-
-.NB-dark .NB-filter-popover .NB-auto-mark-read-slider-value b {
-    color: #7CA4D8;
+.NB-dark .NB-filter-popover {
+    --fp-bg: var(--nb-dark-surface, #222a31);
+    --fp-surface: var(--nb-dark-raised, #2b343d);
+    --fp-subtle: rgba(255, 255, 255, 0.045);
+    --fp-well: var(--nb-dark-canvas, #1c2228);
+    --fp-hover: rgba(255, 255, 255, 0.085);
+    --fp-active: var(--nb-dark-selected, #394a5b);
+    --fp-border: rgba(255, 255, 255, 0.11);
+    --fp-border-strong: rgba(255, 255, 255, 0.22);
+    --fp-rule: rgba(255, 255, 255, 0.075);
+    --fp-text: var(--nb-dark-text, #eef1f4);
+    --fp-muted: var(--nb-dark-muted, #9aa7b4);
+    --fp-faint: #788694;
+    --fp-track: rgba(255, 255, 255, 0.08);
+    --fp-thumb: #3c4855;
+    --fp-thumb-text: #ffffff;
+    --fp-thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0.5px 0 rgba(255, 255, 255, 0.08);
+    --fp-accent: #6ea3ee;
+    --fp-accent-soft: rgba(110, 163, 238, 0.18);
+    --fp-green: #7de0a8;
+    --fp-green-bg: rgba(74, 196, 126, 0.18);
+    --fp-red: #e57a7e;
+    --fp-red-bg: rgba(229, 122, 126, 0.16);
+    --fp-red-border: rgba(229, 122, 126, 0.38);
+    --fp-purple: #a78bfa;
+    --fp-purple-bg: rgba(167, 139, 250, 0.18);
+    --fp-slider-rest: rgba(255, 255, 255, 0.15);
+    --fp-slider-never-soft: rgba(167, 139, 250, 0.32);
+    --fp-archive-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.13) 0%, rgba(139, 92, 246, 0.16) 100%);
+    --fp-archive-hover: linear-gradient(135deg, rgba(99, 102, 241, 0.21) 0%, rgba(139, 92, 246, 0.24) 100%);
+    --fp-archive-border: rgba(129, 140, 248, 0.32);
+    --fp-archive-ink: #b8b5ff;
+    --fp-archive-flash-ring: rgba(139, 92, 246, 0.6);
+    color-scheme: dark;
 }
 
 /* Preferences Days of Unread dark mode */
@@ -1849,6 +1890,17 @@ body.NB-dark .NB-modal select,
 
 .NB-dark .NB-classifiers .NB-classifier.NB-classifier-dislike {
     box-shadow: 1px 1px 1px #1f1f21;
+}
+
+/* darkmode.css: An "on" Hide Text pill (reader_classifier.js make_classifier) is lighter
+   here so it stands apart from the dark theme's off pills. */
+.NB-dark .NB-classifiers .NB-classifier.NB-classifier-hidden_text.NB-classifier-like,
+.NB-dark .NB-classifiers .NB-classifier.NB-classifier-hidden_text.NB-classifier-like.NB-classifier-hover-like {
+    background-color: #777C70;
+}
+
+.NB-dark .NB-classifier-hidden-text-pro-note {
+    color: #E09A3E;
 }
 
 .NB-dark .NB-classifiers .NB-classifier label b {
@@ -2486,7 +2538,7 @@ border-bottom-color: #303739;
 
 /* Unread feed count badge */
 .NB-dark .unread_count_neutral {
-    background-color: var(--nb-dark-selected);
+    --nb-count-fill: var(--nb-dark-selected);
     color: var(--nb-dark-text);
     /* text-shadow: 0 1px 0 rgba(0, 0, 0, .3); */
 }
@@ -2498,7 +2550,8 @@ border-bottom-color: #303739;
 /* = Stories Pane = */
 /* ================ */
 
-/* Stories background for grid view and other views */
+/* darkmode.css: Stories background for story titles, grid view and other views */
+.NB-dark #story_titles,
 .NB-dark .NB-layout-grid {
     background-color: var(--nb-dark-canvas);
 }
@@ -2520,34 +2573,9 @@ border-bottom-color: #303739;
     border-top-color: var(--nb-dark-raised);
 }
 
-.NB-dark .NB-story-title:hover:not(.NB-selected),
-.NB-dark .NB-story-title:hover:not(.NB-selected) .NB-storytitles-grid-bottom {
+.NB-dark .NB-story-title:not(.read):hover:not(.NB-selected),
+.NB-dark .NB-story-title:not(.read):hover:not(.NB-selected) .NB-storytitles-grid-bottom {
     background-color: var(--nb-dark-raised);
-}
-
-.NB-dark .NB-story-title.read .NB-storytitles-author {
-    color: var(--nb-dark-muted);
-}
-
-/* darkmode.css keeps read metadata quieter than unread previews while preserving contrast. */
-.NB-dark #story_titles .NB-story-title.read .NB-storytitles-content-preview,
-.NB-dark #story_titles .NB-story-title.read .story_date {
-    color: #7f8388;
-}
-
-.NB-dark #story_titles .NB-story-title.read {
-    --nb-read-row-background: var(--nb-dark-canvas);
-    background-color: var(--nb-read-row-background);
-}
-
-.NB-dark #story_titles .NB-story-title.read .NB-storytitles-grid-bottom {
-    background-color: var(--nb-read-row-background);
-}
-
-.NB-dark #story_titles .NB-story-title.read:is(:hover, .NB-selected) {
-    --nb-read-row-background: #101c28;
-    outline: 1px solid var(--nb-dark-border);
-    outline-offset: -1px;
 }
 
 /* Feed title text */
@@ -2558,10 +2586,6 @@ border-bottom-color: #303739;
 }
 
 /* Stories title text */
-.NB-dark #story_titles .NB-story-title.read a.story_title {
-    color: var(--nb-dark-muted);
-}
-
 .NB-dark #story_titles .NB-story-title.NB-selected a.story_title,
 .NB-dark #story_titles .NB-story-title a.story_title {
     color: var(--nb-dark-text);
@@ -2732,6 +2756,12 @@ background-color: #5d8392;
 /* Strikethrough/removed text background color (red) */
 .NB-dark .NB-feed-story-content del {
     background-color: #920000;
+}
+
+/* darkmode.css: Revealed Hide Text passages use a softer red than story changes so links
+   inside them stay readable (story_detail_view.js toggle_hidden_text). */
+.NB-dark .NB-feed-story-content del.NB-hidden-text {
+    background-color: #5c2b2b;
 }
 
 /* Inserted text background color (greed) */
@@ -2976,18 +3006,54 @@ color: #fff;
     color: #c0c0c0;
 }
 
-.NB-dark .NB-sideoption-share-quote blockquote {
+/* darkmode.css: Keep straight 3px left accent bar (overrides .NB-feed-story blockquote 2px bar). */
+.NB-dark .NB-sideoption-share .NB-sideoption-share-quote blockquote {
     background: #2a2d2e;
-    border-left-color: #606060;
-    color: #b0b0b0;
+    border-left: 3px solid #6a7074;
+    border-radius: 0;
+    color: #b8bcc0;
 }
 
-.NB-dark .NB-sideoption-share-quote-remove {
-    color: #707070;
+.NB-dark .NB-sideoption-share .NB-sideoption-share-quote-remove {
+    color: #787e82;
 }
 
-.NB-dark .NB-sideoption-share-quote-remove:hover {
-    color: #c0c0c0;
+.NB-dark .NB-sideoption-share .NB-sideoption-share-quote-remove:hover {
+    color: #d0d4d8;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-trigger {
+    background: #262b2d;
+    border-color: #3a4144;
+    color: #b8c0c4;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-trigger:hover,
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-trigger.NB-active {
+    background: #303739;
+    border-color: #50585c;
+    color: #e4e8ea;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-icon {
+    background-color: #dfb742;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-count {
+    color: #8b9498;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-option {
+    background: #2c2a21;
+    border-left-color: #a98b2d;
+    color: #c8c4b2;
+}
+
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-option:hover,
+.NB-dark .NB-sideoption-share .NB-sideoption-share-highlight-option.NB-selected {
+    background: #383424;
+    border-left-color: #dfb742;
+    color: #ebe6d2;
 }
 
 .NB-dark .NB-sideoption-discover .segmented-control-item a {
@@ -3111,10 +3177,11 @@ background: #191b1c;
     color: #c0c0c0;
 }
 
-.NB-dark .NB-story-comment-content blockquote {
+.NB-dark .NB-story-comment .NB-story-comment-content blockquote {
     background: #2a2d2e;
-    border-left-color: #606060;
-    color: #b0b0b0;
+    border-left: 3px solid #6a7074;
+    border-radius: 0;
+    color: #b8bcc0;
 }
 
 
@@ -4338,7 +4405,8 @@ a.mention, a.mention-group {
 /* Unified text/title/url input - dark mode */
 .NB-dark .NB-classifier-text-input,
 .NB-dark .NB-classifier-title-input,
-.NB-dark .NB-classifier-url-input {
+.NB-dark .NB-classifier-url-input,
+.NB-dark .NB-classifier-hidden_text-input {
     background: #2a2c2e;
     border-color: #4a4c4e;
     color: #e0e0e0;
@@ -4346,7 +4414,8 @@ a.mention, a.mention-group {
 
 .NB-dark .NB-classifier-text-input:focus,
 .NB-dark .NB-classifier-title-input:focus,
-.NB-dark .NB-classifier-url-input:focus {
+.NB-dark .NB-classifier-url-input:focus,
+.NB-dark .NB-classifier-hidden_text-input:focus {
     border-color: #4A90D9;
 }
 
@@ -5562,6 +5631,7 @@ a.mention, a.mention-group {
     color: #888;
 }
 
+.NB-dark .NB-add-form .NB-error,
 .NB-dark .NB-add-site-error {
     color: #EF9A9A;
 }
@@ -5715,16 +5785,6 @@ a.mention, a.mention-group {
     color: #777;
 }
 
-/* Date filter upgrade notice dark mode */
-.NB-dark .NB-date-filter-upgrade-notice {
-    color: #909090;
-}
-
-/* Story Clustering dark mode */
-.NB-dark .NB-filter-popover .NB-clustering-read-label {
-    color: #909090;
-}
-
 /* Discover archive upgrade banner dark mode */
 .NB-dark .NB-discover-popover .NB-discover-archive-banner {
     background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.12) 100%);
@@ -5821,6 +5881,15 @@ a.mention, a.mention-group {
 
 .NB-dark .NB-popover-section-global-label {
     color: #707070;
+}
+
+.NB-dark .NB-filter-popover .NB-fp-inspector .NB-popover-section-global {
+    background: var(--fp-well);
+    border-top-color: var(--fp-border);
+}
+
+.NB-dark .NB-filter-popover .NB-fp-inspector .NB-popover-section-global-label {
+    color: var(--fp-faint);
 }
 
 /* ============================== */
@@ -6239,16 +6308,6 @@ a.mention, a.mention-group {
 /* = Daily Briefing - Group View (Dark) = */
 /* ====================================== */
 
-/* darkmode.css: Briefing Admin */
-.NB-dark .NB-briefing-admin-meta {
-    color: #707070;
-}
-
-.NB-dark .NB-briefing-admin-badge {
-    border-bottom-color: #303030;
-    background: #1e1f21;
-}
-
 /* darkmode.css: Briefing group container */
 .NB-dark .NB-briefing-group {
     border-bottom-color: #303030;
@@ -6405,7 +6464,7 @@ a.mention, a.mention-group {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
-.NB-dark .NB-briefing-summary-story .NB-story-title:hover {
+.NB-dark .NB-briefing-summary-story .NB-story-title:not(.read):hover {
     background: linear-gradient(135deg, #222840 0%, #283040 40%, #242A3E 100%);
 }
 

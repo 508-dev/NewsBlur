@@ -102,6 +102,14 @@ public class NewsblurWebview extends WebView {
                             fragment.onMediaMessage(this, message.getData());
                         }
                     });
+            // NewsblurWebview.java passes storyHighlights.js highlight taps to ReadingItemFragment.kt.
+            WebViewCompat.addWebMessageListener(this, "NewsBlurHighlights",
+                    java.util.Collections.singleton("https://appassets.androidplatform.net"),
+                    (view, message, origin, mainFrame, reply) -> {
+                        if (mainFrame && fragment != null && message.getData() != null) {
+                            fragment.onHighlightMessage(this, message.getData());
+                        }
+                    });
         }
     }
 
@@ -120,13 +128,15 @@ public class NewsblurWebview extends WebView {
     }
 
     private ActionMode.Callback wrap(@Nullable ActionMode.Callback original) {
+        long generation = getDocumentGeneration();
         return new WebviewActionModeWrapper(
                 original,
                 webviewActionDelegate,
+                fragment != null && fragment.canHideSelectedText(),
                 callback ->
                         evaluateJavascript(getContext().getString(R.string.js_get_selection), value -> {
-                            String selection = value.replaceAll("^\"|\"$", "");
-                            callback.accept(selection);
+                            callback.accept(generation == getDocumentGeneration()
+                                    ? WebviewActionKt.decodeWebviewSelection(value) : "");
                         })
         );
     }

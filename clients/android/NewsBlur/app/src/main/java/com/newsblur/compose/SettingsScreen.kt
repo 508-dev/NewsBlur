@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.Forum
@@ -83,17 +84,19 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -119,6 +122,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.newsblur.R
+import com.newsblur.design.ReaderSheetPalette
+import com.newsblur.design.WindowLightSheetHandle
+import com.newsblur.design.WindowLightSheetHeader
+import com.newsblur.design.WindowLightSheetMetrics
+import com.newsblur.design.windowLightCard
+import com.newsblur.design.windowLightPressScale
 import com.newsblur.listen.ListenSpeed
 import com.newsblur.listen.formatListenSpeed
 import com.newsblur.preference.ListenDelivery
@@ -169,6 +178,8 @@ data class SettingsUiState(
     val enableRowWidelyReadStories: Boolean = true,
     val enableRowLongReads: Boolean = true,
     val enableRowGoodReads: Boolean = true,
+    val enableRowTimelessReads: Boolean = true,
+    val isStaff: Boolean = false,
     val defaultStoryOrder: String = StoryOrder.NEWEST.name,
     val defaultReadFilter: String = ReadFilter.ALL.name,
     val markAllReadConfirmation: String = MarkAllReadConfirmation.FOLDER_ONLY.name,
@@ -181,8 +192,6 @@ data class SettingsUiState(
     val isArchive: Boolean = false,
     val clusterMarkReadEnabled: Boolean = false,
     val clusterMarkReadSaving: Boolean = false,
-    val storyContentPreviewStyle: String = StoryContentPreviewStyle.MEDIUM.name,
-    val thumbnailStyle: String = ThumbnailStyle.RIGHT_LARGE.name,
     val storyToolbarPosition: String = "bottom",
     val markStoryReadBehavior: String = MarkStoryReadBehavior.IMMEDIATELY.name,
     val defaultBrowser: String = DefaultBrowser.SYSTEM_DEFAULT.name,
@@ -248,6 +257,8 @@ fun buildSettingsUiState(
         enableRowWidelyReadStories = prefsRepo.isEnableRowWidelyReadStories(),
         enableRowLongReads = prefsRepo.isEnableRowLongReads(),
         enableRowGoodReads = prefsRepo.isEnableRowGoodReads(),
+        enableRowTimelessReads = prefsRepo.isEnableRowTimelessReads(),
+        isStaff = prefsRepo.getIsStaff(),
         defaultStoryOrder = prefsRepo.getDefaultStoryOrder().name,
         defaultReadFilter =
             sharedPreferences.getString(
@@ -263,8 +274,6 @@ fun buildSettingsUiState(
         clusterMode = StoryClusterDisplayDecision.clusterMode(prefsRepo),
         isArchive = prefsRepo.getIsArchive(),
         clusterMarkReadEnabled = prefsRepo.isClusterMarkReadEnabled(),
-        storyContentPreviewStyle = prefsRepo.getStoryContentPreviewStyle().name,
-        thumbnailStyle = prefsRepo.getThumbnailStyle().name,
         storyToolbarPosition = if (prefsRepo.isStoryToolbarAtBottom()) "bottom" else "top",
         markStoryReadBehavior = prefsRepo.getMarkStoryReadBehavior().name,
         defaultBrowser = prefsRepo.getDefaultBrowser().name,
@@ -313,6 +322,7 @@ fun SettingsScreen(
     onAppIconUpgrade: () -> Unit,
     onDeleteOfflineStories: () -> Unit,
     onListenVoices: () -> Unit = {},
+    onOpenStoryTitlesStyle: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val palette = settingsPalette(state.theme, state.themeLightVariant, state.themeDarkVariant)
@@ -397,57 +407,6 @@ fun SettingsScreen(
         MarkStoryReadBehavior.options(MarkStoryReadBehavior.entries.firstOrNull { it.name == state.markStoryReadBehavior }).map {
             ChoiceOption(it.name, stringResource(it.labelRes))
         }
-    val contentPreviewOptions =
-        listOf(
-            ChoiceOption(
-                StoryContentPreviewStyle.NONE.name,
-                stringResource(R.string.story_content_preview_none),
-                stringResource(R.string.story_content_preview_none),
-            ),
-            ChoiceOption(
-                StoryContentPreviewStyle.SMALL.name,
-                stringResource(R.string.story_content_preview_small),
-                stringResource(R.string.story_content_preview_small),
-            ),
-            ChoiceOption(
-                StoryContentPreviewStyle.MEDIUM.name,
-                stringResource(R.string.story_content_preview_medium),
-                stringResource(R.string.story_content_preview_medium),
-            ),
-            ChoiceOption(
-                StoryContentPreviewStyle.LARGE.name,
-                stringResource(R.string.story_content_preview_large),
-                stringResource(R.string.story_content_preview_large),
-            ),
-        )
-    val thumbnailOptions =
-        listOf(
-            ChoiceOption(
-                ThumbnailStyle.OFF.name,
-                stringResource(R.string.story_thumbnail_no_image_preview),
-                stringResource(R.string.settings_preview_images_segment_off),
-            ),
-            ChoiceOption(
-                ThumbnailStyle.LEFT_SMALL.name,
-                stringResource(R.string.story_thumbnail_left_hand_small),
-                stringResource(R.string.settings_preview_images_segment_left_small),
-            ),
-            ChoiceOption(
-                ThumbnailStyle.LEFT_LARGE.name,
-                stringResource(R.string.story_thumbnail_left_hand_large),
-                stringResource(R.string.settings_preview_images_segment_left_large),
-            ),
-            ChoiceOption(
-                ThumbnailStyle.RIGHT_SMALL.name,
-                stringResource(R.string.story_thumbnail_right_hand_small),
-                stringResource(R.string.settings_preview_images_segment_right_small),
-            ),
-            ChoiceOption(
-                ThumbnailStyle.RIGHT_LARGE.name,
-                stringResource(R.string.story_thumbnail_right_hand_large),
-                stringResource(R.string.settings_preview_images_segment_right_large),
-            ),
-        )
     val browserOptions =
         listOf(
             ChoiceOption(DefaultBrowser.SYSTEM_DEFAULT.name, "System default"),
@@ -532,7 +491,6 @@ fun SettingsScreen(
         )
     val confirmMarkReadTitle = stringResource(R.string.settings_confirm_mark_all_read).stripTrailingEllipsis()
     val markStoryReadTitle = stringResource(R.string.settings_mark_story_read_title)
-    val previewImagesTitle = stringResource(R.string.settings_preview_images_title)
     val defaultBrowserTitle = stringResource(R.string.default_browser).stripTrailingEllipsis()
     val listenSpeedTitle = stringResource(R.string.settings_listen_speed)
     // SettingsScreen.kt offers the presets, plus a custom rate set from the player so it still reads as chosen.
@@ -853,24 +811,13 @@ fun SettingsScreen(
                 onSelected = { onStringChanged(PrefConstants.STORY_TOOLBAR_POSITION, it) },
             )
             RowDivider(palette)
-            SegmentedSettingsRow(
-                title = stringResource(R.string.settings_content_preview).stripTrailingEllipsis(),
-                icon = Icons.AutoMirrored.Rounded.ShortText,
-                iconColor = NewsblurOrange,
-                selectedValue = state.storyContentPreviewStyle,
-                options = contentPreviewOptions,
+            ActionSettingsRow(
+                title = stringResource(R.string.settings_customize_story_titles_style),
+                icon = Icons.Rounded.Palette,
+                iconColor = NewsblurBlue,
+                subtitle = stringResource(R.string.settings_customize_story_titles_style_sum),
                 palette = palette,
-                onSelected = { onStringChanged(PrefConstants.STORIES_SHOW_PREVIEWS_STYLE, it) },
-            )
-            RowDivider(palette)
-            SegmentedSettingsRow(
-                title = previewImagesTitle,
-                icon = Icons.Rounded.Photo,
-                iconColor = NewsblurGreen,
-                selectedValue = state.thumbnailStyle,
-                options = thumbnailOptions,
-                palette = palette,
-                onSelected = { onStringChanged(PrefConstants.STORIES_THUMBNAIL_STYLE, it) },
+                onClick = onOpenStoryTitlesStyle,
             )
         }
 
@@ -971,6 +918,18 @@ fun SettingsScreen(
                 palette = palette,
                 onCheckedChange = { onBooleanChanged(PrefConstants.ENABLE_ROW_GOOD_READS, it) },
             )
+            if (state.isStaff) {
+                RowDivider(palette)
+                ToggleSettingsRow(
+                    title = stringResource(R.string.settings_enable_row_timeless_reads),
+                    icon = Icons.Rounded.Explore,
+                    iconColor = NewsblurGreen,
+                    checked = state.enableRowTimelessReads,
+                    subtitle = stringResource(R.string.settings_enable_row_timeless_reads_sum),
+                    palette = palette,
+                    onCheckedChange = { onBooleanChanged(PrefConstants.ENABLE_ROW_TIMELESS_READS, it) },
+                )
+            }
         }
 
         SettingsSection(
@@ -1616,6 +1575,7 @@ private fun AppIconSettingsRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppIconChooserDialog(
     selectedFlavor: AppIconFlavor,
@@ -1628,26 +1588,34 @@ private fun AppIconChooserDialog(
     var pendingFlavorId by rememberSaveable(selectedFlavor.id) { mutableStateOf(selectedFlavor.id) }
     val pendingFlavor = AppIconManager.flavorById(pendingFlavorId)
     var pendingMode by rememberSaveable(selectedMode) { mutableStateOf(selectedMode) }
+    val sheetColors = palette.sheetColors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.cardBackground,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textPrimary,
-        title = {
-            Text(
-                text = stringResource(R.string.settings_app_icon),
-                color = palette.textPrimary,
-                style = MaterialTheme.typography.titleMedium,
+        sheetState = sheetState,
+        containerColor = sheetColors.background,
+        shape =
+            RoundedCornerShape(
+                topStart = WindowLightSheetMetrics.topCornerRadius,
+                topEnd = WindowLightSheetMetrics.topCornerRadius,
+            ),
+        dragHandle = { WindowLightSheetHandle(sheetColors) },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            WindowLightSheetHeader(
+                title = stringResource(R.string.settings_app_icon),
+                colors = sheetColors,
+                onClose = onDismiss,
             )
-        },
-        text = {
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
                         .heightIn(max = 520.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = WindowLightSheetMetrics.horizontalPadding)
+                        .padding(top = 4.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 AppIconAppearanceSelector(
@@ -1674,13 +1642,34 @@ private fun AppIconChooserDialog(
                     )
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSelect(pendingFlavor, pendingMode) }) {
-                Text(stringResource(R.string.alert_dialog_done), color = palette.newsblurGreen)
+            val doneShape = RoundedCornerShape(WindowLightSheetMetrics.controlCornerRadius)
+            val doneInteraction = remember { MutableInteractionSource() }
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = WindowLightSheetMetrics.horizontalPadding)
+                        .heightIn(min = 44.dp)
+                        .windowLightPressScale(doneInteraction)
+                        .clip(doneShape)
+                        .background(sheetColors.primaryAction, doneShape)
+                        .clickable(
+                            interactionSource = doneInteraction,
+                            indication = ripple(color = Color.White),
+                            role = Role.Button,
+                            onClick = { onSelect(pendingFlavor, pendingMode) },
+                        ).padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.alert_dialog_done),
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
-        },
-    )
+        }
+    }
 }
 
 /** Three-way segmented control: pin the light icon, follow the system, or pin dark. */
@@ -2369,83 +2358,114 @@ private fun RowDivider(palette: SettingsPalette) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChoiceDialog(
     state: ChoiceDialogState,
     palette: SettingsPalette,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    val sheetColors = palette.sheetColors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // SettingsScreen.kt presents preference choice pickers in a Window Light bottom sheet with a grouped raised card.
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.cardBackground,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textPrimary,
-        title = {
-            Text(
-                text = state.title,
-                color = palette.textPrimary,
-                style = MaterialTheme.typography.titleMedium,
+        sheetState = sheetState,
+        containerColor = sheetColors.background,
+        shape =
+            RoundedCornerShape(
+                topStart = WindowLightSheetMetrics.topCornerRadius,
+                topEnd = WindowLightSheetMetrics.topCornerRadius,
+            ),
+        dragHandle = { WindowLightSheetHandle(sheetColors) },
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+            WindowLightSheetHeader(
+                title = state.title,
+                colors = sheetColors,
+                onClose = onDismiss,
             )
-        },
-        text = {
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 420.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .heightIn(max = 440.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = WindowLightSheetMetrics.horizontalPadding)
+                        .padding(top = 4.dp),
             ) {
-                state.options.forEach { option ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .windowLightCard(
+                                cornerRadius = WindowLightSheetMetrics.heroCornerRadius,
+                                backgroundColor = sheetColors.cardBackground,
+                                borderColor = sheetColors.border,
+                                shadowColor = sheetColors.shadow,
+                            ),
+                ) {
+                    state.options.forEachIndexed { index, option ->
+                        val selected = option.value == state.selectedValue
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.RadioButton) {
+                                        state.onSelect(option.value)
+                                        onDismiss()
+                                    }.padding(horizontal = 8.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                // SettingsScreen.kt uses foreground colors, since the theme primary is a toolbar surface.
+                                colors =
+                                    RadioButtonDefaults.colors(
+                                        selectedColor = sheetColors.primaryAction,
+                                        unselectedColor = sheetColors.textTertiary,
+                                    ),
+                                onClick = {
                                     state.onSelect(option.value)
                                     onDismiss()
-                                }.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = option.value == state.selectedValue,
-                            // SettingsScreen.kt uses foreground colors, since the theme primary is a toolbar surface.
-                            colors =
-                                RadioButtonDefaults.colors(
-                                    selectedColor = palette.newsblurGreen,
-                                    unselectedColor = palette.textSecondary,
-                                ),
-                            onClick = {
-                                state.onSelect(option.value)
-                                onDismiss()
-                            },
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        if (state.showClusterModePreview) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                },
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            if (state.showClusterModePreview) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = option.label,
+                                        color = sheetColors.textPrimary,
+                                        fontSize = 15.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
+                                    ClusterModePreview(mode = option.value, compact = true, palette = palette)
+                                }
+                            } else {
                                 Text(
                                     text = option.label,
-                                    color = palette.textPrimary,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    color = sheetColors.textPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                 )
-                                ClusterModePreview(mode = option.value, compact = true, palette = palette)
                             }
-                        } else {
-                            Text(
-                                text = option.label,
-                                color = palette.textPrimary,
-                                style = MaterialTheme.typography.bodyLarge,
+                        }
+                        if (index < state.options.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(start = 52.dp),
+                                thickness = WindowLightSheetMetrics.hairlineBorder,
+                                color = sheetColors.separator,
                             )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.alert_dialog_done), color = palette.newsblurGreen)
-            }
-        },
-    )
+        }
+    }
 }
 
 private data class ChoiceDialogState(
@@ -2484,6 +2504,7 @@ private data class SettingsPalette(
     val newsblurGreen: Color,
     val destructive: Color,
     val showShadow: Boolean,
+    val sheetColors: ReaderSheetPalette.Colors,
 )
 
 @Composable
@@ -2498,13 +2519,14 @@ private fun settingsPalette(
             ThemeValue.AUTO -> if (isSystemInDarkTheme()) darkVariant else lightVariant
             else -> theme
         }
+    val sheet = remember(resolvedTheme) { ReaderSheetPalette.colors(resolvedTheme) }
 
     return when (resolvedTheme) {
         ThemeValue.SEPIA ->
             SettingsPalette(
-                background = Color(0xFFF3E2CB),
-                cardBackground = Color(0xFFFAF5ED),
-                secondaryBackground = Color(0xFFFAF5ED),
+                background = sheet.background,
+                cardBackground = sheet.cardBackground,
+                secondaryBackground = sheet.recessed,
                 textPrimary = Color(0xFF3C3226),
                 textSecondary = Color(0xFF8B7B6B),
                 border = Color(0xFFD4C8B8),
@@ -2515,16 +2537,17 @@ private fun settingsPalette(
                 segmentedBorder = Color(0xFFC8B8A8),
                 clusterMatchColor = Color(0xFF5A8C6A),
                 clusterRelatedColor = Color(0xFFA88246),
-                newsblurGreen = Color(0xFF709E5D),
+                newsblurGreen = sheet.primaryAction,
                 destructive = Color(0xFFE35A4F),
                 showShadow = true,
+                sheetColors = sheet,
             )
 
         ThemeValue.DARK ->
             SettingsPalette(
-                background = Color(0xFF2C2C2E),
-                cardBackground = Color(0xFF3A3A3C),
-                secondaryBackground = Color(0xFF48484A),
+                background = sheet.background,
+                cardBackground = sheet.cardBackground,
+                secondaryBackground = sheet.recessed,
                 textPrimary = Color(0xFFF2F2F7),
                 textSecondary = Color(0xFFAEAEB2),
                 border = Color(0xFF545458),
@@ -2535,16 +2558,17 @@ private fun settingsPalette(
                 segmentedBorder = Color(0xFF555555),
                 clusterMatchColor = Color(0xFF7DC99A),
                 clusterRelatedColor = Color(0xFFD2A76B),
-                newsblurGreen = Color(0xFF709E5D),
+                newsblurGreen = sheet.primaryAction,
                 destructive = Color(0xFFFF867C),
                 showShadow = false,
+                sheetColors = sheet,
             )
 
         ThemeValue.BLACK ->
             SettingsPalette(
                 background = Color(0xFF000000),
-                cardBackground = Color(0xFF121214),
-                secondaryBackground = Color(0xFF1C1C1E),
+                cardBackground = sheet.cardBackground,
+                secondaryBackground = sheet.recessed,
                 textPrimary = Color(0xFFF2F2F7),
                 textSecondary = Color(0xFF98989D),
                 border = Color(0xFF303030),
@@ -2555,16 +2579,17 @@ private fun settingsPalette(
                 segmentedBorder = Color(0xFF444444),
                 clusterMatchColor = Color(0xFF7DC99A),
                 clusterRelatedColor = Color(0xFFD2A76B),
-                newsblurGreen = Color(0xFF709E5D),
+                newsblurGreen = sheet.primaryAction,
                 destructive = Color(0xFFFF867C),
                 showShadow = false,
+                sheetColors = sheet,
             )
 
         else ->
             SettingsPalette(
-                background = Color(0xFFF0F2ED),
-                cardBackground = Color(0xFFFFFFFF),
-                secondaryBackground = Color(0xFFF7F7F5),
+                background = sheet.background,
+                cardBackground = sheet.cardBackground,
+                secondaryBackground = sheet.recessed,
                 textPrimary = Color(0xFF1C1C1E),
                 textSecondary = Color(0xFF6E6E73),
                 border = Color(0xFFD1D1D6),
@@ -2575,9 +2600,10 @@ private fun settingsPalette(
                 segmentedBorder = Color(0xFFC0C0C0),
                 clusterMatchColor = Color(0xFF5A8C6A),
                 clusterRelatedColor = Color(0xFFA88246),
-                newsblurGreen = Color(0xFF709E5D),
+                newsblurGreen = sheet.primaryAction,
                 destructive = Color(0xFFE35A4F),
                 showShadow = true,
+                sheetColors = sheet,
             )
     }
 }

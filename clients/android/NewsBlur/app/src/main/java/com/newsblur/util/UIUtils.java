@@ -102,6 +102,21 @@ public class UIUtils {
     }
 
     @Nullable
+    public static int[] decodeImageBounds(@Nullable File f) {
+        try {
+            if (f == null || !f.exists()) return null;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null;
+            return new int[]{opts.outWidth, opts.outHeight};
+        } catch (Throwable t) {
+            android.util.Log.e(UIUtils.class.getName(), "couldn't sniff image bounds", t);
+            return null;
+        }
+    }
+
+    @Nullable
     public static Bitmap decodeImage(File f, int maxDim) {
         try {
             // not only can cache misses occur, users can delete files, the system can clean up
@@ -203,6 +218,11 @@ public class UIUtils {
         iconView.setImageResource(imageId);
     }
 
+    public static void setupToolbar(AppCompatActivity activity, Drawable iconDrawable, String title, boolean showHomeEnabled) {
+        ImageView iconView = setupCustomToolbar(activity, title, showHomeEnabled);
+        iconView.setImageDrawable(iconDrawable);
+    }
+
     public static void setupToolbar(AppCompatActivity activity, Bitmap iconBitmap, String title, boolean showHomeEnabled) {
         ImageView iconView = setupCustomToolbar(activity, title, showHomeEnabled);
         iconView.setImageBitmap(iconBitmap);
@@ -271,7 +291,7 @@ public class UIUtils {
 
     public static void startReadingActivity(Context context, FeedSet fs, String startingHash, @Nullable ActivityResultLauncher<Intent> readingActivityLauncher, boolean toolbarHidden) {
         Class activityClass;
-		if (fs.isAllSaved()) {
+		if (fs.isAllSaved() || fs.isAllHighlights()) {
             activityClass = SavedStoriesReading.class;
         } else if (fs.getSingleSavedTag() != null) {
             activityClass = SavedStoriesReading.class;
@@ -297,6 +317,8 @@ public class UIUtils {
             activityClass = LongReadsReading.class;
         } else if (fs.isGoodReads()) {
             activityClass = GoodReadsReading.class;
+        } else if (fs.isTimelessReads()) {
+            activityClass = TimelessReadsReading.class;
         } else if (fs.isDailyBriefing()) {
             activityClass = DailyBriefingReading.class;
         } else {
@@ -584,7 +606,8 @@ public class UIUtils {
 
         if ( fs.isGlobalShared() ||
              fs.isFilterSaved() ||
-             fs.isAllSaved() ) {
+             fs.isAllSaved() ||
+             fs.isAllHighlights() ) {
             menu.removeItem(R.id.menu_mark_story_as_read);
             menu.removeItem(R.id.menu_mark_story_as_unread);
         } else {
@@ -600,7 +623,8 @@ public class UIUtils {
              fs.isTrending() ||
              fs.isAllSocial() ||
              fs.isGlobalShared() ||
-             fs.isAllSaved() ) {
+             fs.isAllSaved() ||
+             fs.isAllHighlights() ) {
             menu.removeItem(R.id.menu_mark_newer_stories_as_read);
             menu.removeItem(R.id.menu_mark_older_stories_as_read);
         }
@@ -698,7 +722,8 @@ public class UIUtils {
     public static boolean needsSubscriptionAccess(FeedSet feedSet, PrefsRepo prefsRepo) {
         boolean hasSubscription = prefsRepo.hasSubscription();
         boolean requiresSubscription = feedSet.isFolder() || feedSet.isInfrequent() ||
-                feedSet.isAllNormal() || feedSet.isGlobalShared() || feedSet.isSingleSavedTag();
+                feedSet.isAllNormal() || feedSet.isGlobalShared() || feedSet.isSingleSavedTag() ||
+                feedSet.isAllHighlights();
         return !hasSubscription && requiresSubscription;
     }
 
@@ -719,6 +744,19 @@ public class UIUtils {
     }
 
     public static void showSnackBar(View view, String message) {
+        // UIUtils.java routes snackbar feedback into the unified 6F Top Band-Strip card when hosted in an NbActivity.
+        Context ctx = view != null ? view.getContext() : null;
+        while (ctx instanceof android.content.ContextWrapper && !(ctx instanceof com.newsblur.activity.NbActivity)) {
+            ctx = ((android.content.ContextWrapper) ctx).getBaseContext();
+        }
+        if (ctx instanceof com.newsblur.activity.NbActivity) {
+            ((com.newsblur.activity.NbActivity) ctx).showActivityToast(
+                    message,
+                    com.newsblur.view.ReaderToastCardView.Style.INFO,
+                    1600L
+            );
+            return;
+        }
         Snackbar.make(view, message, 600).show();
     }
 }

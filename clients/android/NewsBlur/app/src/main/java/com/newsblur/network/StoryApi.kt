@@ -20,6 +20,15 @@ interface StoryApi {
         infrequentCutoff: Int,
     ): StoriesResponse?
 
+    // StoryApi.kt fetches page-1 stories for RealtimeUpdates.kt reconnect catch-up without
+    // clobbering the open river's Redis pagination cache (dashboard=true on river_stories).
+    suspend fun getLatestStoriesForCatchUp(
+        fs: FeedSet,
+        filter: ReadFilter,
+        infrequentCutoff: Int,
+        limit: Int,
+    ): StoriesResponse?
+
     suspend fun getTryFeedStories(
         feedId: String,
         order: StoryOrder,
@@ -27,14 +36,18 @@ interface StoryApi {
         forceRefresh: Boolean,
     ): StoriesResponse?
 
+    // StoryApi.kt: showHiddenText marks the text the reader's Hide Text patterns removed instead
+    // of leaving it out (apps/analyzer/hidden_text.py), for ReadingItemFragment.kt's header link.
     suspend fun getStoryText(
         feedId: String?,
         storyId: String,
+        showHiddenText: Boolean = false,
     ): StoryTextResponse?
 
     suspend fun getStoryChanges(
         storyHash: String?,
         showChanges: Boolean,
+        showHiddenText: Boolean = false,
     ): StoryChangesResponse?
 
     suspend fun markStoryHashUnread(hash: String?): NewsBlurResponse?
@@ -75,6 +88,7 @@ interface StoryApi {
         feedId: String?,
         comment: String?,
         sourceUserId: String?,
+        quote: String? = null,
     ): StoriesResponse?
 
     suspend fun unshareStory(

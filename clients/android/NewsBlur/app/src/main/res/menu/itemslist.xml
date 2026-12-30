@@ -2,6 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:id="@+id/menu_choose_folders" android:title="@string/menu_choose_folders" />
+    <item android:id="@+id/menu_feed_login" android:title="@string/feed_login" android:visible="false" />
     <item android:id="@+id/menu_mute_feed" android:title="@string/menu_mute_feed" />
     <item android:id="@+id/menu_unmute_feed" android:title="@string/menu_unmute_feed" />
     <item android:id="@+id/menu_mark_all_as_read"
@@ -77,15 +78,15 @@
             <group android:checkableBehavior="single">
                 <item android:id="@+id/menu_list_style_list"
                       android:title="@string/list_style_list" />
-                <item android:id="@+id/menu_list_style_grid_c"
-                      android:title="@string/list_style_grid_c" />
-                <item android:id="@+id/menu_list_style_grid_m"
-                      android:title="@string/list_style_grid_m" />
-                <item android:id="@+id/menu_list_style_grid_f"
-                      android:title="@string/list_style_grid_f" />
+                <item android:id="@+id/menu_list_style_magazine"
+                      android:title="@string/list_style_magazine" />
+                <item android:id="@+id/menu_list_style_grid"
+                      android:title="@string/list_style_grid" />
             </group>
         </menu>
     </item>
+    <item android:id="@+id/menu_reader_style"
+        android:title="@string/reader_style_area_titles" />
     <item android:id="@+id/menu_text_size"
         android:title="@string/story_title_list_font_size" >
         <menu>

@@ -1,9 +1,11 @@
 ---
 layout: post
 title: "Listen: NewsBlur reads your stories aloud on the web, iOS, Mac, and Android"
+description: "Press Listen on any NewsBlur story to hear it read aloud on web, iOS, Mac, and Android, with paragraph highlighting, Up Next queueing, and 21 languages."
 date: 2026-10-30 00:00:00 -0700
 tags: ["web", "ios", "android"]
 image: /assets/listen-hero.jpg
+feature_pages: [listen]
 ---
 
 Every story in NewsBlur now has a Listen button. Press it and NewsBlur reads the story to you, starting with the headline and going paragraph by paragraph, highlighting each one as it goes. When the story ends, the next one starts. It works on the web, iPhone, iPad, Mac, and Android starting today, and it can read stories in all 21 languages NewsBlur speaks.

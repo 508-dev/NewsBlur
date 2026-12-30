@@ -26,6 +26,7 @@ from apps.social.curation import (
 from apps.social.models import MSharedStory, MSocialProfile
 from apps.social.rglobal import RGlobalSharedStory
 from utils import json_functions as json
+from utils.llm_models import ANTHROPIC_CHAT_MODEL
 
 
 class Test_GlobalSharedStories(TestCase):
@@ -196,12 +197,12 @@ class Test_GlobalSharedStories(TestCase):
 
         self.assertEqual(picks, [{"index": 0, "reason": "sharp"}])
         request = client.return_value.messages.create.call_args.kwargs
-        self.assertEqual(request["model"], "claude-sonnet-5-5")
+        self.assertEqual(request["model"], ANTHROPIC_CHAT_MODEL)
         self.assertEqual(request["max_tokens"], 1024)
         self.assertEqual(request["system"], curation.SYSTEM_PROMPT)
         self.assertEqual(len(request["messages"]), 1)
         self.assertEqual(record.call_args.kwargs["provider"], "anthropic")
-        self.assertEqual(record.call_args.kwargs["model"], "claude-sonnet-5-5")
+        self.assertEqual(record.call_args.kwargs["model"], ANTHROPIC_CHAT_MODEL)
 
     def test_select_with_llm_uses_a_local_task_model(self):
         task = MagicMock()

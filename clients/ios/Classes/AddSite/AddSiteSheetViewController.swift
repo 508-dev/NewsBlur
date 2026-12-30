@@ -20,6 +20,7 @@ import SwiftUI
     private var isEditingInput = false
 
     @objc var initialFeedAddress: String?
+    var editingLogin: FeedLoginTarget?
     @objc var onDismiss: (() -> Void)?
     @objc var onSuccess: (() -> Void)?
     @objc var shouldReloadFeedsOnSuccess = true
@@ -30,7 +31,11 @@ import SwiftUI
         updateBackgroundColor()
 
         let viewModel: AddSiteViewModel
-        if let existing = Self.sharedViewModel {
+        if let editingLogin {
+            viewModel = AddSiteViewModel()
+            viewModel.loginTarget = editingLogin
+        } else if let existing = Self.sharedViewModel, existing.isCurrentAccount,
+                  existing.loginTarget == nil, !FeedLoginTarget.hasUserInfo(existing.searchText) {
             viewModel = existing
             // Only override search text if an explicit address was passed
             if let address = initialFeedAddress, !address.isEmpty {
@@ -68,7 +73,7 @@ import SwiftUI
                 self.isEditingInput = isEditing
                 if isEditing {
                     self.expandSheet()
-                } else if self.viewModel?.autocompleteResults.isEmpty == true {
+                } else if self.viewModel?.loginTarget == nil, self.viewModel?.autocompleteResults.isEmpty == true {
                     self.shrinkSheet()
                 }
             },
@@ -109,7 +114,19 @@ import SwiftUI
             hostingController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
-        observeSuccess()
+        viewModel.onAdded = { [weak self, weak viewModel] in
+            guard let self, let viewModel else { return }
+            if Self.sharedViewModel === viewModel { Self.sharedViewModel = nil }
+            self.dismiss(animated: true) {
+                guard viewModel.isCurrentAccount else { return }
+                self.onSuccess?()
+                if let updatedID = viewModel.updatedFeedID {
+                    self.appDelegate?.feedSubscriptionCoordinator.showUpdatedSubscription(String(updatedID))
+                } else if self.shouldReloadFeedsOnSuccess {
+                    self.appDelegate?.reloadFeedsView(false)
+                }
+            }
+        }
     }
 
     @objc func setSheetController(_ sheet: UISheetPresentationController?) {
@@ -118,8 +135,8 @@ import SwiftUI
             compactDetentIdentifier = .init("add-site-compact")
             sheet?.detents = [
                 .custom(identifier: compactDetentIdentifier) { context in
-                    // AddSiteSheetViewController.swift leaves room for the input rows and discovery tiles.
-                    min(context.maximumDetentValue, max(280, context.maximumDetentValue * 0.25))
+                    // AddSiteSheetViewController.swift fits the Dual-Hero + 3x2 discovery layout comfortably on iPad.
+                    min(context.maximumDetentValue, max(450, context.maximumDetentValue * 0.46))
                 },
                 .large()
             ]
@@ -127,10 +144,10 @@ import SwiftUI
             compactDetentIdentifier = .medium
             sheet?.detents = [.medium(), .large()]
         }
-        sheet?.selectedDetentIdentifier = compactDetentIdentifier
+        sheet?.selectedDetentIdentifier = editingLogin == nil ? compactDetentIdentifier : .large
         sheet?.prefersGrabberVisible = true
         sheet?.prefersScrollingExpandsWhenScrolledToEdge = true
-        sheet?.preferredCornerRadius = 12
+        sheet?.preferredCornerRadius = nil
     }
 
     private func expandSheet() {
@@ -147,40 +164,15 @@ import SwiftUI
         }
     }
 
-    private func observeSuccess() {
-        guard let viewModel = viewModel else { return }
-
-        Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self, weak viewModel] timer in
-            guard let self = self, let viewModel = viewModel else {
-                timer.invalidate()
-                return
-            }
-            if viewModel.addedSuccess {
-                timer.invalidate()
-                Self.sharedViewModel = nil
-                self.dismiss(animated: true) {
-                    self.onSuccess?()
-                    if self.shouldReloadFeedsOnSuccess {
-                        self.appDelegate?.reloadFeedsView(false)
-                    }
-                }
-            }
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        if let viewModel, Self.sharedViewModel === viewModel,
+           viewModel.loginTarget != nil || FeedLoginTarget.hasUserInfo(viewModel.searchText) {
+            Self.sharedViewModel = nil
         }
     }
 
     private func updateBackgroundColor() {
-        let theme = ThemeManager.shared?.effectiveTheme ?? ThemeStyleLight
-        let backgroundColor: UIColor
-        switch theme {
-        case ThemeStyleSepia:
-            backgroundColor = UIColor(red: 0.96, green: 0.90, blue: 0.83, alpha: 1.0)
-        case ThemeStyleMedium:
-            backgroundColor = UIColor(red: 0.24, green: 0.24, blue: 0.24, alpha: 1.0)
-        case ThemeStyleDark:
-            backgroundColor = UIColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1.0)
-        default:
-            backgroundColor = UIColor(red: 0.92, green: 0.93, blue: 0.90, alpha: 1.0)
-        }
-        view.backgroundColor = backgroundColor
+        view.backgroundColor = WindowLightSheetPalette.uiBackground
     }
 }

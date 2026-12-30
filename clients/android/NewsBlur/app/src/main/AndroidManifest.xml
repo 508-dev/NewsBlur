@@ -716,8 +716,12 @@
         <activity android:name=".activity.NotificationsActivity" />
         <activity
             android:name=".activity.WidgetConfig"
-            android:label="@string/menu_widget"
-            android:launchMode="singleTask" />
+            android:exported="true"
+            android:label="@string/menu_widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".activity.FeedItemsList"
@@ -747,6 +751,11 @@
 
         <activity
             android:name=".activity.GoodReadsItemsList"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:theme="@style/Theme.Translucent" />
+
+        <activity
+            android:name=".activity.TimelessReadsItemsList"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:theme="@style/Theme.Translucent" />
 
@@ -812,6 +821,11 @@
 
         <activity
             android:name=".activity.GoodReadsReading"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
+            android:theme="@style/Theme.Translucent" />
+
+        <activity
+            android:name=".activity.TimelessReadsReading"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
             android:theme="@style/Theme.Translucent" />
 

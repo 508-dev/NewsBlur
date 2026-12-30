@@ -1,9 +1,11 @@
 ---
 layout: post
 title: "NewsBlur 15 for iOS and Mac: faster story lists, a glass toolbar, and Add + Discover Sites"
+description: "NewsBlur 15 for iOS and Mac speeds up story lists and adds a floating glass toolbar, a full-screen image viewer with hover text, and Add + Discover Sites."
 tags: ["ios"]
 image: /assets/ios-15-story-list.png
 mobile_release: true
+feature_pages: [ios]
 ---
 
 I spent a lot of this release optimizing speed in the iOS app. Opening a big folder took over a second, scrolling would hitch whenever the next page of stories loaded, and articles flashed blank for a moment before appearing. So I measured every part of the story list and the reader, then fixed whatever the numbers pointed at.

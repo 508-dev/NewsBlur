@@ -1,9 +1,11 @@
 ---
 layout: post
 title: "Describe what you want to read, and NewsBlur finds the feeds"
+description: "Describe what you want to read in a sentence and NewsBlur searches its feed index and the web for matching RSS feeds, explaining why each site was picked."
 date: 2026-12-01 09:00:00 -0800
 tags: ["web"]
 image: /assets/describe-tab.jpg
+feature_pages: [discover]
 ---
 
 Finding something new to read has always started with knowing what it's called. Add + Discover Sites can find a site by its name, its address, or its category, and that works when somebody has already told you about a blog. It doesn't help when all you have is a subject. You want engineers picking apart outages, or somebody restoring a Victorian house one room at a time, and you have no idea who writes that.

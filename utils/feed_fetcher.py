@@ -5,6 +5,7 @@ via feedparser, parses and stores new stories, handles feed redirects and
 errors, and computes intelligence scores after each fetch.
 """
 
+import calendar
 import copy
 import datetime
 import html
@@ -43,6 +44,7 @@ from sentry_sdk import set_user
 from apps.notifications.models import MUserClassifierNotification, MUserFeedNotification
 from apps.notifications.tasks import QueueClassifierNotifications, QueueNotifications
 from apps.push.models import PushSubscription
+from apps.reader import feed_auth
 from apps.reader.models import UserSubscription
 from apps.rss_feeds.icon_importer import IconImporter
 from apps.rss_feeds.models import (
@@ -54,6 +56,7 @@ from apps.rss_feeds.models import (
     feed_write_lock,
 )
 from apps.rss_feeds.page_importer import PageImporter
+from apps.rss_feeds.text_importer import is_blocked_response
 from apps.statistics.models import MAnalyticsFetcher, MStatistics
 from apps.statistics.rscrapingbee import RScrapingBee
 
@@ -68,6 +71,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 from django.utils import feedgenerator
 from django.utils.encoding import DjangoUnicodeDecodeError, smart_str
 from django.utils.html import linebreaks
+from django.utils.http import http_date
 from mongoengine import connect, connection
 from qurl import qurl
 from sentry_sdk import capture_exception, flush
@@ -83,9 +87,16 @@ from utils.feed_functions import (
     strip_underscore_from_feed_address,
     timelimit,
 )
+from utils.feedfinder_forman import FeedAuthenticationRequired
 from utils.json_fetcher import JSONFetcher
+from utils.kasaro import KASARO_SKIP_STATUSES, fetch_kasaro, scrapingbee_origin_status
 from utils.reddit_fetcher import RedditFetcher, reddit_max_entries
-from utils.story_functions import extract_story_date, linkify, pre_process_story, strip_tags
+from utils.story_functions import (
+    extract_story_date,
+    linkify,
+    pre_process_story,
+    strip_tags,
+)
 from utils.twitter_fetcher import (
     TwitterFetcher,
     charge_x_feed_commit,
@@ -93,7 +104,12 @@ from utils.twitter_fetcher import (
     is_x_host,
     preload_x_fetch_options,
 )
-from utils.url_safety import UnsafeUrlError, safe_http2_get, safe_requests_get, validate_public_url
+from utils.url_safety import (
+    UnsafeUrlError,
+    safe_http2_get,
+    safe_requests_get,
+    validate_public_url,
+)
 from utils.youtube_fetcher import YoutubeFetcher, YoutubeQuotaError
 
 
@@ -207,6 +223,10 @@ return requeues
 # utils/feed_fetcher.py
 BLOCKED_BY_USER_AGENT_STATUSES = (401, 403, 406, 451, 503)
 
+# On these hosts the browser suffix in apps/rss_feeds/models.py consistently
+# turns a working RSS request into a 403. Other hosts can earn a temporary preference.
+PLAIN_USER_AGENT_HOSTS = {"mymodernmet.com", "dice.camp", "mastodon.macstories.net", "mastodon.gamedev.place"}
+
 # Forbidden feeds are fetched through ScrapingBee, which bills a credit per successful
 # request. Once a feed has failed this many fetches in a row (errors_since_good), the
 # paid proxies are skipped, with a small chance to retry so a recovered feed is noticed.
@@ -250,17 +270,31 @@ def feed_image_url(image):
     return ""
 
 
-def fetch_url_with_scrapingbee(url):
-    """Fetch a URL using ScrapingBee without requiring a Feed object.
-    Used for feed discovery when direct requests are blocked.
-    Returns (status_code, body) tuple."""
+def proxy_feed_body(url, response, feed=None):
+    """Return XML for feedparser, including JSON feeds converted by utils/json_fetcher.py."""
+    head = response.content[:4096].lstrip()
+    if head.startswith((b"{", b"[")):
+        try:
+            return JSONFetcher(feed or Feed(feed_address=url)).fetch(url, response, require_feed=True)
+        except (ValueError, TypeError, AttributeError, KeyError, OverflowError):
+            return None
+    if not re.search(rb"<(?:[\w.-]+:)?(?:rss|feed|rdf)\b", head, re.I):
+        return None
+    try:
+        return smart_str(response.content)
+    except UnicodeDecodeError:
+        return response.text
+
+
+def fetch_url_with_scrapingbee(url, direct_status=None):
+    """Try ScrapingBee then Kasaro during discovery, before a Feed object exists."""
     api_key = getattr(settings, "SCRAPINGBEE_API_KEY", None)
     if not api_key:
         return None, None
     try:
         validate_public_url(url)
     except UnsafeUrlError as e:
-        logging.debug("   ***> ScrapingBee standalone URL rejected for %s: %s" % (url, e))
+        logging.debug("   ***> ScrapingBee standalone URL rejected: %s" % e)
         return None, None
 
     params = {
@@ -273,13 +307,22 @@ def fetch_url_with_scrapingbee(url):
     try:
         response = requests.get("https://app.scrapingbee.com/api/v1", params=params, timeout=15)
         RScrapingBee.record_response("discovery", response, url=url)
-        if response.status_code == 200 and response.content:
-            return response.status_code, smart_str(response.content)
-        return response.status_code, None
+        if response.status_code == 200 and response.content and not is_blocked_response(response):
+            body = proxy_feed_body(url, response)
+            if body:
+                return response.status_code, body
+        if scrapingbee_origin_status(response) in KASARO_SKIP_STATUSES:
+            return response.status_code, None
     except Exception as e:
         RScrapingBee.record("discovery", None, url=url)
-        logging.debug("   ***> ScrapingBee standalone fetch error for %s: %s" % (url, e))
-        return None, None
+        logging.debug("   ***> ScrapingBee standalone fetch error: %s" % type(e).__name__)
+
+    if direct_status in KASARO_SKIP_STATUSES:
+        return direct_status, None
+    backup = fetch_kasaro(url, source="discovery")
+    if backup is not None and backup.status_code == 200:
+        return 200, proxy_feed_body(url, backup)
+    return None, None
 
 
 class FetchFeed:
@@ -288,7 +331,8 @@ class FetchFeed:
         self.options = options
         self.fpf = None
         self.raw_feed = None
-        # ETag / Last-Modified returned by the last ScrapingBee fetch, see fetch_scrapingbee
+        self.plain_ua_recovery = None
+        # Validators from whichever proxy returned the feed, see utils/feed_fetcher.py.
         self.proxy_validators = {}
         # Set by should_skip_paid_proxy when the host is over its daily credit cap, so the
         # forbidden fetch doesn't record an error for a fetch that was never attempted
@@ -296,11 +340,10 @@ class FetchFeed:
         # Set by should_skip_paid_proxy when the feed's only subscriber hasn't been seen in
         # a year (Feed.has_dormant_sole_subscriber), likewise never attempted
         self.skipped_for_dormant_subscriber = False
-        # Deferred X API v2 timeline cursor, zero-post lookup billing, and caller-denial flags
-        # (utils/twitter_fetcher.py). Preload Postgres eligibility on the caller thread before
-        # @timelimit(45) starts a daemon thread inside fetch().
+        # Deferred X API v2 timeline cursor and caller-denial flags (utils/twitter_fetcher.py).
+        # Preload Postgres eligibility on the caller thread before @timelimit(45) starts a
+        # daemon thread inside fetch().
         self.x_pending_commit = None
-        self.x_zero_post_billing = None
         self.x_skip_feed_update = False
         self.x_fetch_options = (
             preload_x_fetch_options(self.feed, self.options)
@@ -312,6 +355,38 @@ class FetchFeed:
         self.skipped_for_user_budget = False
         # The subscribers a billed proxy fetch is charged to, looked up by should_skip_paid_proxy
         self.proxy_user_ids = None
+
+    def prefer_plain_user_agent(self, address):
+        host = urllib.parse.urlsplit(address).hostname
+        if host in PLAIN_USER_AGENT_HOSTS:
+            return True
+        if not host or host.endswith(".tumblr.com") or "openrss.org" in host:
+            return False
+        try:
+            return cache.get(f"plain-feed-ua:{host}", False)
+        except redis.RedisError:
+            return False
+
+    def remember_plain_user_agent(self):
+        # A 200 may be an HTML challenge, and a redirect may be another
+        # publisher's feed. Only learn from a verified, same-host recovery.
+        response = self.plain_ua_recovery
+        if (
+            response.status_code != 200
+            or not self.fpf
+            or not self.fpf.get("version")
+            or not self.fpf.get("entries")
+            or self.options.get("archive_page")
+            or "text/html" in response.headers.get("Content-Type", "").lower()
+        ):
+            return
+        host = urllib.parse.urlsplit(self.feed.feed_address).hostname
+        if not host or urllib.parse.urlsplit(response.url).hostname != host:
+            return
+        try:
+            cache.set(f"plain-feed-ua:{host}", True, timeout=7 * 86400)
+        except redis.RedisError:
+            logging.debug("   ***> Could not cache plain feed user agent for %s" % host)
 
     def openrss_corrected_address(self, address):
         """Rewrite a legacy Open RSS preview address to its actual /feed/ form.
@@ -416,6 +491,20 @@ class FetchFeed:
             self.feed.save_feed_history(401, "Unsafe URL", e)
             return FEED_ERRHTTP, None
 
+        if self.feed.feed_address.startswith(feed_auth.PREFIX):
+            try:
+                self.fpf = feed_auth.refresh(self.feed)
+                if not self.fpf:
+                    raise FeedAuthenticationRequired
+            except feed_auth.FeedFetchError as error:
+                message = "Rate Limited (429)" if error.status_code == 429 else "Private feed unavailable"
+                self.feed.save_feed_history(error.status_code, message)
+                return FEED_ERRHTTP, None
+            except FeedAuthenticationRequired:
+                self.feed.save_feed_history(401, "Private feed sign-in required")
+                return FEED_ERRHTTP, None
+            return FEED_OK, self.fpf
+
         if is_youtube_feed_address(address):
             try:
                 youtube_feed = self.fetch_youtube()
@@ -454,7 +543,6 @@ class FetchFeed:
         elif is_x_host(clean_address):
             twitter_fetcher = self.fetch_twitter(address)
             twitter_feed = twitter_fetcher["xml"]
-            self.x_zero_post_billing = twitter_fetcher.get("zero_post_billing")
             if twitter_fetcher["caller_denied"] or twitter_fetcher["fetch_skipped"]:
                 # Ineligible caller or concurrent in-flight poll: leave shared feed health
                 # and schedule untouched (utils/twitter_fetcher.py).
@@ -581,9 +669,14 @@ class FetchFeed:
                     )
                 self.inject_proxy_validators(forbidden_status)
 
+        direct_timeout = None
+        blocked_retry_status = None
+        raw_feed = None
         if not self.fpf:
             try:
-                headers = self.feed.fetch_headers()
+                self.plain_ua_recovery = None
+                plain_first = self.prefer_plain_user_agent(address)
+                headers = self.feed.fetch_headers(plain=plain_first)
                 if etag:
                     headers["If-None-Match"] = etag
                 if modified:
@@ -619,14 +712,20 @@ class FetchFeed:
                 if etag or modified:
                     headers["A-IM"] = "feed"
                 upgraded_to_https = False
+                # A plain http address can still recover through the HTTPS probe below.
+                plain_http_address = address.startswith("http://") and not self.options.get("archive_page")
                 try:
                     raw_feed = safe_requests_get(address, headers=headers, timeout=15)
-                except (UnsafeUrlError, requests.adapters.ConnectionError, TimeoutError):
+                except (requests.Timeout, TimeoutError) as e:
+                    # utils/feed_fetcher.py: allow one free retry after the 15s timeout.
+                    # At 10s it leaves room for the 15s proxy within the 45s worker limit.
+                    if self.options.get("archive_page") or "openrss.org" in address:
+                        raise
+                    direct_timeout = e
+                    raw_feed = None
+                except (UnsafeUrlError, requests.adapters.ConnectionError):
                     raw_feed = None
                 refused_http1 = raw_feed is not None and raw_feed.status_code == 426
-                # A plain http feed address, the kind the https probe below can upgrade. Archive
-                # fetches are left out: their address is a history page, not the feed.
-                plain_http_address = address.startswith("http://") and not self.options.get("archive_page")
                 # The direct retries further down switch to HTTP/2 once the site has answered
                 # over it, or each of them would get the same 426 and hide the real status.
                 direct_get = safe_requests_get
@@ -676,10 +775,10 @@ class FetchFeed:
                     }
                     fetch_https = safe_http2_get if refused_http1 else safe_requests_get
                     try:
-                        https_feed = fetch_https(https_address, headers=probe_headers, timeout=15)
+                        https_feed = fetch_https(
+                            https_address, headers=probe_headers, timeout=10 if direct_timeout else 15
+                        )
                     except (UnsafeUrlError, requests.RequestException, TimeoutError):
-                        # Any failure of the optional probe (connection refused, read timeout,
-                        # redirect loop) just means the usual http retries run as before.
                         https_feed = None
                     if self.https_probe_is_a_feed(https_feed, https_address):
                         logging.debug(
@@ -689,6 +788,13 @@ class FetchFeed:
                         raw_feed = https_feed
                         address = https_address
                         upgraded_to_https = True
+                    elif direct_timeout:
+                        # utils/feed_fetcher.py: a missing HTTPS copy says nothing about the HTTP
+                        # feed. Only a rate limit or a block should affect how we retry the original.
+                        status = https_feed.status_code if https_feed is not None else None
+                        if status != 429 and status not in BLOCKED_BY_USER_AGENT_STATUSES:
+                            raise direct_timeout
+                        raw_feed = https_feed
                     elif https_feed is not None:
                         logging.debug(
                             "   ---> [%-30s] ~FYhttps answered without a feed, keeping the usual retries: %s"
@@ -705,6 +811,16 @@ class FetchFeed:
                             retry_address = https_address
                             address = https_address
                             upgraded_to_https = True
+                elif direct_timeout:
+                    raw_feed = direct_get(address, headers=self.feed.fetch_headers(fake=True), timeout=10)
+                if direct_timeout and raw_feed.status_code >= 400:
+                    status = raw_feed.status_code
+                    if status not in BLOCKED_BY_USER_AGENT_STATUSES:
+                        self.feed.save_feed_history(
+                            status, "Rate Limited (429)" if status == 429 else "HTTP Error"
+                        )
+                        return FEED_ERRHTTP, None
+                    blocked_retry_status = status
                 if raw_feed and raw_feed.status_code == 304:
                     logging.debug("   ---> [%-30s] ~FGFeed not modified (304)" % (self.feed.log_title[:30]))
                     self.feed = self.feed.save()
@@ -713,7 +829,15 @@ class FetchFeed:
                 # A requests.Response is falsy for any 4xx or 5xx, so these branches test
                 # for None: with plain truthiness a real 429 fell through to the timeout
                 # branch below and got the fake-header retry it is meant to be spared.
-                if raw_feed is None or raw_feed.status_code >= 400:
+                if not direct_timeout and (
+                    raw_feed is None
+                    or raw_feed.status_code >= 400
+                    or (
+                        raw_feed.status_code == 202
+                        and not raw_feed.content
+                        and not self.options.get("archive_page")
+                    )
+                ):
                     # Handle 429 rate limiting specially - don't retry immediately
                     if raw_feed is not None and raw_feed.status_code == 429:
                         logging.debug(
@@ -760,22 +884,24 @@ class FetchFeed:
                         and raw_feed.status_code in BLOCKED_BY_USER_AGENT_STATUSES
                         and "openrss.org" not in self.feed.feed_address
                     ):
-                        # Forum #13835: bugs.kde.org refuses any User-Agent that carries a
-                        # desktop browser string, which both the default UA and the fake
-                        # header retry above do, and serves the plain NewsBlur UA. That plain
-                        # UA was only ever tried in fetch_forbidden, which a feed reaches after
-                        # a paid proxy fetch succeeded once, so a one-subscriber feed over its
-                        # proxy budget sat at 403 forever. One more direct request is cheaper
-                        # than a proxy credit and needs no budget. utils/feed_fetcher.py
+                        # Keep the same three attempts when a site's preference changes.
+                        # Forum #13835 needs the plain UA, while another feed on the same
+                        # host may still need the default one. utils/feed_fetcher.py
                         logging.debug(
-                            "   ***> [%-30s] ~FRFeed fetch was %s with a browser UA too, trying the plain one"
-                            % (self.feed.log_title[:30], raw_feed.status_code)
+                            "   ***> [%-30s] ~FRFeed fetch returned %s, trying the %s user agent"
+                            % (
+                                self.feed.log_title[:30],
+                                raw_feed.status_code,
+                                "default" if plain_first else "plain",
+                            )
                         )
                         raw_feed = direct_get(
                             retry_address,
-                            headers=self.feed.fetch_headers(plain=True),
+                            headers=self.feed.fetch_headers(plain=not plain_first),
                             timeout=15,
                         )
+                        if not plain_first:
+                            self.plain_ua_recovery = raw_feed
 
                 # Detect bot challenge pages (e.g., Anubis) that return 200 + text/html
                 # instead of RSS/XML. The fake browser UA in our default User-Agent
@@ -790,7 +916,9 @@ class FetchFeed:
                             or "checking your browser" in body_preview
                             or "cf-browser-verification" in body_preview
                         )
-                        if is_bot_challenge:
+                        if is_bot_challenge and not plain_first and self.plain_ua_recovery is None:
+                            if direct_timeout:
+                                raise direct_timeout
                             logging.debug(
                                 "   ***> [%-30s] ~FRBot challenge page detected, retrying without browser UA suffix"
                                 % (self.feed.log_title[:30])
@@ -800,12 +928,13 @@ class FetchFeed:
                                 headers=self.feed.fetch_headers(plain=True),
                                 timeout=15,
                             )
+                            self.plain_ua_recovery = raw_feed
 
                 json_feed_content_type = any(
                     json_feed in raw_feed.headers.get("Content-Type", "")
                     for json_feed in ["application/feed+json", "application/json"]
                 )
-                if raw_feed.content and json_feed_content_type:
+                if raw_feed.content and json_feed_content_type and raw_feed.status_code < 400:
                     # JSON Feed
                     json_feed = self.fetch_json_feed(address, raw_feed)
                     if not json_feed:
@@ -899,6 +1028,8 @@ class FetchFeed:
                 if upgraded_to_https and self.fpf and self.fpf.entries:
                     self.fpf["href"] = address
                     self.fpf["upgraded_to_https"] = True
+            except (requests.Timeout, TimeoutError) as e:
+                direct_timeout = e
             except Exception as e:
                 logging.debug(
                     "   ***> [%-30s] ~FRFeed failed to fetch with request, trying feedparser: %s"
@@ -906,7 +1037,14 @@ class FetchFeed:
                 )
                 # raise e
 
-        if (not self.fpf or self.options.get("force_fp", False)) and "openrss.org" not in address:
+        if self.plain_ua_recovery is not None:
+            self.remember_plain_user_agent()
+
+        # utils/feed_fetcher.py: feedparser's URL retries have no request timeout. After a
+        # direct timeout they can use up all 45 seconds before the budgeted proxy runs.
+        force_fp = self.options.get("force_fp")
+        allow_url_fetch = "openrss.org" not in address and (force_fp or not direct_timeout)
+        if (not self.fpf or force_fp) and allow_url_fetch:
             try:
                 # Only HTTP(S) addresses can be SSRF vectors. Non-HTTP addresses
                 # (e.g. local file paths in test fixtures) are read directly by
@@ -920,7 +1058,7 @@ class FetchFeed:
                 logging.debug("   ***> [%-30s] ~FRFeed fetch error: %s" % (self.feed.log_title[:30], e))
                 pass
 
-        if not self.fpf and "openrss.org" not in address:
+        if not self.fpf and allow_url_fetch:
             try:
                 logging.debug(
                     "   ***> [%-30s] ~FRTurning off headers: %s" % (self.feed.log_title[:30], address)
@@ -935,42 +1073,59 @@ class FetchFeed:
             except FEEDPARSER_FETCH_ERRORS as e:
                 logging.debug("   ***> [%-30s] ~FRFetch failed: %s." % (self.feed.log_title[:30], e))
 
-        # ScrapingBee fallback: all normal fetch methods exhausted
-        if not self.fpf and not self.should_skip_paid_proxy():
+        # The Seattle Times can return HTTP 202 with zero bytes. feedparser's URL fetch
+        # still returns a truthy result with headers and status, but only sets version
+        # once it has a body to parse. A real RSS feed with no stories is still valid.
+        # Without this check ProcessFeed records 200 OK. See utils/feed_fetcher.py.
+        empty_accepted = self.fpf and self.fpf.get("status") == 202 and "version" not in self.fpf
+        if empty_accepted or (direct_timeout and not self.fpf):
+            # The proxy would fetch the front page instead of the requested archive page.
+            if self.options.get("archive_page"):
+                return FEED_ERRHTTP, None
+            self.fpf = None
+
+        # feedparser also returns a truthy document for a 403. Give the first block
+        # the same retries as a known forbidden feed. Keep the original for ProcessFeed
+        # to record when neither provider recovers it. utils/feed_fetcher.py
+        forbidden = self.fpf and self.fpf.get("status") == 403 and not self.options.get("archive_page")
+        if (not self.fpf or forbidden) and not self.should_skip_paid_proxy():
+            original = self.fpf
             logging.debug(
-                "   ***> [%-30s] ~FYAll fetch methods failed, trying ScrapingBee fallback"
-                % (self.feed.log_title[:30])
+                "   ***> [%-30s] ~FYAll fetch methods failed, trying paid proxies" % self.feed.log_title[:30]
             )
-            sb_status, sb_body = self.fetch_scrapingbee()
-            if sb_status == 304:
+            direct_status = raw_feed.status_code if raw_feed is not None else None
+            proxy_status, proxy_body = self.fetch_with_proxies(direct_status=direct_status)
+            if proxy_status == 304:
                 # The proxy reached the site and the feed hasn't changed while every direct
                 # fetch failed, so the site is blocking us: remember that and skip the parse.
                 if not self.feed.is_forbidden:
                     self.feed = self.feed.set_is_forbidden()
                 self.feed.save_feed_history(304, "Not modified")
                 return FEED_SAME, None
-            if sb_status == 200 and sb_body:
-                processed_body = preprocess_feed_encoding(sb_body)
+            if proxy_status == 200 and proxy_body:
+                processed_body = preprocess_feed_encoding(proxy_body)
                 try:
                     self.fpf = feedparser.parse(processed_body)
                 except FEEDPARSER_FETCH_ERRORS as e:
-                    logging.debug(
-                        "   ***> [%-30s] ~FRScrapingBee parse error: %s" % (self.feed.log_title[:30], e)
-                    )
+                    logging.debug("   ***> [%-30s] ~FRProxy parse error: %s" % (self.feed.log_title[:30], e))
                     self.fpf = None
-                self.inject_proxy_validators(sb_status)
+                self.inject_proxy_validators(proxy_status)
                 if self.fpf and (
                     self.fpf.entries or getattr(self.fpf.feed, "title", None) or self.fpf.version
                 ):
                     if not self.feed.is_forbidden:
                         self.feed = self.feed.set_is_forbidden()
-                    logging.debug(
-                        "   ---> [%-30s] ~FGScrapingBee fallback succeeded" % (self.feed.log_title[:30])
-                    )
+                    logging.debug("   ---> [%-30s] ~FGProxy fallback succeeded" % self.feed.log_title[:30])
                 else:
-                    self.fpf = None
+                    self.fpf = original
 
         if not self.fpf:
+            if empty_accepted:
+                self.feed.save_feed_history(202, "Empty feed response")
+            elif blocked_retry_status:
+                self.feed.save_feed_history(blocked_retry_status, "HTTP Error")
+            elif direct_timeout:
+                self.feed.save_feed_history(505, "Timeout")
             return FEED_ERRHTTP, None
 
         logging.debug(
@@ -1004,7 +1159,6 @@ class FetchFeed:
             "status": twitter_fetcher.http_error_status,
             "error": twitter_fetcher.error_message,
             "pending_commit": twitter_fetcher.pending_state_commit,
-            "zero_post_billing": twitter_fetcher.pending_zero_post_billing,
         }
 
     def fetch_facebook(self):
@@ -1072,6 +1226,17 @@ class FetchFeed:
         youtube_fetcher = YoutubeFetcher(self.feed, self.options)
         return youtube_fetcher.fetch()
 
+    def proxy_request_headers(self):
+        """Ask for the full feed on a forced refresh, otherwise reuse the site's validators."""
+        headers = {}
+        if self.options.get("force"):
+            return headers
+        if self.feed.etag:
+            headers["If-None-Match"] = self.feed.etag
+        if self.feed.last_modified:
+            headers["If-Modified-Since"] = http_date(calendar.timegm(self.feed.last_modified.utctimetuple()))
+        return headers
+
     def fetch_scrapingbee(self, js_scrape=False):
         url = "https://app.scrapingbee.com/api/v1"
         try:
@@ -1088,37 +1253,14 @@ class FetchFeed:
             "return_page_source": "true",
         }
 
-        # Conditional request headers. ScrapingBee forwards any spb-* request header to
-        # the site (with forward_headers enabled), so these have to be the request-side
-        # validators If-None-Match / If-Modified-Since. Sending spb-etag / spb-last-modified
-        # forwarded ETag / Last-Modified, which are response headers a site ignores, so no
-        # forbidden feed ever came back 304 and every fetch cost a credit.
-        # A forced refresh wants the full feed, so it sends no validators.
-        headers = {}
-        send_validators = not self.options.get("force")
-        if send_validators and (self.feed.etag or self.feed.last_modified):
+        # ScrapingBee strips the spb- prefix before forwarding headers. utils/feed_fetcher.py
+        headers = {"spb-" + name.lower(): value for name, value in self.proxy_request_headers().items()}
+        if headers:
             params["forward_headers"] = "true"
-
-        if send_validators and self.feed.etag:
-            headers["spb-if-none-match"] = self.feed.etag
-        if send_validators and self.feed.last_modified:
-            modified = self.feed.last_modified.utctimetuple()[:7]
-            short_weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            modified_header = "%s, %02d %s %04d %02d:%02d:%02d GMT" % (
-                short_weekdays[modified[6]],
-                modified[2],
-                months[modified[1] - 1],
-                modified[0],
-                modified[3],
-                modified[4],
-                modified[5],
-            )
-            headers["spb-if-modified-since"] = modified_header
 
         logging.debug(
             "   ***> [%-30s] ~FRForbidden feed fetch with ScrapingBee%s: %s"
-            % (self.feed.log_title[:30], " (JS enabled)" if js_scrape else "", self.feed.feed_address)
+            % (self.feed.log_title[:30], " (JS enabled)" if js_scrape else "", self.feed.loggable_address)
         )
 
         try:
@@ -1148,7 +1290,7 @@ class FetchFeed:
                 return status_code, None
 
             if status_code != 200:
-                site_status = response.headers.get("Spb-initial-status-code")
+                site_status = scrapingbee_origin_status(response)
                 logging.debug(
                     "   ***> [%-30s] ~FRScrapingBee fetch failed with status %s%s"
                     % (
@@ -1157,15 +1299,17 @@ class FetchFeed:
                         " (site returned %s)" % site_status if site_status else "",
                     )
                 )
-                return status_code, None
+                return site_status, None
 
-            body = smart_str(response.content)
+            if is_blocked_response(response):
+                logging.debug("   ***> [%-30s] ~FRScrapingBee bot challenge" % self.feed.log_title[:30])
+                return 403, None
+            body = proxy_feed_body(self.feed.feed_address, response, self.feed)
             if not body:
                 logging.debug(
-                    "   ***> [%-30s] ~FRScrapingBee fetch failed: empty response"
-                    % (self.feed.log_title[:30],)
+                    "   ***> [%-30s] ~FRScrapingBee did not return a feed" % (self.feed.log_title[:30],)
                 )
-                return response.status_code, None
+                return None, None
 
             logging.debug(
                 "   ***> [%-30s] ~FGScrapingBee fetch succeeded: %s bytes"
@@ -1175,108 +1319,48 @@ class FetchFeed:
         except Exception as e:
             RScrapingBee.record("feed", None, url=self.feed.feed_address)
             logging.debug(
-                "   ***> [%-30s] ~FRScrapingBee fetch error: %s" % (self.feed.log_title[:30], str(e))
+                "   ***> [%-30s] ~FRScrapingBee error: %s" % (self.feed.log_title[:30], type(e).__name__)
             )
             return None, None
 
-    def fetch_scrapeninja(self, js_scrape=False):
-        url = "https://scrapeninja.p.rapidapi.com/scrape"
-        if js_scrape:
-            url = "https://scrapeninja.p.rapidapi.com/scrape-js"
-        try:
-            validate_public_url(self.feed.feed_address)
-        except UnsafeUrlError as e:
-            logging.debug(
-                "   ***> [%-30s] ~FRScrapeNinja target URL rejected: %s" % (self.feed.log_title[:30], e)
-            )
-            return None, None
-
-        payload = {"url": self.feed.feed_address}
-
-        # Add custom headers for conditional requests
-        custom_headers = {}
-        if self.feed.etag:
-            custom_headers["If-None-Match"] = self.feed.etag
-        if self.feed.last_modified:
-            modified = self.feed.last_modified.utctimetuple()[:7]
-            short_weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-            months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            modified_header = "%s, %02d %s %04d %02d:%02d:%02d GMT" % (
-                short_weekdays[modified[6]],
-                modified[2],
-                months[modified[1] - 1],
-                modified[0],
-                modified[3],
-                modified[4],
-                modified[5],
-            )
-            custom_headers["If-Modified-Since"] = modified_header
-
-        if custom_headers:
-            payload["customHeaders"] = custom_headers
-
-        headers = {
-            "x-rapidapi-key": settings.SCRAPENINJA_API_KEY,
-            "x-rapidapi-host": "scrapeninja.p.rapidapi.com",
-            "Content-Type": "application/json",
-        }
-        logging.debug(
-            "   ***> [%-30s] ~FRForbidden feed fetch with ScrapeNinja: %s -> %s"
-            % (self.feed.log_title[:30], url, payload)
+    def fetch_kasaro(self):
+        response = fetch_kasaro(
+            self.feed.feed_address, source="feed", headers=self.proxy_request_headers(), feed=self.feed
         )
-
-        try:
-            response = requests.post(url, json=payload, headers=headers, timeout=15)
-
-            if response.status_code == 304:
-                logging.debug(
-                    "   ***> [%-30s] ~FGScrapeNinja returned 304 Not Modified" % (self.feed.log_title[:30],)
-                )
-                return response.status_code, None
-
-            if response.status_code != 200:
-                logging.debug(
-                    "   ***> [%-30s] ~FRScrapeNinja fetch failed with status %s"
-                    % (self.feed.log_title[:30], response.status_code)
-                )
-                return response.status_code, None
-
-            body = response.json().get("body")
-            if not body:
-                logging.debug(
-                    "   ***> [%-30s] ~FRScrapeNinja fetch failed: empty body in response"
-                    % (self.feed.log_title[:30],)
-                )
-                return response.status_code, None
-
-            if "enable JS" in body and not js_scrape:
-                logging.debug(
-                    "   ***> [%-30s] ~FYScrapeNinja requires JS, retrying with JS enabled"
-                    % (self.feed.log_title[:30],)
-                )
-                return self.fetch_scrapeninja(js_scrape=True)
-
-            logging.debug(
-                "   ***> [%-30s] ~FGScrapeNinja fetch succeeded: %s bytes"
-                % (self.feed.log_title[:30], len(body))
-            )
-            return response.status_code, body
-        except Exception as e:
-            logging.debug(
-                "   ***> [%-30s] ~FRScrapeNinja fetch error: %s" % (self.feed.log_title[:30], str(e))
-            )
+        if response is None:
             return None, None
+        if response.status_code == 304:
+            return 304, None
+
+        # An error page from ScrapingBee can have its own ETag. Only save validators
+        # from the response that supplied the feed. utils/feed_fetcher.py
+        self.proxy_validators = {
+            "etag": response.headers.get("ETag"),
+            "modified": response.headers.get("Last-Modified"),
+        }
+        body = proxy_feed_body(self.feed.feed_address, response, self.feed)
+        return (200, body) if body else (None, None)
+
+    def fetch_with_proxies(self, direct_status=None, js_scrape=False):
+        status, body = self.fetch_scrapingbee(js_scrape=js_scrape)
+        if body or status == 304 or self.options.get("archive_page"):
+            return status, body
+        if status in KASARO_SKIP_STATUSES or direct_status in KASARO_SKIP_STATUSES:
+            return status, body
+        backup_status, backup_body = self.fetch_kasaro()
+        return backup_status or status, backup_body
 
     @staticmethod
     def scrapingbee_status(response):
         """
         ScrapingBee answers 500 whenever the target site didn't return 2xx and reports the
-        site's real status in Spb-initial-status-code, so a 304 Not Modified arrives as a
-        500 (verified against the live API). Unwrap it so a conditional request that worked
-        counts as unchanged instead of as a failed fetch.
+        site's real status in Spb-initial-status-code. Preserve a 304 Not Modified or
+        a status that rules out trying another proxy.
         """
-        if response.status_code == 500 and response.headers.get("Spb-initial-status-code") == "304":
-            return 304
+        if response.status_code == 500:
+            site_status = scrapingbee_origin_status(response)
+            if site_status == 304 or site_status in KASARO_SKIP_STATUSES:
+                return site_status
         return response.status_code
 
     def should_skip_paid_proxy(self):
@@ -1337,7 +1421,7 @@ class FetchFeed:
     def inject_proxy_validators(self, status_code):
         """
         feedparser.parse(string) never sets status/etag/modified, so after a proxy fetch they
-        are injected here from the Spb-* response headers kept by fetch_scrapingbee. Without
+        are injected here from the successful proxy's response headers. Without
         this, ProcessFeed.compare_feed_attribute_changes would wipe the stored validators and
         the next conditional request would have nothing to send.
         """
@@ -1353,6 +1437,7 @@ class FetchFeed:
         # First, try plain UA without browser suffix. Feeds may have been
         # incorrectly marked forbidden because the browser UA triggered a
         # bot challenge (e.g., Anubis), while the plain feed fetcher UA works fine.
+        plain_resp = None
         try:
             plain_resp = safe_requests_get(
                 self.feed.feed_address,
@@ -1368,24 +1453,17 @@ class FetchFeed:
                     )
                     self.feed.is_forbidden = False
                     self.feed = self.feed.save()
-                    return plain_resp.status_code, smart_str(plain_resp.content)
+                    body = smart_str(plain_resp.content)
+                    self.plain_ua_recovery = plain_resp
+                    return plain_resp.status_code, body
         except Exception:
             pass
 
         if self.should_skip_paid_proxy():
             return None, None
 
-        # Try ScrapingBee first
-        status_code, body = self.fetch_scrapingbee(js_scrape=js_scrape)
-        if status_code and (body or status_code == 304):
-            return status_code, body
-
-        # If ScrapingBee fails, try ScrapeNinja
-        logging.debug(
-            "   ***> [%-30s] ~FYScrapingBee failed, trying ScrapeNinja" % (self.feed.log_title[:30],)
-        )
-
-        return self.fetch_scrapeninja(js_scrape=js_scrape)
+        direct_status = plain_resp.status_code if plain_resp is not None else None
+        return self.fetch_with_proxies(direct_status=direct_status, js_scrape=js_scrape)
 
 
 class ProcessFeed:
@@ -1583,7 +1661,7 @@ class ProcessFeed:
             return FEED_ERRHTTP, dict(new=0, updated=0, same=0, error=1)
 
         # PubSubHubbub
-        if not self.options.get("archive_page", None):
+        if not self.options.get("archive_page") and not self.feed.feed_address.startswith(feed_auth.PREFIX):
             self.check_feed_for_push()
 
         # Push notifications
@@ -2178,8 +2256,6 @@ class FeedFetcherWorker:
 
                 ffeed = FetchFeed(feed_id, self.options)
                 ret_feed, fetched_feed = ffeed.fetch()
-                if ffeed.x_zero_post_billing:
-                    charge_x_feed_commit(feed.pk, ffeed.x_zero_post_billing)
                 if ffeed.x_skip_feed_update:
                     self.options["_x_skip_schedule"] = True
                     continue
@@ -2470,6 +2546,9 @@ class FeedFetcherWorker:
 
     def fetch_and_process_archive_pages(self, feed_id):
         feed = Feed.get_by_id(feed_id)
+        # feed_auth.py only authenticates the exact URL, never guessed archive pages.
+        if feed and feed.feed_address.startswith(feed_auth.PREFIX):
+            return
         # X/Twitter feeds all route through TwitterFetcher (since_id pagination for users, 410
         # for non-profiles), never RSS RFC 5005 / ?page= / ?paged= archive walks; exit early so
         # user-wide archive backfills skip them too (utils/feed_fetcher.py, utils/twitter_fetcher.py).

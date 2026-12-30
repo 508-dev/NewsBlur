@@ -56,6 +56,7 @@ When I report a bug, don't start by trying to fix it. Instead, start by writing 
 - **iOS**: See `clients/ios/CLAUDE.md` for iOS simulator testing and development
   - **Reuse the existing booted simulator**: before any iOS build/install/launch/screenshot flow, run `python3 clients/ios/run_ios.py list` and use the already booted simulator UDID. Build, install, and launch onto that same simulator. Do not create, clone, boot, or switch to a new simulator unless no usable simulator is booted or a clean device state is explicitly needed.
   - **All new iOS files must be written in Swift** (not Objective-C)
+  - **Physical device install (direct Wi-Fi/USB first, Tailnet OTA fallback)**: always check `xcrun devicectl list devices` first; whenever the target physical iPhone (e.g., `ClayPhone Duo`) is `available (paired)` on Wi-Fi/USB, install and launch directly via `xcrun devicectl device install app` + `xcrun devicectl device process launch --terminate-existing` instead of showing an OTA download link. Only fall back to Tailnet OTA `.ipa` install when the device is unreachable via USB/CoreDevice (or OTA is explicitly requested): archive with `ENABLE_DEBUG_DYLIB=NO` (for `Debug` schemes like `NewsBlur Alpha`), export a `development` `.ipa` + `manifest.plist`, serve them from a gitignored `clients/ios/build/ota/` folder over a local threaded Python HTTP server with explicit `.plist`/`.ipa` MIME types, and expose it on a dedicated subpath via `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=10443 --set-path /nb-alpha http://127.0.0.1:<port>` (full runbook in `clients/ios/CLAUDE.md`).
 - **Android**: Use the adb/emulator workflow below for emulator testing and screenshots
   - **Reuse the existing running emulator**: before any Android build/install/launch/screenshot flow, run `adb devices -l` and use the already attached emulator/device. Install and launch onto that same target. Do not start a new emulator unless no usable emulator/device is attached or a clean device state is explicitly needed.
   - **Commit early and often for Android work**: make frequent commits throughout implementation so there is a clear trail of changes; commit freely rather than batching large edits.
@@ -136,6 +137,8 @@ adb -s emulator-5554 exec-out screencap -p > /tmp/newsblur-launch-02.png
 - `make assets-pull` downloads them, `make assets-push` uploads new or changed files and rewrites the manifests (commit those), `make assets-status` shows what differs. Never commit those media files to git.
 
 ## Build & Test Commands
+
+**Check the local machine's load before starting heavy tests.** If the machine is under heavy load, skip heavy local runs and let CI run them. Keep local checks focused and lightweight, and verify the CI results on the latest commit.
 - `make` - Smart default: starts/updates NewsBlur, applies migrations (safe to run after git pull)
 - `make rebuild` - Full rebuild with all images (for Docker config changes)
 - `make nb` - Fast startup without rebuild (legacy, use `make` instead)
@@ -168,12 +171,13 @@ Note: All docker commands must use `-t` instead of `-it` to avoid interactive mo
 
 ## Deployment Commands
 **Standard code deploys (use these):**
-- `make deploy` - Deploy to the web/app servers. Runs `ansible-playbook ansible/deploy.yml -l app`. This is the command for regular web code changes (views, models, settings served by web).
+- `make deploy_static` - Deploy web/app code **and** rebuild/copy JS/CSS static assets (`ansible-playbook ansible/deploy.yml -l app --tags static`). **Use this whenever a change touches any JS, CSS, or static asset** (it runs migrations, compiles/uploads `static_py3.tgz`, pulls app code, and rolls Group A/B app servers — you do not need to run `make deploy` separately). Use `make staging_static` for staging when JS/CSS changed.
+- `make deploy` - Deploy Python/template-only web code to the web/app servers (`ansible-playbook ansible/deploy.yml -l app`). Skips JS/CSS compilation and upload, so only use when no static files changed.
 - `make celery` - Deploy to the task/Celery servers. Runs `ansible-playbook ansible/deploy.yml -l task`. Required whenever the change touches code that runs inside a Celery task (tasks, models called by tasks, scoring, etc.).
-- A change spanning both web and task code needs **both** `make deploy` and `make celery`.
-- Both migrate the database first. `ansible/playbooks/deploy_migrate.yml` checks out the code being deployed into `/srv/newsblur_migrate` on one server, runs `manage.py migrate` from it in a throwaway container, and stops the whole deploy if that fails, all before any server pulls code or restarts. So `make deploy` and `make celery` are safe in either order, and no server ever runs models its database lacks. `make deploy_migrate` runs just that step. The catch: every migration must keep the previous release working (see Database Migrations below).
+- A change spanning both web and task code needs **both** `make deploy_static` (or `make deploy` if Python-only) and `make celery`.
+- All three migrate the database first. `ansible/playbooks/deploy_migrate.yml` checks out the code being deployed into `/srv/newsblur_migrate` on one server, runs `manage.py migrate` from it in a throwaway container, and stops the whole deploy if that fails, all before any server pulls code or restarts. So `make deploy` / `make deploy_static` and `make celery` are safe in either order, and no server ever runs models its database lacks. `make deploy_migrate` runs just that step. The catch: every migration must keep the previous release working (see Database Migrations below).
 
-**Do NOT run the full `apd`/`ansible-playbook ansible/deploy.yml` (no `-l`) for routine deploys.** A full apd can strand prod web servers in HAProxy MAINT if the hstaging disable step fails. Prefer the scoped `make deploy` / `make celery` targets above.
+**Do NOT run the full `apd`/`ansible-playbook ansible/deploy.yml` (no `-l`) for routine deploys.** A full apd can strand prod web servers in HAProxy MAINT if the hstaging disable step fails. Prefer the scoped `make deploy_static` / `make deploy` / `make celery` targets above.
 
 **Reference (rarely needed directly):**
 - `aps` - Alias for `ansible-playbook ansible/setup.yml` - Used only for setting up new servers or making global config changes (e.g., installing new packages).
@@ -349,6 +353,7 @@ Other useful endpoints: `vitals.crashrate`, `vitals.anrrate`, `vitals.errors.cou
 - `?test=growth1` - Test feed_added growth prompt
 - `?test=growth2` - Test stories_read growth prompt
 - `?test=growth3` - Test the organize growth prompt that opens Reorganize with AI (shows on any plan and site count, every load, and saves nothing)
+- `?test=intent_web_feeds` - Open what a new account signed up for, with its welcome note, on any account (any sign-up intent works after `intent_`: `newsletters`, `youtube`, `training`, `archive`, `premium_archive` and the rest of `SIGNUP_INTENTS` in `apps/static/acquisition.py`); reads and clears nothing
 - `?test=faq` - Open the FAQ dialog on load (also works as `?next=faq`)
 - `?test=feedchooser` - Open the feed chooser modal on load (also works as `?next=feedchooser`)
 - `?test=premium` - Open the premium upgrade modal on load (also works as `?next=premium`)

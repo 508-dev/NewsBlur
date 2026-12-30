@@ -4,6 +4,24 @@ import WebKit
 
 @testable import NewsBlur
 
+extension XCTestCase {
+    // FeedToolbarLayoutTests.swift and LoginViewControllerTests.swift exercise a specific bar mode
+    // without changing the user's per-feed overrides, customization flags or widget preferences.
+    @MainActor func useStoryFeedBarMode(_ mode: String) {
+        let defaults = UserDefaults.standard
+        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        var arguments = original
+        arguments[ReaderAppearance.viewSettingsCacheKey] = [String: String]()
+        arguments["sd_bar"] = mode
+        defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: defaults)
+        addTeardownBlock {
+            defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain)
+            NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: defaults)
+        }
+    }
+}
+
 @MainActor final class Test_FeedToolbarLayout: XCTestCase {
     #if targetEnvironment(macCatalyst)
     func test_macSidebarKeepsAllTextAndOriginalButtonsSeparateFromSelectedFilter() throws {
@@ -285,12 +303,13 @@ import WebKit
         navigation.delegate = transition
 
         for cancelled in [true, true, false] {
+            let startedBefore = transition.startedTransitions
             transition.driver = UIPercentDrivenInteractiveTransition()
             navigation.popViewController(animated: true)
             transition.driver?.update(0.2)
-            let held = expectation(description: "Hold landscape interactive Back")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { held.fulfill() }
-            wait(for: [held], timeout: 2)
+            // FeedToolbarLayoutTests.swift holds Back where UIKit has started it, however long a busy runner takes to
+            // get there, rather than for a fixed time that a stalled main thread can end before UIKit starts it.
+            turnRunLoop(until: "UIKit starts the landscape interactive Back") { transition.startedTransitions > startedBefore }
             XCTAssertNotNil(navigation.transitionCoordinator)
             XCTAssertTrue(navigation.topViewController === feeds,
                           "UIKit provisionally exposes the destination before deciding whether Back completes")
@@ -303,7 +322,7 @@ import WebKit
             let coordinator = try XCTUnwrap(navigation.transitionCoordinator)
             coordinator.animate(alongsideTransition: nil) { _ in completed.fulfill() }
             if cancelled { transition.driver?.cancel() } else { transition.driver?.finish() }
-            wait(for: [completed], timeout: 3)
+            wait(for: [completed], timeout: SimulatorTestTiming.realWorkTimeout)
             XCTAssertTrue(navigation.topViewController === (cancelled ? stories : feeds))
             XCTAssertEqual(bar.topItem?.title, cancelled ? "Engadget" : "samuel")
             XCTAssertEqual(bar.topItem?.rightBarButtonItem?.title, cancelled ? "Settings" : nil)
@@ -450,6 +469,7 @@ import WebKit
     }
 
     func test_duoArticleScrollIndicatorExcludesListHeaderAndSideToolbarBottomGap() throws {
+        useStoryFeedBarMode("top")
         let app = NewsBlurAppDelegate()
         let detail = DuoPhoneReaderLayout()
         detail.appDelegate = app
@@ -941,6 +961,7 @@ import WebKit
     }
 
     func test_duoArticleFeedHeaderRemainsPinnedDuringScrollingInBothDirections() throws {
+        useStoryFeedBarMode("top")
         let app = NewsBlurAppDelegate()
         let detail = DuoPhoneReaderLayout()
         detail.appDelegate = app
@@ -1002,6 +1023,7 @@ import WebKit
     }
 
     func test_duoArticleFeedHeaderFollowsTopPullAndPinsDuringBottomBounce() throws {
+        useStoryFeedBarMode("top")
         let app = NewsBlurAppDelegate()
         let detail = DuoPhoneReaderLayout()
         detail.appDelegate = app
@@ -1541,7 +1563,7 @@ import WebKit
             XCTAssertTrue(navigation.topViewController === feeds)
             XCTAssertFalse(navigation.isToolbarHidden)
             let feedItems = feeds.toolbarItems ?? []
-            for identifier in ["feed-list-add", "feed-list-settings", "feed-list-intelligence-all",
+            for identifier in ["feed-list-add", "feed-list-style", "feed-list-settings", "feed-list-intelligence-all",
                                "feed-list-intelligence-unread", "feed-list-intelligence-focus", "feed-list-intelligence-saved"] {
                 XCTAssertTrue(feedItems.contains { $0.accessibilityIdentifier == identifier },
                               "Back must restore the feed list's native \(identifier) action")
@@ -1732,6 +1754,7 @@ import WebKit
         try await waitForSettledView(feeds)
         let items = feeds.toolbarItems ?? []
         XCTAssertTrue(items.contains { $0.accessibilityIdentifier == "feed-list-add" }, "Add Site must participate in the system bar")
+        XCTAssertTrue(items.contains { $0.accessibilityIdentifier == "feed-list-style" }, "Style must participate in the system bar")
         XCTAssertTrue(items.contains { $0.accessibilityIdentifier == "feed-list-settings" }, "Settings must participate in the system bar")
         XCTAssertTrue(items.contains { $0.accessibilityIdentifier?.hasPrefix("feed-list-intelligence") == true }, "Intelligence filters must participate in the system bar")
         let filters = items.filter { $0.accessibilityIdentifier?.hasPrefix("feed-list-intelligence-") == true }
@@ -1741,10 +1764,16 @@ import WebKit
             XCTAssertNil(filter.customView, "Native items must retain individual system overflow")
             XCTAssertNotNil(filter.image)
         }
-        for identifier in ["feed-list-add", "feed-list-settings"] {
-            XCTAssertFalse(try XCTUnwrap(items.first { $0.accessibilityIdentifier == identifier }).sharesBackground,
-                           "Add Site and Settings each need a separate background")
-        }
+        XCTAssertFalse(try XCTUnwrap(items.first { $0.accessibilityIdentifier == "feed-list-add" }).sharesBackground,
+                       "Add Site needs a separate background")
+        let styleIndex = try XCTUnwrap(items.firstIndex { $0.accessibilityIdentifier == "feed-list-style" })
+        let settingsIndex = try XCTUnwrap(items.firstIndex { $0.accessibilityIdentifier == "feed-list-settings" })
+        XCTAssertEqual(settingsIndex, styleIndex + 1, "Style must sit directly above Settings")
+        XCTAssertTrue(items[styleIndex].sharesBackground && items[settingsIndex].sharesBackground,
+                      "Style and Settings must share a segmented glass group")
+        let lastFilterIndex = try XCTUnwrap(items.lastIndex { $0.accessibilityIdentifier?.hasPrefix("feed-list-intelligence-") == true })
+        XCTAssertGreaterThan(styleIndex, lastFilterIndex + 1,
+                             "A separator must keep the [Style, Settings] group separate from the intelligence filters")
         XCTAssertTrue(feeds.feedViewToolbar.isHidden, "The horizontal footer must give way to the system vertical bar")
         let window = try XCTUnwrap(feeds.view.window)
         let screenshot = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
@@ -1817,6 +1846,182 @@ import WebKit
         let title = try XCTUnwrap(stories.navigationItem.titleView)
         XCTAssertFalse(title.isHidden)
         XCTAssertTrue(title.isDescendant(of: bar), "The title must remain visible while its stories scroll")
+    }
+
+    func test_duoClosedSidebarControlsDoNotRepopAcrossPushAndPop() async throws {
+        guard #available(iOS 27.1, *) else {
+            throw XCTSkip("Duo vertical sidebar requires iOS 27.1+")
+        }
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? NewsBlurAppDelegate)
+        let feeds = try XCTUnwrap(app.feedsViewController)
+        guard Utilities.usesSystemVerticalBar(feeds.navigationController?.traitCollection ?? feeds.traitCollection) else {
+            throw XCTSkip("Run on a closed iPhone Duo simulator with verticalBarEdge")
+        }
+        let navigation = try XCTUnwrap(feeds.navigationController)
+        let stories = try XCTUnwrap(app.feedDetailViewController)
+        let pages = try XCTUnwrap(app.storyPagesViewController)
+        let window = try XCTUnwrap(feeds.view.window ?? navigation.view.window ?? app.window)
+
+        // Dismiss any initial unauthenticated login modal so the test exercises the real navigation stack.
+        for _ in 0..<40 {
+            if let presenter = app.loginViewController?.presentingViewController ?? window.rootViewController?.presentedViewController {
+                presenter.dismiss(animated: false)
+                break
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        try await Task.sleep(nanoseconds: 250_000_000)
+        app.loginViewController?.presentingViewController?.dismiss(animated: false)
+        window.rootViewController?.presentedViewController?.dismiss(animated: false)
+        navigation.presentedViewController?.dismiss(animated: false)
+
+        app.showFeedsList(animated: false)
+        try await waitForSettledView(feeds)
+
+        // Select a river source so Story Titles keeps its full set of vertical actions.
+        app.storiesCollection.isRiverView = true
+        app.storiesCollection.activeFolder = "everything"
+        feeds.view.layoutIfNeeded()
+        try await Task.sleep(nanoseconds: 300_000_000)
+        if let presenter = app.loginViewController?.presentingViewController {
+            presenter.dismiss(animated: false)
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        defer { app.showFeedsList(animated: false) }
+
+        func railSnapshot() -> (pills: Int, buttons: [(y: CGFloat, width: Int)], readerEntranceAnims: [String]) {
+            var pills = 0
+            var buttons: [(y: CGFloat, width: Int)] = []
+            var anims: [String] = []
+            func walk(_ v: UIView) {
+                let cls = String(describing: type(of: v))
+                if cls.contains("PlatformGlassInteractionView") {
+                    pills += 1
+                } else if cls == "_UIButtonBarButton" {
+                    let f = v.convert(v.bounds, to: window)
+                    buttons.append((f.minY, Int(round(f.width))))
+                }
+                if let keys = v.layer.animationKeys(), keys.contains("readerEntrance") {
+                    let f = v.convert(v.bounds, to: window)
+                    if f.minX >= window.bounds.width - 95 {
+                        anims.append(cls)
+                    }
+                }
+                for c in v.subviews { walk(c) }
+            }
+            walk(window)
+            buttons.sort { $0.y < $1.y }
+            return (pills, buttons, anims)
+        }
+
+        // 1. Push Feeds -> Story Titles (quick realistic cadence: ~450ms before opening a story)
+        navigation.pushViewController(stories, animated: true)
+        let storiesAtPushStart = stories.toolbarItems?.count ?? 0
+        try await Task.sleep(nanoseconds: 450_000_000)
+        let storiesHeaderHiddenBeforePages = stories.storyTitlesHeaderBar?.headerContainer.isHidden ?? true
+
+        // 2. Push Story Titles -> Story Detail
+        navigation.pushViewController(pages, animated: true)
+        let pagesAtPushStart = pages.toolbarItems?.count ?? 0
+        var storiesFlashedHorizontalOnPushPages = false
+        var readerEntranceOnVerticalRail: [String] = []
+        for _ in 0..<11 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if stories.storyTitlesHeaderBar?.headerContainer.isHidden == false {
+                storiesFlashedHorizontalOnPushPages = true
+            }
+            readerEntranceOnVerticalRail.append(contentsOf: railSnapshot().readerEntranceAnims)
+        }
+
+        // 3. Pop Story Detail -> Story Titles
+        let storiesBeforePopFromPages = stories.toolbarItems?.count ?? 0
+        navigation.popViewController(animated: true)
+        let storiesAtPopFromPagesStart = stories.toolbarItems?.count ?? 0
+        var popToStoriesLateRepopSamples: [String] = []
+        for step in 1...24 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            let snap = railSnapshot()
+            let tms = step * 50
+            // Once UIKit settles to Story Titles' 7 resting controls (Back at top + 6 toolbar actions below),
+            // none of the toolbar action buttons (below the Back button) should collapse and repop.
+            if tms >= 550 && snap.buttons.count == 7 {
+                let toolbarWidths = snap.buttons.dropFirst().map(\.width)
+                if toolbarWidths.contains(where: { $0 < 20 }) {
+                    popToStoriesLateRepopSamples.append("\(tms)ms(ws=\(snap.buttons.map(\.width)))")
+                }
+            }
+        }
+
+        // 4. Pop Story Titles -> Feed Titles
+        let feedsBeforePop = feeds.toolbarItems?.count ?? 0
+        navigation.popViewController(animated: true)
+        var storiesFlashedHorizontalOnPopToFeeds = false
+        var popToFeedsLateRepopSamples: [String] = []
+        for step in 1...24 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if step <= 8 && stories.storyTitlesHeaderBar?.headerContainer.isHidden == false {
+                storiesFlashedHorizontalOnPopToFeeds = true
+            }
+            let snap = railSnapshot()
+            let tms = step * 50
+            // Once UIKit settles to Feeds' 7 resting controls (+, 4 intelligence filters, style, settings),
+            // none of them should collapse and repop.
+            if tms >= 550 && snap.buttons.count == 7 {
+                let widths = snap.buttons.map(\.width)
+                if widths.contains(where: { $0 < 20 }) {
+                    popToFeedsLateRepopSamples.append("\(tms)ms(ws=\(widths))")
+                }
+            }
+        }
+
+        // 5. Subsequent Push Feeds -> Story Titles (after popping back to Feeds)
+        let storiesBeforeSecondPush = stories.toolbarItems?.count ?? 0
+        navigation.pushViewController(stories, animated: true)
+        let storiesAtSecondPushStart = stories.toolbarItems?.count ?? 0
+        try await Task.sleep(nanoseconds: 450_000_000)
+
+        let feedsIDs = (feeds.toolbarItems ?? []).compactMap(\.identifier)
+        let storiesIDs = (stories.toolbarItems ?? []).compactMap(\.identifier)
+        let pagesIDs = (pages.toolbarItems ?? []).compactMap(\.identifier)
+        XCTAssertEqual(feedsIDs.count, feeds.toolbarItems?.count ?? 0,
+                       "Every vertical Feed Titles bar button item must have a distinct transition identifier")
+        XCTAssertEqual(storiesIDs.count, stories.toolbarItems?.count ?? 0,
+                       "Every vertical Story Titles bar button item must have a distinct transition identifier")
+        XCTAssertEqual(pagesIDs.count, pages.toolbarItems?.count ?? 0,
+                       "Every vertical Story Detail bar button item must have a distinct transition identifier")
+        XCTAssertTrue(Set(feedsIDs).isDisjoint(with: Set(storiesIDs)),
+                      "Feed Titles and Story Titles vertical toolbar items must not share transition identifiers")
+        XCTAssertTrue(Set(storiesIDs).isDisjoint(with: Set(pagesIDs)),
+                      "Story Titles and Story Detail vertical toolbar items must not share transition identifiers")
+        XCTAssertTrue(Set(feedsIDs).isDisjoint(with: Set(pagesIDs)),
+                      "Feed Titles and Story Detail vertical toolbar items must not share transition identifiers")
+
+        XCTAssertTrue(storiesHeaderHiddenBeforePages,
+                      "Story Titles horizontal bottom bar must stay hidden while vertical bar is active")
+        XCTAssertFalse(storiesFlashedHorizontalOnPushPages,
+                       "Story Titles must not flash its horizontal bottom bar when pushing Story Detail")
+        XCTAssertFalse(storiesFlashedHorizontalOnPopToFeeds,
+                       "Story Titles must not flash its horizontal bottom bar when popping back to Feeds")
+        XCTAssertGreaterThan(storiesAtPushStart, 0,
+                             "Story Titles must have vertical toolbarItems ready before push transition starts")
+        XCTAssertGreaterThan(storiesBeforePopFromPages, 0,
+                             "Story Titles must retain vertical toolbarItems while covered by Story Detail")
+        XCTAssertGreaterThan(storiesAtPopFromPagesStart, 0,
+                             "Story Titles must already have vertical toolbarItems at start of pop from Story Detail")
+        XCTAssertGreaterThan(feedsBeforePop, 0,
+                             "Feed Titles must retain vertical toolbarItems while covered by Story Titles")
+        XCTAssertGreaterThan(storiesBeforeSecondPush, 0,
+                             "Story Titles must retain vertical toolbarItems after popping back to Feeds")
+        XCTAssertGreaterThan(storiesAtSecondPushStart, 0,
+                             "Story Titles must have vertical toolbarItems ready at start of subsequent push")
+        XCTAssertGreaterThan(pagesAtPushStart, 0,
+                             "Story Detail must have vertical toolbarItems ready at start of push")
+        XCTAssertTrue(popToStoriesLateRepopSamples.isEmpty,
+                      "Story Titles vertical sidebar controls must not collapse and repop after transition settles: \(popToStoriesLateRepopSamples)")
+        XCTAssertTrue(popToFeedsLateRepopSamples.isEmpty,
+                      "Feed Titles vertical sidebar controls (intelligence + style) must not collapse and repop after popping from Story Titles: \(popToFeedsLateRepopSamples)")
+        XCTAssertTrue(readerEntranceOnVerticalRail.isEmpty,
+                      "ReaderMotion must not animate UIKit's native vertical sidebar controls: \(readerEntranceOnVerticalRail)")
     }
 
     func test_livePadReselectingFeedClearsPreviousReader() async throws {
@@ -1923,7 +2128,7 @@ import WebKit
 
     func test_livePadFeedSettingsDestinationsRemainPresented() async throws {
         let (app, feeds, window) = try await livePadDialogFixture()
-        var titles = ["Preferences", "Mute Sites", "Organize Sites", "Widget Sites", "Notifications",
+        var titles = ["Preferences", "Mute Sites", "Organize Sites", "Notifications",
                       "Interactions", "Find Friends", "Premium", "Logout"]
         if ["samuel", "Dejal"].contains(app.activeUsername ?? "") { titles.append("Login as") }
         for title in titles {
@@ -2488,8 +2693,20 @@ import WebKit
             let expectedWidth: CGFloat
             if #available(iOS 27.0, *) { expectedWidth = 375 } else { expectedWidth = 359 }
             XCTAssertEqual(toolbar.bounds.width, expectedWidth, accuracy: 0.5)
-            XCTAssertEqual(controller.intelligenceControl.widthForSegment(at: 1), 68,
+            XCTAssertEqual(controller.intelligenceControl.widthForSegment(at: 1), 68, accuracy: 0.01,
                            "Changing child margins must not change the toolbar's available width")
+        }
+        // FeedToolbarLayoutTests.swift: a wide bar also preserves the full labeled 68pt Unread segment across back margins.
+        parent.frame = CGRect(x: 0, y: 0, width: 446, height: 667)
+        navigation.view.frame = parent.frame
+        for right: CGFloat in [16, 0, 1, 1.5, 2.5, 16] {
+            parent.layoutMargins = UIEdgeInsets(top: 0, left: 16, bottom: 0, right: right)
+            parent.setNeedsLayout()
+            parent.layoutIfNeeded()
+            controller.viewDidLayoutSubviews()
+            parent.layoutIfNeeded()
+            XCTAssertEqual(controller.intelligenceControl.widthForSegment(at: 1), 68, accuracy: 0.01,
+                           "Changing child margins must keep full labels on wide toolbars")
         }
         withExtendedLifetime(navigation) {}
     }
@@ -2802,6 +3019,173 @@ import WebKit
         capture("claypad-single-toolbar-full-labels")
 #endif
     }
+
+    func test_feedsDividerHandleAlignsWithColumnBorder() throws {
+        let split = SplitViewController(style: .doubleColumn)
+        split.preferredDisplayMode = .oneBesideSecondary
+        split.preferredSplitBehavior = .tile
+        let primary = UIViewController()
+        let secondary = UIViewController()
+        split.setViewController(primary, for: .primary)
+        split.setViewController(secondary, for: .secondary)
+#if !targetEnvironment(macCatalyst)
+        split.traitOverrides.userInterfaceIdiom = .pad
+        split.traitOverrides.horizontalSizeClass = .regular
+#endif
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1180, height: 820))
+        window.rootViewController = split
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        split.preferredPrimaryColumnWidth = 320
+        split.view.setNeedsLayout()
+        split.view.layoutIfNeeded()
+
+        let divider = try XCTUnwrap(split.view.subviews.first {
+            $0.accessibilityIdentifier == "feeds-sidebar-resize-handle"
+        } as? DividerView)
+        divider.layoutIfNeeded()
+        XCTAssertFalse(divider.isHidden, "The tiled feeds column divider must be visible")
+
+        let grabHandle = try XCTUnwrap(divider.subviews.first { $0.layer.cornerRadius > 0 })
+        let primaryFrame = primary.view.convert(primary.view.bounds, to: split.view)
+        let handleFrame = grabHandle.convert(grabHandle.bounds, to: split.view)
+        XCTAssertEqual(handleFrame.midX, primaryFrame.maxX, accuracy: 0.5,
+                       "The feeds grab handle must be centered directly over the sidebar border")
+    }
+
+    func test_storyDividerHandlesCenterOverBorderLines() throws {
+        let storyboard = UIStoryboard(name: "MainInterface", bundle: Bundle(for: DetailViewController.self))
+        let detail = storyboard.instantiateViewController(identifier: "DetailViewController") {
+            DividerLayoutDetail(coder: $0)
+        }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1000, height: 800))
+        window.rootViewController = detail
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        detail.view.setNeedsLayout()
+        detail.view.layoutIfNeeded()
+
+        let verticalDivider = try XCTUnwrap(detail.verticalDividerView as? DividerView)
+        verticalDivider.layoutIfNeeded()
+        let verticalLine = try XCTUnwrap(verticalDivider.subviews.first { abs($0.bounds.width - 1) < 0.1 })
+        let verticalHandle = try XCTUnwrap(verticalDivider.subviews.first { $0.layer.cornerRadius > 0 })
+        let leftFrame = detail.leftContainerView.convert(detail.leftContainerView.bounds, to: detail.view)
+        let topFrame = detail.topContainerView.convert(detail.topContainerView.bounds, to: detail.view)
+        let verticalLineFrame = verticalLine.convert(verticalLine.bounds, to: detail.view)
+        let verticalHandleFrame = verticalHandle.convert(verticalHandle.bounds, to: detail.view)
+
+        XCTAssertEqual(verticalLineFrame.midX, (leftFrame.maxX + topFrame.minX) / 2, accuracy: 0.1)
+        XCTAssertEqual(verticalHandleFrame.midX, verticalLineFrame.midX, accuracy: 0.1,
+                       "Story titles vertical grab handle must be centered directly over the vertical border line")
+
+        let horizontalDivider = try XCTUnwrap(detail.horizontalDividerView as? DividerView)
+        horizontalDivider.layoutIfNeeded()
+        let horizontalLine = try XCTUnwrap(horizontalDivider.subviews.first { abs($0.bounds.height - 1) < 0.1 })
+        let horizontalHandle = try XCTUnwrap(horizontalDivider.subviews.first { $0.layer.cornerRadius > 0 })
+        let horizontalLineFrame = horizontalLine.convert(horizontalLine.bounds, to: detail.view)
+        let horizontalHandleFrame = horizontalHandle.convert(horizontalHandle.bounds, to: detail.view)
+
+        XCTAssertEqual(horizontalHandleFrame.midY, horizontalLineFrame.midY, accuracy: 0.1,
+                       "Horizontal divider grab handle must be centered directly over the horizontal border line")
+    }
+
+    func test_dividerHandleBackdropHighlightHitAreaAndDoubleTapReset() throws {
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 600, height: 600))
+        let divider = DividerView(frame: CGRect(x: 300, y: 0, width: 5, height: 600))
+        host.addSubview(divider)
+        divider.layoutIfNeeded()
+
+        let backdrop = try XCTUnwrap(divider.subviews.first { $0.accessibilityIdentifier == "divider-handle-backdrop" })
+        let handle = try XCTUnwrap(divider.subviews.first { $0.accessibilityIdentifier == "divider-grab-handle" })
+        let backdropIndex = try XCTUnwrap(divider.subviews.firstIndex(of: backdrop))
+        let handleIndex = try XCTUnwrap(divider.subviews.firstIndex(of: handle))
+
+        XCTAssertLessThan(backdropIndex, handleIndex,
+                          "The knocked-out margin backdrop must render directly behind the grab pill")
+        XCTAssertEqual(backdrop.center.x, handle.center.x, accuracy: 0.1)
+        XCTAssertEqual(backdrop.center.y, handle.center.y, accuracy: 0.1)
+        XCTAssertGreaterThan(backdrop.bounds.height, handle.bounds.height,
+                             "The backdrop must clear a margin along the divider line past both ends of the pill")
+        XCTAssertEqual(handle.bounds.width, 5, accuracy: 0.1)
+        XCTAssertEqual(handle.bounds.height, 44, accuracy: 0.1)
+
+        // Handle stays hidden over the clean divider line at rest until tapped or dragged.
+        XCTAssertFalse(divider.isHandleVisible)
+        XCTAssertEqual(handle.alpha, 0, accuracy: 0.01)
+        XCTAssertEqual(backdrop.alpha, 0, accuracy: 0.01)
+
+        // Expanded 44x88 handle center + 16pt mid-line strip accept touches while top/bottom ends stay clear.
+        XCTAssertTrue(divider.point(inside: CGPoint(x: handle.center.x + 18, y: handle.center.y + 36), with: nil))
+        XCTAssertTrue(divider.point(inside: CGPoint(x: handle.center.x + 6, y: 120), with: nil))
+        XCTAssertFalse(divider.point(inside: CGPoint(x: handle.center.x, y: 20), with: nil))
+
+        // Tapping/revealing makes both handle and margin backdrop visible, and highlighting thickens 5pt -> 6pt.
+        UIView.performWithoutAnimation {
+            divider.revealHandleTemporarily()
+        }
+        XCTAssertTrue(divider.isHandleVisible)
+        XCTAssertEqual(handle.alpha, 1, accuracy: 0.01)
+        XCTAssertEqual(backdrop.alpha, 1, accuracy: 0.01)
+
+        let restingCenterX = handle.center.x
+        UIView.performWithoutAnimation {
+            divider.isHighlighted = true
+            divider.layoutIfNeeded()
+        }
+        XCTAssertEqual(handle.bounds.width, 6, accuracy: 0.1)
+        XCTAssertEqual(handle.center.x, restingCenterX, accuracy: 0.1)
+        UIView.performWithoutAnimation {
+            divider.isHighlighted = false
+            divider.layoutIfNeeded()
+        }
+        XCTAssertEqual(handle.bounds.width, 5, accuracy: 0.1)
+
+        // Enabling onDoubleTapReset wires a 2-tap recognizer for resetting split width.
+        var didReset = false
+        divider.onDoubleTapReset = { didReset = true }
+        let doubleTap = try XCTUnwrap(divider.gestureRecognizers?.compactMap { $0 as? UITapGestureRecognizer }
+            .first { $0.numberOfTapsRequired == 2 })
+        XCTAssertTrue(doubleTap.isEnabled)
+        divider.onDoubleTapReset?()
+        XCTAssertTrue(didReset)
+    }
+
+    func test_unusedHorizontalDividerStaysHiddenInLeftLayout() throws {
+        let app = try XCTUnwrap(NewsBlurAppDelegate.shared)
+        let detail = try XCTUnwrap(app.detailViewController)
+        guard !detail.isPhoneOrCompact, detail.storyTitlesOnLeft else {
+            throw XCTSkip("Requires regular-width storyboard layout with story titles on left")
+        }
+        detail.checkLayout()
+        detail.view.setNeedsLayout()
+        detail.view.layoutIfNeeded()
+        let horizontalDivider = try XCTUnwrap(detail.horizontalDividerView as? DividerView)
+        XCTAssertTrue(horizontalDivider.isHidden,
+                      "The unused horizontal divider must be hidden so its centered handle cannot peek above the bottom edge")
+    }
+
+    /// FeedToolbarLayoutTests.swift turns the main run loop until UIKit reaches a state, at least once so that work it
+    /// queued on main before reaching it also runs. SimulatorTestTiming's bound is only a safety net.
+    private func turnRunLoop(until description: String, file: StaticString = #filePath, line: UInt = #line,
+                             _ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+        repeat {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        } while !condition() && Date() < deadline
+        XCTAssertTrue(condition(), description, file: file, line: line)
+    }
+}
+
+@MainActor private final class DividerLayoutDetail: DetailViewController {
+    override func updateLayout(reload: Bool, fetchFeeds: Bool) {}
 }
 
 @MainActor private final class ToolbarRegularWidthDetail: DetailViewController {
@@ -3079,6 +3463,8 @@ import WebKit
 
 @MainActor private final class FeedBackHeaderTransition: NSObject, UINavigationControllerDelegate, UIViewControllerAnimatedTransitioning {
     var driver: UIPercentDrivenInteractiveTransition?
+    /// How many transitions UIKit has started through this animator.
+    private(set) var startedTransitions = 0
     func navigationController(_ navigationController: UINavigationController,
                               animationControllerFor operation: UINavigationController.Operation,
                               from fromVC: UIViewController, to toVC: UIViewController) -> UIViewControllerAnimatedTransitioning? { self }
@@ -3086,6 +3472,7 @@ import WebKit
                               interactionControllerFor animationController: UIViewControllerAnimatedTransitioning) -> UIViewControllerInteractiveTransitioning? { driver }
     func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval { 0.4 }
     func animateTransition(using context: UIViewControllerContextTransitioning) {
+        startedTransitions += 1
         guard let from = context.view(forKey: .from), let to = context.view(forKey: .to),
               let target = context.viewController(forKey: .to) else { context.completeTransition(false); return }
         context.containerView.insertSubview(to, belowSubview: from)

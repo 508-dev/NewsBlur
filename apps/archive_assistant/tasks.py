@@ -269,7 +269,9 @@ def _call_model_with_tools(user_id, messages, task, publish_event, is_premium_ar
     conversation = [{"role": "system", "content": get_system_prompt()}] + messages
     max_tool_turns = task.max_tool_turns
 
-    stream_kwargs = {"model_id": task.model_id, "max_tokens": 4096, "tools": ARCHIVE_TOOLS}
+    # archive_assistant/tasks.py: Sonnet's thinking counts toward this limit, and running
+    # out in the middle of a tool call loses the call.
+    stream_kwargs = {"model_id": task.model_id, "max_tokens": 16384, "tools": ARCHIVE_TOOLS}
     if task.vendor == "openai_compatible":
         # Bound each local turn so a single slow generation cannot outlast the task's time limit.
         stream_kwargs["timeout"] = LOCAL_TURN_TIMEOUT

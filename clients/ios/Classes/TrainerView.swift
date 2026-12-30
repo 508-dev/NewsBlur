@@ -14,6 +14,11 @@ import SwiftUI
     /// TrainerViewController.swift keeps the natural language prompt state across TrainerView reloads.
     var aiPrompts: TrainerAIPromptModel { get }
     func reloadTrainerContext()
+    func dismissTrainer()
+}
+
+extension TrainerInteraction {
+    func dismissTrainer() {}
 }
 
 struct TrainerView: View {
@@ -28,17 +33,28 @@ struct TrainerView: View {
     @State private var showExplainerExamples = false
 
     var body: some View {
-        VStack(alignment: .leading) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 0) {
+            WindowLightSheetHeader(
+                title: interaction.isStoryTrainer
+                    ? NBLocalization.text("Train Story")
+                    : NBLocalization.text("Train Site"),
+                bottomPadding: 4,
+                closeAccessibilityId: "trainer-close-button",
+                onClose: { interaction.dismissTrainer() }
+            )
+
+            VStack(alignment: .leading, spacing: 6) {
                 Text(trainerQuestion)
-                    .font(font(named: "WhitneySSm-Medium", size: 16))
+                    .font(.system(size: 14.5, weight: .medium))
                     .foregroundColor(textColor)
 
                 explainerBanner
             }
-            .padding()
+            .padding(.horizontal, WindowLightSheetMetrics.horizontalPadding + WindowLightSheetMetrics.headerTitleInset)
+            .padding(.bottom, 10)
 
             List {
+                if cache.startsWithHiddenText { hiddenTextCard }
                 Section(content: {
                     VStack(alignment: .leading) {
                         if interaction.isStoryTrainer {
@@ -211,6 +227,8 @@ struct TrainerView: View {
                     header(story: "Story Text", feed: "Text & Phrases")
                 })
 
+                if !cache.startsWithHiddenText { hiddenTextCard }
+
                 Section(content: {
                     VStack(alignment: .leading) {
                         if !urls.isEmpty {
@@ -285,6 +303,15 @@ struct TrainerView: View {
         .background(listBackground)
         .onAppear {
             reload()
+        }
+    }
+
+    private var hiddenTextCard: some View {
+        Section {
+            hiddenTextSection.listRowBackground(rowBackground)
+        } header: {
+            TrainerHiddenTextHeader(font: font(named: "WhitneySSm-Medium", size: 16), color: textColor,
+                                    isPremiumArchive: isArchive, isPremiumPro: cache.appDelegate.isPremiumPro)
         }
     }
 
@@ -510,21 +537,13 @@ struct TrainerView: View {
         return question
     }
 
-    var listBackground: Color {
-        Color.themed([0xF0F2ED, 0xF3E2CB, 0x2C2C2E, 0x1C1C1E])
-    }
+    var listBackground: Color { WindowLightSheetPalette.background }
 
-    var rowBackground: Color {
-        Color.themed([0xFFFFFF, 0xFAF5ED, 0x3A3A3C, 0x2C2C2E])
-    }
+    var rowBackground: Color { WindowLightSheetPalette.surface }
 
-    var textColor: Color {
-        Color.themed([0x1C1C1E, 0x3C3226, 0xF2F2F7, 0xF2F2F7])
-    }
+    var textColor: Color { WindowLightSheetPalette.textPrimary }
 
-    var secondaryTextColor: Color {
-        Color.themed([0x6E6E73, 0x8B7B6B, 0xAEAEB2, 0x98989D])
-    }
+    var secondaryTextColor: Color { WindowLightSheetPalette.textSecondary }
 
     @ViewBuilder
     func header(story: String? = nil, feed: String) -> some View {

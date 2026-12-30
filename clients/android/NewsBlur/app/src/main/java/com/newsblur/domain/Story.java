@@ -1,8 +1,10 @@
 package com.newsblur.domain;
 
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -112,6 +114,12 @@ public class Story implements Serializable {
     @SerializedName("has_modifications")
     public boolean hasModifications;
 
+    // Story.java: set when the reader's Hide Text patterns removed text from content
+    // (apps/analyzer/hidden_text.py), which ReadingItemFragment.kt offers to show again.
+    // The key is absent otherwise. Added in BlurDatabase.java version 14.
+    @SerializedName("has_hidden_text")
+    public boolean hasHiddenText;
+
     @SerializedName("cluster_stories")
     public ClusterStory[] clusterStories = ClusterStory.EMPTY;
 
@@ -169,7 +177,7 @@ public class Story implements Serializable {
         values.put(DatabaseConstants.STORY_INTELLIGENCE_TOTAL, intelligence.calcTotalIntel());
 		values.put(DatabaseConstants.STORY_TAGS, StoryUtil.nullSafeJoin(",", tags));
 		values.put(DatabaseConstants.STORY_USER_TAGS, StoryUtil.nullSafeJoin(",", userTags));
-		values.put(DatabaseConstants.STORY_HIGHLIGHTS, StoryUtil.nullSafeJoin(",", highlights));
+		values.put(DatabaseConstants.STORY_HIGHLIGHTS, encodeHighlights(highlights));
 		values.put(DatabaseConstants.STORY_READ, read);
 		values.put(DatabaseConstants.STORY_STARRED, starred);
 		values.put(DatabaseConstants.STORY_STARRED_DATE, starredTimestamp);
@@ -182,6 +190,7 @@ public class Story implements Serializable {
         values.put(DatabaseConstants.STORY_THUMBNAIL_URL, thumbnailUrl);
         values.put(DatabaseConstants.STORY_INFREQUENT, infrequent);
         values.put(DatabaseConstants.STORY_HAS_MODIFICATIONS, hasModifications);
+        values.put(DatabaseConstants.STORY_HAS_HIDDEN_TEXT, hasHiddenText);
         values.put(DatabaseConstants.STORY_CLUSTER_STORIES, DatabaseConstants.JsonHelper.toJson(clusterStories));
         values.put(DatabaseConstants.STORY_PROMPT_CLASSIFIERS, PromptClassifierMatch.toJson(promptClassifiers));
 		return values;
@@ -209,7 +218,7 @@ public class Story implements Serializable {
 		story.starred = cursor.getInt(cursor.getColumnIndex(DatabaseConstants.STORY_STARRED)) > 0;
 		story.starredTimestamp = cursor.getLong(cursor.getColumnIndex(DatabaseConstants.STORY_STARRED_DATE));
 		story.tags = TextUtils.split(cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_TAGS)), ",");
-		story.highlights = TextUtils.split(cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_HIGHLIGHTS)), ",");
+		story.highlights = decodeHighlights(cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_HIGHLIGHTS)));
 		story.userTags = TextUtils.split(cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_USER_TAGS)), ",");
 		story.feedId = cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_FEED_ID));
 		story.id = cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_ID));
@@ -218,6 +227,8 @@ public class Story implements Serializable {
         story.sharedTimestamp = cursor.getLong(cursor.getColumnIndex(DatabaseConstants.STORY_SHARED_DATE));
 		story.thumbnailUrl = cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_THUMBNAIL_URL));
 		story.hasModifications = cursor.getInt(cursor.getColumnIndex(DatabaseConstants.STORY_HAS_MODIFICATIONS)) > 0;
+        int hiddenTextIndex = cursor.getColumnIndex(DatabaseConstants.STORY_HAS_HIDDEN_TEXT);
+        story.hasHiddenText = hiddenTextIndex >= 0 && cursor.getInt(hiddenTextIndex) > 0;
         String clusterStoriesJson = cursor.getString(cursor.getColumnIndex(DatabaseConstants.STORY_CLUSTER_STORIES));
         story.clusterStories = ClusterStory.fromJson(clusterStoriesJson);
         int promptClassifiersIndex = cursor.getColumnIndex(DatabaseConstants.STORY_PROMPT_CLASSIFIERS);
@@ -261,6 +272,7 @@ public class Story implements Serializable {
         copy.promptClassifiers = promptClassifiers;
         copy.storyHash = storyHash;
         copy.hasModifications = hasModifications;
+        copy.hasHiddenText = hasHiddenText;
         copy.lastReadTimestamp = lastReadTimestamp;
         copy.searchHit = searchHit;
         copy.thumbnailUrl = thumbnailUrl;
@@ -277,6 +289,53 @@ public class Story implements Serializable {
         // deliberately skipped: content, shortContent, imageUrls, secureImageUrls,
         // secureImageThumbnails, publicComments, friendsComments, friendsShares, clusterStories
         return copy;
+    }
+
+    // Story.java stores highlights as a JSON array in SQLite so commas inside highlighted passages survive round-trips.
+    public static String encodeHighlights(@Nullable String[] highlights) {
+        if (highlights == null || highlights.length == 0) return "";
+        return encodeHighlights(Arrays.asList(highlights));
+    }
+
+    public static String encodeHighlights(@Nullable List<String> highlights) {
+        if (highlights == null || highlights.isEmpty()) return "";
+        List<String> clean = new ArrayList<>(highlights.size());
+        for (String h : highlights) {
+            if (h != null && !h.isEmpty()) {
+                clean.add(h);
+            }
+        }
+        if (clean.isEmpty()) return "";
+        return DatabaseConstants.JsonHelper.toJson(clean);
+    }
+
+    public static String[] decodeHighlights(@Nullable String raw) {
+        if (raw == null || raw.isEmpty()) return new String[]{};
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return new String[]{};
+        if (trimmed.startsWith("[")) {
+            try {
+                String[] parsed = DatabaseConstants.JsonHelper.fromJson(trimmed, String[].class);
+                if (parsed == null) return new String[]{};
+                List<String> clean = new ArrayList<>(parsed.length);
+                for (String h : parsed) {
+                    if (h != null && !h.isEmpty()) {
+                        clean.add(h);
+                    }
+                }
+                return clean.toArray(new String[0]);
+            } catch (RuntimeException ignored) {
+                // Fall back to legacy comma-separated highlights written before JSON encoding.
+            }
+        }
+        String[] parts = raw.split(",");
+        List<String> clean = new ArrayList<>(parts.length);
+        for (String part : parts) {
+            if (part != null && !part.isEmpty()) {
+                clean.add(part);
+            }
+        }
+        return clean.toArray(new String[0]);
     }
 
     public void bindExternValues(Cursor cursor) {

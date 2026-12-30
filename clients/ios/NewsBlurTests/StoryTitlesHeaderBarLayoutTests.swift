@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import SwiftUI
 
 @testable import NewsBlur
 
@@ -19,6 +20,42 @@ import UIKit
         UserDefaults.standard.set(originalDiscoverDisplay, forKey: "discover_display")
         UserDefaults.standard.set(originalToolbarPosition, forKey: "story_toolbar_position")
         super.tearDown()
+    }
+
+    func test_switchingPrivateFeedsKeepsShortStoryGridsVisible() throws {
+        let host = try HeaderDuoTestWindow()
+        defer { host.close() }
+        let parent = try XCTUnwrap(host.controller.view)
+        host.controller.additionalSafeAreaInsets.top = 44
+        let header = StoryTitlesHeaderBar()
+        header.setup(in: parent)
+        // StoryTitlesHeaderBarLayoutTests.swift models a grid whose stories don't fill the screen.
+        let grid = UIHostingController(rootView: Text("Story"))
+        let content = try XCTUnwrap(grid.view)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        parent.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.topAnchor.constraint(equalTo: header.contentTopAnchor),
+            content.bottomAnchor.constraint(equalTo: parent.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: parent.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: parent.trailingAnchor)
+        ])
+
+        for vertical in [false, true] {
+            header.setUsesSystemVerticalBar(vertical)
+            host.window.layoutIfNeeded()
+            let publicTop = vertical || header.usesFloatingBottomBar ? parent.bounds.minY : header.headerContainer.frame.maxY
+            XCTAssertEqual(content.frame.minY, publicTop, accuracy: 0.5)
+
+            header.setPrivateFeed(true)
+            host.window.layoutIfNeeded()
+            XCTAssertGreaterThan(content.frame.minY, vertical ? parent.safeAreaInsets.top : publicTop)
+            XCTAssertLessThan(content.frame.minY, parent.bounds.midY)
+
+            header.setPrivateFeed(false)
+            host.window.layoutIfNeeded()
+            XCTAssertEqual(content.frame.minY, publicTop, accuracy: 0.5)
+        }
     }
 
     func test_reopeningSearchBeforeCloseAnimationCompletesKeepsFieldVisible() async throws {
@@ -242,7 +279,7 @@ import UIKit
         let items = try XCTUnwrap(menu.value(forKey: "items") as? [[String: Any]])
         let choices = items.compactMap { $0["segmentTitles"] as? [String] }
         XCTAssertTrue(choices.contains(["layout-split.png", "layout-top2.png", "layout-full.png", "layout-list.png", "layout-magazine.png", "layout-grid.png"]), "Expanded Duo should offer every regular reader layout")
-        XCTAssertTrue(choices.contains(["Auto Cols", "1", "2", "3", "4"]), "Expanded Duo should offer all grid column counts")
+        XCTAssertTrue(choices.contains(["Auto", "1", "2", "3", "4"]), "Expanded Duo should offer all grid column counts")
     }
 
     func test_compactPadOptionsKeepAllLayoutsAndGridColumns() throws {
@@ -270,7 +307,7 @@ import UIKit
             let items = try XCTUnwrap(menu.value(forKey: "items") as? [[String: Any]])
             let choices = items.compactMap { $0["segmentTitles"] as? [String] }
             XCTAssertTrue(choices.contains(["layout-split.png", "layout-top2.png", "layout-full.png", "layout-list.png", "layout-magazine.png", "layout-grid.png"]), "An iPad must retain all layout choices when compact=\(compact)")
-            XCTAssertTrue(choices.contains(["Auto Cols", "1", "2", "3", "4"]), "An iPad must retain all grid column counts when compact=\(compact)")
+            XCTAssertTrue(choices.contains(["Auto", "1", "2", "3", "4"]), "An iPad must retain all grid column counts when compact=\(compact)")
         }
     }
 
@@ -2158,6 +2195,347 @@ import UIKit
         XCTAssertEqual(mainTaps, 1)
     }
 
+    func test_duoOpenPortraitSplitToolbarShowsStoryTitlesHeadingAndAllStoryDetailControls() throws {
+        #if targetEnvironment(macCatalyst)
+        throw XCTSkip("Duo open portrait navigation is an iOS presentation")
+        #else
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Requires iOS 27 Duo bars") }
+        let fixture = try makeOpenPortraitDuoToolbarFixture(layout: .left,
+                                                            storyTitlesWidthMultiplier: 0.4,
+                                                            hasVisibleStory: true,
+                                                            showsTitlesBesideTiledFeeds: false,
+                                                            isDuoFullscreen: false)
+        defer { fixture.tearDown() }
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              fixture.navigation.traitCollection.horizontalSizeClass == .regular,
+              !Utilities.usesSystemVerticalBar(fixture.navigation.traitCollection) else {
+            throw XCTSkip("Run with iPhone Duo Open in Portrait orientation (horizontal toolbar, no vertical bar)")
+        }
+
+        // First settle at full width (before split width resolves), then narrow to 40% split width
+        // to reproduce stale ExpandedFeedsNavigationTitleView frame widths trapping UIKit in overflow.
+        fixture.setStoryColumnMultiplier(1.0)
+        fixture.refreshToolbarAndSettle()
+        fixture.setStoryColumnMultiplier(0.4)
+        fixture.refreshToolbarAndSettle()
+
+        let bar = fixture.navigation.navigationBar
+        let detail = fixture.detail
+        let stories = fixture.stories
+        let pages = fixture.pages
+
+        XCTAssertNil(detail.navigationItem.overflowPresentationSource,
+                     "Open Portrait Split must not overflow Story Titles or Story Detail toolbar items into '...'")
+
+        // Story Titles left controls: < Feeds + visible feed title + Style + Settings, without redundant Sidebar.
+        let leftItems = detail.navigationItem.leftBarButtonItems ?? []
+        if let sidebar = stories.value(forKey: "sidebarBarButton") as? UIBarButtonItem {
+            XCTAssertFalse(leftItems.contains { $0 === sidebar },
+                           "Open Portrait Split already shows '< Feeds' in the horizontal bar and must not duplicate Sidebar beside it")
+        }
+        let feedsButton = try XCTUnwrap(fixture.descendants(of: bar).first {
+            $0.accessibilityIdentifier == "expanded-feeds-back"
+        } as? UIButton, "Open Portrait Split must mount the leading '< Feeds' button inside the navigation bar")
+        XCTAssertTrue(feedsButton.isDescendant(of: bar))
+        XCTAssertGreaterThanOrEqual(feedsButton.bounds.width, 44)
+        XCTAssertTrue(fixture.sourceTitle.isDescendant(of: bar),
+                      "Open Portrait Split must mount the live feed title inside the navigation bar")
+        XCTAssertGreaterThan(fixture.sourceTitle.bounds.width, 20,
+                             "Open Portrait Split must keep the feed title readable instead of crushing it to 0pt")
+        let titleFrame = fixture.sourceTitle.convert(fixture.sourceTitle.bounds, to: fixture.host.window)
+        let feedsFrame = feedsButton.convert(feedsButton.bounds, to: fixture.host.window)
+        let columnFrame = stories.view.convert(stories.view.bounds, to: fixture.host.window)
+        XCTAssertGreaterThanOrEqual(titleFrame.minX, feedsFrame.maxX - 1,
+                                    "The feed title must not overlap '< Feeds'")
+        XCTAssertLessThanOrEqual(titleFrame.maxX, columnFrame.maxX + 1,
+                                 "The feed title must stay within the Story Titles column")
+        let titlesStyleView = try XCTUnwrap((stories.value(forKey: "styleBarButton") as? UIBarButtonItem)?.customView)
+        let titlesGearView = try XCTUnwrap(stories.settingsBarButton?.customView)
+        XCTAssertTrue(titlesStyleView.isDescendant(of: bar), "Story Titles Style must stay mounted in the top bar")
+        XCTAssertTrue(titlesGearView.isDescendant(of: bar), "Story Titles Settings must stay mounted in the top bar")
+
+        // Story Detail right controls: Fullscreen, Story Actions, Style, Font Settings, Original Story — all mounted, zero overflow.
+        let rightItems = detail.navigationItem.rightBarButtonItems ?? []
+        XCTAssertEqual(rightItems.count, 5, "Open Portrait Split should show Fullscreen, Story Actions, Style, Settings, and Original Story")
+        XCTAssertTrue(try XCTUnwrap(pages.fontSettingsButton?.customView).isDescendant(of: bar),
+                      "Story Detail Settings (gear) must remain visible instead of overflowing into '...'")
+        XCTAssertTrue(try XCTUnwrap(pages.originalStoryButton?.customView).isDescendant(of: bar),
+                      "Story Detail Original Story (browser) must remain visible instead of overflowing into '...'")
+        let detailStyleView = try XCTUnwrap((pages.value(forKey: "styleBarButton") as? UIBarButtonItem)?.customView)
+        XCTAssertTrue(detailStyleView.isDescendant(of: bar),
+                      "Story Detail Style must remain visible in the top bar")
+        #endif
+    }
+
+    func test_duoOpenPortraitTiledFeedsAndGridWithoutStoryHideReaderButtonsAndKeepTitleHeading() throws {
+        #if targetEnvironment(macCatalyst)
+        throw XCTSkip("Duo open portrait navigation is an iOS presentation")
+        #else
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Requires iOS 27 Duo bars") }
+        let scenarios: [(name: String, layout: DetailViewController.Layout, widthMultiplier: CGFloat, tiledFeeds: Bool, trailingWidth: CGFloat?)] = [
+            ("tiled-feeds-and-titles", .left, 1.0, true, 401),
+            ("magazine-no-story", .magazine, 1.0, false, nil),
+            ("grid-no-story", .grid, 1.0, false, nil),
+            ("list-no-story", .list, 1.0, false, nil)
+        ]
+        for scenario in scenarios {
+            let fixture = try makeOpenPortraitDuoToolbarFixture(layout: scenario.layout,
+                                                                storyTitlesWidthMultiplier: scenario.widthMultiplier,
+                                                                hasVisibleStory: false,
+                                                                showsTitlesBesideTiledFeeds: scenario.tiledFeeds,
+                                                                isDuoFullscreen: false,
+                                                                trailingColumnWidth: scenario.trailingWidth)
+            defer { fixture.tearDown() }
+            guard UIDevice.current.userInterfaceIdiom == .phone,
+                  fixture.navigation.traitCollection.horizontalSizeClass == .regular,
+                  !Utilities.usesSystemVerticalBar(fixture.navigation.traitCollection) else {
+                throw XCTSkip("Run with iPhone Duo Open in Portrait orientation (horizontal toolbar, no vertical bar)")
+            }
+            fixture.refreshToolbarAndSettle()
+
+            let bar = fixture.navigation.navigationBar
+            let detail = fixture.detail
+            let stories = fixture.stories
+
+            XCTAssertTrue((detail.navigationItem.rightBarButtonItems ?? []).isEmpty,
+                          "\(scenario.name): Story Detail toolbar buttons must not appear when Story Detail is not visible")
+            XCTAssertNil(detail.navigationItem.overflowPresentationSource,
+                         "\(scenario.name): Story Titles top bar must not collapse into '...'")
+            let feedsButton = try XCTUnwrap(fixture.descendants(of: bar).first {
+                $0.accessibilityIdentifier == "expanded-feeds-back"
+            } as? UIButton, "\(scenario.name): '< Feeds' must be mounted in the navigation bar")
+            XCTAssertTrue(feedsButton.isDescendant(of: bar), scenario.name)
+            XCTAssertTrue(fixture.sourceTitle.isDescendant(of: bar), "\(scenario.name): feed title must be mounted")
+            XCTAssertGreaterThan(fixture.sourceTitle.bounds.width, 20, "\(scenario.name): feed title must stay readable")
+            XCTAssertTrue(try XCTUnwrap((stories.value(forKey: "styleBarButton") as? UIBarButtonItem)?.customView).isDescendant(of: bar), "\(scenario.name): Style must be mounted")
+            XCTAssertTrue(try XCTUnwrap(stories.settingsBarButton?.customView).isDescendant(of: bar), "\(scenario.name): Settings must be mounted")
+        }
+        #endif
+    }
+
+    func test_duoOpenPortraitFullWidthStoryModesAndFullscreenShowAllControlsWithoutOverflow() throws {
+        #if targetEnvironment(macCatalyst)
+        throw XCTSkip("Duo open portrait navigation is an iOS presentation")
+        #else
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Requires iOS 27 Duo bars") }
+        let fullWidthModes: [(name: String, layout: DetailViewController.Layout)] = [
+            ("titles-on-top", .top),
+            ("titles-on-bottom", .bottom),
+            ("list-open-story", .list)
+        ]
+        for mode in fullWidthModes {
+            let fixture = try makeOpenPortraitDuoToolbarFixture(layout: mode.layout,
+                                                                storyTitlesWidthMultiplier: 1.0,
+                                                                hasVisibleStory: true,
+                                                                showsTitlesBesideTiledFeeds: false,
+                                                                isDuoFullscreen: false)
+            defer { fixture.tearDown() }
+            guard UIDevice.current.userInterfaceIdiom == .phone,
+                  fixture.navigation.traitCollection.horizontalSizeClass == .regular,
+                  !Utilities.usesSystemVerticalBar(fixture.navigation.traitCollection) else {
+                throw XCTSkip("Run with iPhone Duo Open in Portrait orientation (horizontal toolbar, no vertical bar)")
+            }
+            fixture.refreshToolbarAndSettle()
+
+            let bar = fixture.navigation.navigationBar
+            let detail = fixture.detail
+            let stories = fixture.stories
+            let pages = fixture.pages
+
+            XCTAssertNil(detail.navigationItem.overflowPresentationSource,
+                         "\(mode.name): Open Portrait full-width story mode must not collapse the top bar into '...'")
+            let feedsButton = try XCTUnwrap(fixture.descendants(of: bar).first {
+                $0.accessibilityIdentifier == "expanded-feeds-back"
+            } as? UIButton, "\(mode.name): '< Feeds' must be mounted")
+            XCTAssertTrue(feedsButton.isDescendant(of: bar), mode.name)
+            XCTAssertTrue(fixture.sourceTitle.isDescendant(of: bar), "\(mode.name): feed title must be mounted")
+            XCTAssertGreaterThan(fixture.sourceTitle.bounds.width, 20, "\(mode.name): feed title must stay readable")
+            XCTAssertTrue(try XCTUnwrap((stories.value(forKey: "styleBarButton") as? UIBarButtonItem)?.customView).isDescendant(of: bar), "\(mode.name): Story Titles Style must be mounted")
+            XCTAssertTrue(try XCTUnwrap(stories.settingsBarButton?.customView).isDescendant(of: bar), "\(mode.name): Story Titles Settings must be mounted")
+            XCTAssertTrue(try XCTUnwrap(pages.fontSettingsButton?.customView).isDescendant(of: bar), "\(mode.name): Story Detail Settings must be mounted")
+            XCTAssertTrue(try XCTUnwrap(pages.originalStoryButton?.customView).isDescendant(of: bar), "\(mode.name): Story Detail Original Story must be mounted")
+            if let markRead = pages.value(forKey: "markReadBarButton") as? UIBarButtonItem {
+                XCTAssertFalse((detail.navigationItem.rightBarButtonItems ?? []).contains { $0 === markRead },
+                               "\(mode.name): Open Portrait Duo already shows Mark Read in StoryTitlesHeaderBar and must not duplicate it in rightBarButtonItems")
+            }
+        }
+
+        // Duo Fullscreen in Open Portrait: Sidebar on left (no < Feeds in secondary), all 5 Story Detail controls on right.
+        let fullscreenFixture = try makeOpenPortraitDuoToolbarFixture(layout: .left,
+                                                                      storyTitlesWidthMultiplier: 0.4,
+                                                                      hasVisibleStory: true,
+                                                                      showsTitlesBesideTiledFeeds: false,
+                                                                      isDuoFullscreen: true)
+        defer { fullscreenFixture.tearDown() }
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              fullscreenFixture.navigation.traitCollection.horizontalSizeClass == .regular,
+              !Utilities.usesSystemVerticalBar(fullscreenFixture.navigation.traitCollection) else {
+            throw XCTSkip("Run with iPhone Duo Open in Portrait orientation (horizontal toolbar, no vertical bar)")
+        }
+        fullscreenFixture.refreshToolbarAndSettle()
+        let fsBar = fullscreenFixture.navigation.navigationBar
+        let fsDetail = fullscreenFixture.detail
+        let fsPages = fullscreenFixture.pages
+        XCTAssertNil(fsDetail.navigationItem.overflowPresentationSource,
+                     "Open Portrait Duo Fullscreen must not overflow Story Detail controls into '...'")
+        XCTAssertEqual(fsDetail.navigationItem.leftBarButtonItems?.count, 1,
+                       "Open Portrait Duo Fullscreen should show the Sidebar button on the left")
+        XCTAssertEqual(fsDetail.navigationItem.rightBarButtonItems?.count, 5,
+                       "Open Portrait Duo Fullscreen should show all 5 Story Detail controls on the right")
+        XCTAssertTrue(try XCTUnwrap(fsPages.fontSettingsButton?.customView).isDescendant(of: fsBar))
+        XCTAssertTrue(try XCTUnwrap(fsPages.originalStoryButton?.customView).isDescendant(of: fsBar))
+        #endif
+    }
+
+    func test_duoOpenPortraitHorizontalBarItemPolicyOmitsDuplicateSidebarAndHiddenReaderButtons() throws {
+        #if targetEnvironment(macCatalyst)
+        throw XCTSkip("Duo open portrait navigation is an iOS presentation")
+        #else
+        // StoryTitlesHeaderBarLayoutTests.swift verifies the expanded horizontal Duo item policy deterministically
+        // regardless of the host simulator's current fold posture.
+        let splitFixture = try makeOpenPortraitDuoToolbarFixture(layout: .left,
+                                                                 storyTitlesWidthMultiplier: 0.4,
+                                                                 hasVisibleStory: true,
+                                                                 showsTitlesBesideTiledFeeds: false,
+                                                                 isDuoFullscreen: false)
+        defer { splitFixture.tearDown() }
+        if Utilities.usesSystemVerticalBar(splitFixture.navigation.traitCollection) {
+            // Host is closed or landscape Duo; verify the Story Detail item policy directly.
+            splitFixture.pages.updateStoryTitleNavigationButtons()
+            let rightItems = splitFixture.detail.navigationItem.rightBarButtonItems ?? []
+            XCTAssertEqual(rightItems.count, 5,
+                           "Expanded horizontal Duo Split must provide Fullscreen, Story Actions, Style, Settings, and Original Story")
+            if let markRead = splitFixture.pages.value(forKey: "markReadBarButton") as? UIBarButtonItem {
+                XCTAssertFalse(rightItems.contains { $0 === markRead })
+            }
+            splitFixture.detail.simulatedShowsTitlesBesideTiledFeeds = true
+            splitFixture.pages.updateStoryTitleNavigationButtons()
+            XCTAssertTrue((splitFixture.detail.navigationItem.rightBarButtonItems ?? []).isEmpty,
+                          "Tiled Feeds + Story Titles must clear Story Detail buttons while the reader is hidden")
+            splitFixture.detail.simulatedShowsTitlesBesideTiledFeeds = false
+            splitFixture.detail.simulatedLayout = .magazine
+            splitFixture.detail.simulatedHasVisibleStory = false
+            splitFixture.pages.updateStoryTitleNavigationButtons()
+            XCTAssertTrue((splitFixture.detail.navigationItem.rightBarButtonItems ?? []).isEmpty,
+                          "Magazine without an open story must clear Story Detail buttons")
+            splitFixture.detail.simulatedLayout = .top
+            splitFixture.detail.simulatedHasVisibleStory = true
+            splitFixture.pages.updateStoryTitleNavigationButtons()
+            let topItems = splitFixture.detail.navigationItem.rightBarButtonItems ?? []
+            XCTAssertEqual(topItems.count, 5,
+                           "Titles on Top on expanded horizontal Duo must omit duplicate Mark Read while keeping Story Detail controls")
+            if let markRead = splitFixture.pages.value(forKey: "markReadBarButton") as? UIBarButtonItem {
+                XCTAssertFalse(topItems.contains { $0 === markRead })
+            }
+            return
+        }
+        splitFixture.refreshToolbarAndSettle()
+        let leftItems = splitFixture.detail.navigationItem.leftBarButtonItems ?? []
+        if let sidebar = splitFixture.stories.sidebarBarButton {
+            XCTAssertFalse(leftItems.contains { $0 === sidebar },
+                           "Open Portrait Split already renders '< Feeds' and must not duplicate Sidebar")
+        }
+        XCTAssertEqual((splitFixture.detail.navigationItem.rightBarButtonItems ?? []).count, 5)
+        splitFixture.detail.simulatedShowsTitlesBesideTiledFeeds = true
+        splitFixture.refreshToolbarAndSettle()
+        XCTAssertTrue((splitFixture.detail.navigationItem.rightBarButtonItems ?? []).isEmpty)
+        #endif
+    }
+
+    private func makeOpenPortraitDuoToolbarFixture(
+        layout: DetailViewController.Layout,
+        storyTitlesWidthMultiplier: CGFloat,
+        hasVisibleStory: Bool,
+        showsTitlesBesideTiledFeeds: Bool,
+        isDuoFullscreen: Bool,
+        trailingColumnWidth: CGFloat? = nil
+    ) throws -> OpenPortraitDuoToolbarFixture {
+        let app = NewsBlurAppDelegate()
+        let collection = StoriesCollection()
+        collection.appDelegate = app
+        collection.activeFeed = ["id": "1", "feed_title": "Swift Weekly"]
+        app.storiesCollection = collection
+        app.activeStory = hasVisibleStory ? ["story_hash": "1:story-1", "story_feed_id": "1", "story_title": "Swift Fixture Story One"] : nil
+
+        let split = HeaderDuoFeedReturnSplit(style: .doubleColumn)
+        app.splitViewController = split
+
+        let detail = HeaderDuoOpenPortraitDetail()
+        detail.appDelegate = app
+        detail.isCompact = false
+        detail.simulatedLayout = layout
+        detail.simulatedHasVisibleStory = hasVisibleStory
+        detail.simulatedShowsTitlesBesideTiledFeeds = showsTitlesBesideTiledFeeds
+        detail.simulatedDuoFullscreen = isDuoFullscreen
+        app.detailViewController = detail
+
+        let stories = HeaderDuoStories()
+        stories.fixtureApp = app
+        stories.appDelegate = app
+        stories.storiesCollection = collection
+        let settingsImage = Utilities.imageNamed("settings", sized: 30)?.withRenderingMode(.alwaysTemplate)
+        let settingsButton = UIButton(type: .custom)
+        settingsButton.setImage(settingsImage, for: .normal)
+        settingsButton.addTarget(stories, action: #selector(FeedDetailObjCViewController.doOpenSettingsMenu(_:)), for: .touchUpInside)
+        stories.settingsBarButton = UIBarButtonItem(customView: settingsButton)
+        stories.settingsBarButton?.accessibilityLabel = NBLocalization.text("Settings")
+        stories.setValue(ReaderStyleButton.buttonBarButtonItem(area: .titles, side: 30, target: stories, action: NSSelectorFromString("doOpenStyle:")),
+                         forKey: "styleBarButton")
+        detail.feedDetailViewController = stories
+
+        let pages = HeaderDuoOpenPortraitPages()
+        pages.fixtureApp = app
+        pages.appDelegate = app
+        pages.configureFixtureBarButtons()
+        detail.storyPagesViewController = pages
+
+        let sourceTitle = UILabel()
+        sourceTitle.text = "Swift Weekly"
+        sourceTitle.font = .systemFont(ofSize: 17, weight: .semibold)
+        sourceTitle.lineBreakMode = .byTruncatingTail
+        sourceTitle.sizeToFit()
+        detail.navigationItem.titleView = sourceTitle
+
+        detail.loadViewIfNeeded()
+        detail.addChild(stories)
+        stories.view.translatesAutoresizingMaskIntoConstraints = false
+        detail.view.addSubview(stories.view)
+        let widthConstraint = stories.view.widthAnchor.constraint(equalTo: detail.view.widthAnchor, multiplier: storyTitlesWidthMultiplier)
+        NSLayoutConstraint.activate([
+            stories.view.leadingAnchor.constraint(equalTo: detail.view.leadingAnchor),
+            stories.view.topAnchor.constraint(equalTo: detail.view.topAnchor),
+            stories.view.bottomAnchor.constraint(equalTo: detail.view.bottomAnchor),
+            widthConstraint
+        ])
+        stories.didMove(toParent: detail)
+
+        let navigation = DetailNavigationController(rootViewController: detail)
+        let host: HeaderDuoTestWindow
+        if let trailingWidth = trailingColumnWidth {
+            let container = UIViewController()
+            container.view.backgroundColor = .systemBackground
+            container.addChild(navigation)
+            navigation.view.translatesAutoresizingMaskIntoConstraints = false
+            container.view.addSubview(navigation.view)
+            NSLayoutConstraint.activate([
+                navigation.view.trailingAnchor.constraint(equalTo: container.view.trailingAnchor),
+                navigation.view.topAnchor.constraint(equalTo: container.view.topAnchor),
+                navigation.view.bottomAnchor.constraint(equalTo: container.view.bottomAnchor),
+                navigation.view.widthAnchor.constraint(equalToConstant: trailingWidth)
+            ])
+            navigation.didMove(toParent: container)
+            host = try HeaderDuoTestWindow(controller: container)
+        } else {
+            host = try HeaderDuoTestWindow(controller: navigation)
+        }
+
+        return OpenPortraitDuoToolbarFixture(
+            app: app, split: split, detail: detail, stories: stories, pages: pages,
+            navigation: navigation, host: host, sourceTitle: sourceTitle,
+            storyWidthConstraint: widthConstraint
+        )
+    }
+
     private func makeBar(width: CGFloat) -> (StoryTitlesHeaderBar, UIView) {
         let parent = UIView(frame: CGRect(x: 0, y: 0, width: width, height: 100))
         let bar = StoryTitlesHeaderBar()
@@ -2452,4 +2830,562 @@ import UIKit
     override func updateStoryTitleNavigationButtons() {}
     override func updateStatusBarState() {}
     override func setNextPreviousButtons() {}
+}
+
+@MainActor private final class OpenPortraitDuoToolbarFixture {
+    let app: NewsBlurAppDelegate
+    let split: HeaderDuoFeedReturnSplit
+    let detail: HeaderDuoOpenPortraitDetail
+    let stories: HeaderDuoStories
+    let pages: HeaderDuoOpenPortraitPages
+    let navigation: DetailNavigationController
+    let host: HeaderDuoTestWindow
+    let sourceTitle: UILabel
+    private var storyWidthConstraint: NSLayoutConstraint
+
+    init(app: NewsBlurAppDelegate,
+         split: HeaderDuoFeedReturnSplit,
+         detail: HeaderDuoOpenPortraitDetail,
+         stories: HeaderDuoStories,
+         pages: HeaderDuoOpenPortraitPages,
+         navigation: DetailNavigationController,
+         host: HeaderDuoTestWindow,
+         sourceTitle: UILabel,
+         storyWidthConstraint: NSLayoutConstraint) {
+        self.app = app
+        self.split = split
+        self.detail = detail
+        self.stories = stories
+        self.pages = pages
+        self.navigation = navigation
+        self.host = host
+        self.sourceTitle = sourceTitle
+        self.storyWidthConstraint = storyWidthConstraint
+    }
+
+    func setStoryColumnMultiplier(_ multiplier: CGFloat) {
+        storyWidthConstraint.isActive = false
+        storyWidthConstraint = stories.view.widthAnchor.constraint(equalTo: detail.view.widthAnchor, multiplier: multiplier)
+        storyWidthConstraint.isActive = true
+    }
+
+    func refreshToolbarAndSettle() {
+        let mode: UISplitViewController.DisplayMode = detail.simulatedShowsTitlesBesideTiledFeeds ? .oneBesideSecondary : .secondaryOnly
+        stories.updateSidebarButton(for: mode)
+        pages.updateStoryTitleNavigationButtons()
+        for _ in 0..<3 {
+            navigation.view.setNeedsLayout()
+            host.window.layoutIfNeeded()
+            navigation.navigationBar.setNeedsLayout()
+            navigation.navigationBar.layoutIfNeeded()
+        }
+    }
+
+    func descendants(of view: UIView) -> [UIView] {
+        [view] + view.subviews.flatMap(descendants(of:))
+    }
+
+    func tearDown() {
+        host.close()
+        stories.willMove(toParent: nil)
+        stories.view.removeFromSuperview()
+        stories.removeFromParent()
+        detail.feedDetailViewController = nil
+        detail.storyPagesViewController = nil
+        app.detailViewController = nil
+        app.splitViewController = nil
+    }
+}
+
+@MainActor private final class HeaderDuoOpenPortraitDetail: DetailViewController {
+    var simulatedLayout: DetailViewController.Layout = .left
+    var simulatedHasVisibleStory = true
+    var simulatedShowsTitlesBesideTiledFeeds = false
+    var simulatedDuoFullscreen = false
+
+    override var isPhone: Bool { true }
+    override var isPhoneOrCompact: Bool { false }
+    override var isDiscoverSitesVisible: Bool { false }
+    override var layout: DetailViewController.Layout {
+        get { simulatedLayout }
+        set { simulatedLayout = newValue }
+    }
+    override var storyTitlesOnLeft: Bool { simulatedLayout == .left }
+    override var storyTitlesInGridView: Bool { [.list, .magazine, .grid].contains(simulatedLayout) }
+    override var hasVisibleStoryForSidebarLayout: Bool { simulatedHasVisibleStory }
+    override var showsStoryTitlesBesideTiledFeeds: Bool { simulatedShowsTitlesBesideTiledFeeds }
+    override var isDuoFullscreenReader: Bool { simulatedDuoFullscreen }
+    override var areStoryTitlesCollapsed: Bool { simulatedDuoFullscreen }
+    override var behaviorString: String { "tile" }
+    override var feedsWidth: CGFloat {
+        get { 268 }
+        set {}
+    }
+    override func addDiscoverPreviewBackButton() {}
+    override func loadView() { view = UIView(frame: CGRect(x: 0, y: 0, width: 669, height: 951)) }
+    override func viewDidLoad() {}
+    override func viewWillAppear(_ animated: Bool) {}
+    override func viewDidAppear(_ animated: Bool) {}
+    override func viewWillLayoutSubviews() {}
+    override func viewDidLayoutSubviews() {}
+}
+
+@MainActor private final class HeaderDuoOpenPortraitPages: StoryPagesViewController {
+    var fixtureApp: NewsBlurAppDelegate?
+    override var appDelegate: NewsBlurAppDelegate! {
+        get { super.appDelegate }
+        set { super.appDelegate = fixtureApp ?? newValue }
+    }
+    override var isPhone: Bool { true }
+    override var usesVerticalReaderToolbar: Bool { false }
+
+    private func makeCustomImageBarItem(_ image: UIImage?, action: Selector, label: String) -> UIBarButtonItem {
+        let button = UIButton(type: .custom)
+        button.setImage(image, for: .normal)
+        button.addTarget(self, action: action, for: .touchUpInside)
+        let item = UIBarButtonItem(customView: button)
+        item.accessibilityLabel = label
+        return item
+    }
+
+    func configureFixtureBarButtons() {
+        let settingsImage = Utilities.imageNamed("settings", sized: 30)?.withRenderingMode(.alwaysTemplate)
+        fontSettingsButton = makeCustomImageBarItem(settingsImage,
+                                                    action: #selector(StoryPagesObjCViewController.toggleFontSize(_:)),
+                                                    label: NBLocalization.text("Story settings"))
+        let styleItem = ReaderStyleButton.buttonBarButtonItem(area: .detail, side: 30, target: self, action: #selector(StoryPagesObjCViewController.openStoryStyle(_:)))
+        setValue(styleItem, forKey: "styleBarButton")
+        let originalImage = Utilities.imageNamed("original_button.png", sized: 30)?.withRenderingMode(.alwaysTemplate)
+        originalStoryButton = makeCustomImageBarItem(originalImage,
+                                                     action: #selector(StoryPagesObjCViewController.showOriginalSubview(_:)),
+                                                     label: NBLocalization.text("Show original story"))
+        let markReadImage = UIImage(named: "markread.png")?.withRenderingMode(.alwaysTemplate)
+        let markReadItem = makeCustomImageBarItem(markReadImage,
+                                                  action: NSSelectorFromString("markAllRead:"),
+                                                  label: NBLocalization.text("Mark all as read"))
+        setValue(markReadItem, forKey: "markReadBarButton")
+        let actionsButton = StoryActionsToolbarButton { nil }
+        setValue(actionsButton, forKey: "storyActionsToolbarButton")
+        let actionsItem = actionsButton.makeBarItem(target: self, action: #selector(StoryPagesObjCViewController.openStoryActions(_:)), identifier: "reader-story-actions")
+        setValue(actionsItem, forKey: "storyActionsBarButton")
+    }
+
+    override func loadView() { view = UIView(frame: CGRect(x: 0, y: 0, width: 401, height: 951)) }
+    override func viewDidLoad() {}
+    override func viewWillAppear(_ animated: Bool) {}
+    override func viewDidAppear(_ animated: Bool) {}
+    override func viewWillLayoutSubviews() {}
+    override func viewDidLayoutSubviews() {}
+    override func viewSafeAreaInsetsDidChange() {}
+}
+
+@MainActor final class Test_DuoClosedStoryTransitions: XCTestCase {
+    private func prepareClosedDuoStack() async throws -> (app: NewsBlurAppDelegate, navigation: UINavigationController, stories: FeedDetailViewController, pages: StoryPagesViewController, window: UIWindow) {
+        guard #available(iOS 27.1, *) else {
+            throw XCTSkip("Duo closed vertical bar requires iOS 27.1+")
+        }
+        let app = try XCTUnwrap(UIApplication.shared.delegate as? NewsBlurAppDelegate)
+        let feeds = try XCTUnwrap(app.feedsViewController)
+        let navigation = try XCTUnwrap(feeds.navigationController)
+        guard Utilities.usesSystemVerticalBar(navigation.traitCollection),
+              app.detailViewController?.isPhoneOrCompact == true else {
+            throw XCTSkip("Run on a closed iPhone Duo simulator with verticalBarEdge")
+        }
+        let stories = try XCTUnwrap(app.feedDetailViewController)
+        let pages = try XCTUnwrap(app.storyPagesViewController)
+        let window = try XCTUnwrap(feeds.view.window ?? navigation.view.window ?? app.window)
+
+        for _ in 0..<40 {
+            if let presenter = app.loginViewController?.presentingViewController ?? window.rootViewController?.presentedViewController {
+                presenter.dismiss(animated: false)
+                break
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        app.loginViewController?.presentingViewController?.dismiss(animated: false)
+        window.rootViewController?.presentedViewController?.dismiss(animated: false)
+        navigation.presentedViewController?.dismiss(animated: false)
+
+        app.showFeedsList(animated: false)
+        try await Task.sleep(nanoseconds: 150_000_000)
+
+        let feedId = "99001"
+        let feedDict: [AnyHashable: Any] = [
+            "id": feedId,
+            "feed_title": "X",
+            "favicon_color": "333333",
+            "favicon_fade": "222222",
+            "favicon_border": "444444",
+            "favicon_text_color": "white",
+        ]
+        if app.dictFeeds == nil {
+            app.dictFeeds = NSMutableDictionary()
+        }
+        app.dictFeeds[feedId] = feedDict
+
+        let collection = app.storiesCollection!
+        collection.isRiverView = false
+        collection.isSocialView = false
+        collection.isSocialRiverView = false
+        collection.isSavedView = false
+        collection.isReadView = false
+        collection.activeFolder = nil
+        collection.activeFeed = feedDict
+        collection.feedPage = 1
+
+        var feedStories: [NSMutableDictionary] = []
+        var locations: [NSNumber] = []
+        var locationIds: [String] = []
+        for idx in 0..<18 {
+            let hash = "\(feedId):story-\(idx)"
+            let body = "<p>Paragraph one for story \(idx) testing smooth closed Duo transitions with realistic content length and layout.</p><p>Paragraph two keeps the document tall enough to measure scroll position and feed bar geometry accurately.</p>"
+            let story: NSMutableDictionary = [
+                "id": "story-\(idx)",
+                "story_hash": hash,
+                "story_feed_id": feedId,
+                "story_title": "Story \(idx): long realistic headline that wraps across multiple lines in the closed Duo story titles list",
+                "story_content": body,
+                "story_authors": "sign0ll (@signull)",
+                "story_timestamp": 1766590000 - idx * 3600,
+                "read_status": 0,
+                "story_permalink": "https://example.com/story/\(idx)",
+            ]
+            feedStories.append(story)
+            locations.append(NSNumber(value: idx))
+            locationIds.append(hash)
+        }
+        collection.activeFeedStories = feedStories
+        collection.activeFeedStoryLocations = NSMutableArray(array: locations)
+        collection.activeFeedStoryLocationIds = NSMutableArray(array: locationIds)
+        collection.storyLocationsCount = Int32(feedStories.count)
+        collection.storyCount = Int32(feedStories.count)
+        app.activeStory = nil
+
+        stories.loadViewIfNeeded()
+        stories.pageFinished = true
+        pages.loadViewIfNeeded()
+        pages.resetPages()
+        if !navigation.viewControllers.contains(stories) {
+            navigation.pushViewController(stories, animated: false)
+        } else {
+            navigation.popToViewController(stories, animated: false)
+        }
+        stories.reload()
+        window.layoutIfNeeded()
+        try await Task.sleep(nanoseconds: 350_000_000)
+        window.layoutIfNeeded()
+        return (app, navigation, stories, pages, window)
+    }
+
+    func test_closedDuoPopFromStoryDetailDoesNotBumpStoryTitlesOrShiftOutgoingHeader() async throws {
+        let (app, navigation, stories, pages, window) = try await prepareClosedDuoStack()
+        defer { app.showFeedsList(animated: false) }
+
+        let table = try XCTUnwrap(stories.storyTitlesTable)
+        // Test both scrolled-down (like the video) and at-top states across repeated cycles.
+        for scrolled in [true, false] {
+            if scrolled {
+                let topOffset = -table.adjustedContentInset.top
+                table.setContentOffset(CGPoint(x: 0, y: topOffset + 48), animated: false)
+            } else {
+                table.setContentOffset(CGPoint(x: 0, y: -table.adjustedContentInset.top), animated: false)
+            }
+            window.layoutIfNeeded()
+            try await Task.sleep(nanoseconds: 200_000_000)
+
+            let anchorPath = IndexPath(row: 2, section: 0)
+            let baselineCellY = table.convert(table.rectForRow(at: anchorPath), to: window).minY
+            let baselineOffsetY = table.contentOffset.y
+            let baselineAdjustedTop = table.adjustedContentInset.top
+            let baselineAdditionalTop = stories.additionalSafeAreaInsets.top
+            let baselineBarMinY = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window).minY
+            print("DUO_TRANSITION_BASELINE scrolled=\(scrolled) cellY=\(baselineCellY) offsetY=\(baselineOffsetY) adjTop=\(baselineAdjustedTop) addTop=\(baselineAdditionalTop) barY=\(baselineBarMinY)")
+
+            // Push Story Detail via the real row selection path.
+            stories.loadStory(atRow: 2)
+            let pushDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+            while Date() < pushDeadline {
+                if navigation.topViewController === pages &&
+                    navigation.transitionCoordinator == nil &&
+                    pages.currentPage.hasStory &&
+                    !pages.currentPage.webView.isHidden &&
+                    pages.currentPage.webView.alpha > 0.99 {
+                    break
+                }
+                try await Task.sleep(nanoseconds: 25_000_000)
+            }
+            try await Task.sleep(nanoseconds: 250_000_000)
+            XCTAssertTrue(navigation.topViewController === pages, "Story Detail must be on top before pop")
+
+            let page = try XCTUnwrap(pages.currentPage)
+            let gradientBeforePopY = page.feedTitleGradient?.convert(page.feedTitleGradient.bounds, to: window).minY ?? -1
+            let webOffsetBeforePopY = page.webView.scrollView.contentOffset.y
+            let webAdjTopBeforePop = page.webView.scrollView.adjustedContentInset.top
+            print("DUO_DETAIL_BEFORE_POP scrolled=\(scrolled) gradY=\(gradientBeforePopY) webOffsetY=\(webOffsetBeforePopY) webAdjTop=\(webAdjTopBeforePop) storiesAddTop=\(stories.additionalSafeAreaInsets.top) storiesTableOffset=\(table.contentOffset.y) storiesTableAdjTop=\(table.adjustedContentInset.top)")
+
+            // Pop back to Story Titles with animation and sample every ~16ms through settle.
+            navigation.popViewController(animated: true)
+            var samples: [(ms: Int, cellY: CGFloat, viewY: CGFloat, tableY: CGFloat, safeTop: CGFloat, offsetY: CGFloat, adjTop: CGFloat, addTop: CGFloat, barY: CGFloat, barH: CGFloat, gradY: CGFloat, webOffY: CGFloat, inTrans: Bool)] = []
+            let start = Date()
+            while Date().timeIntervalSince(start) < 1.0 {
+                let ms = Int(Date().timeIntervalSince(start) * 1000)
+                let cellY = table.convert(table.rectForRow(at: anchorPath), to: window).minY
+                let viewY = stories.view.convert(stories.view.bounds, to: window).minY
+                let tableY = table.convert(table.bounds, to: window).minY
+                let barRect = navigation.navigationBar.convert(navigation.navigationBar.bounds, to: window)
+                let gradY = page.feedTitleGradient?.convert(page.feedTitleGradient.bounds, to: window).minY ?? -1
+                samples.append((ms, cellY, viewY, tableY, stories.view.safeAreaInsets.top, table.contentOffset.y, table.adjustedContentInset.top, stories.additionalSafeAreaInsets.top, barRect.minY, barRect.height, gradY, page.webView.scrollView.contentOffset.y, navigation.transitionCoordinator != nil))
+                try await Task.sleep(nanoseconds: 16_000_000)
+            }
+
+            for s in samples where s.ms <= 650 && (s.ms % 96 < 18 || abs(s.cellY - baselineCellY) > 1.5) {
+                print("DUO_POP_SAMPLE scrolled=\(scrolled) t=\(s.ms)ms inTrans=\(s.inTrans) cellY=\(String(format: "%.1f", s.cellY)) viewY=\(String(format: "%.1f", s.viewY)) tableY=\(String(format: "%.1f", s.tableY)) safeTop=\(String(format: "%.1f", s.safeTop)) offsetY=\(String(format: "%.1f", s.offsetY)) adjTop=\(String(format: "%.1f", s.adjTop)) addTop=\(String(format: "%.1f", s.addTop)) barY=\(String(format: "%.1f", s.barY)) barH=\(String(format: "%.1f", s.barH))")
+            }
+
+            let cellYs = samples.map(\.cellY)
+            let minCellY = cellYs.min() ?? baselineCellY
+            let maxCellY = cellYs.max() ?? baselineCellY
+            let finalCellY = cellYs.last ?? baselineCellY
+            print("DUO_POP_SUMMARY scrolled=\(scrolled) baseline=\(baselineCellY) min=\(minCellY) max=\(maxCellY) final=\(finalCellY) span=\(maxCellY - minCellY)")
+
+            XCTAssertLessThanOrEqual(maxCellY - minCellY, 1.5,
+                                     "Story Titles bumped vertically during/after pop (scrolled=\(scrolled), baseline=\(baselineCellY), min=\(minCellY), max=\(maxCellY), final=\(finalCellY))")
+            XCTAssertEqual(finalCellY, baselineCellY, accuracy: 1.5,
+                           "Story Titles must return to its exact pre-push vertical position (scrolled=\(scrolled))")
+
+            let inTransGradYs = samples.filter(\.inTrans).map(\.gradY).filter { $0 > -500 }
+            if let minGrad = inTransGradYs.min(), gradientBeforePopY >= 0 {
+                XCTAssertEqual(minGrad, gradientBeforePopY, accuracy: 2.0,
+                               "Outgoing Story Detail header must not jump upward during pop (scrolled=\(scrolled), before=\(gradientBeforePopY), min=\(minGrad))")
+            }
+        }
+    }
+
+    func test_closedDuoInteractivePopPreservesOutgoingTransparentHeaderAndStoryTitlesGeometry() async throws {
+        let (app, navigation, stories, pages, window) = try await prepareClosedDuoStack()
+        let previousDelegate = navigation.delegate
+        defer {
+            navigation.delegate = previousDelegate
+            app.showFeedsList(animated: false)
+        }
+
+        let table = try XCTUnwrap(stories.storyTitlesTable)
+        table.setContentOffset(CGPoint(x: 0, y: -table.adjustedContentInset.top + 48), animated: false)
+        window.layoutIfNeeded()
+        try await Task.sleep(nanoseconds: 200_000_000)
+
+        let anchorPath = IndexPath(row: 2, section: 0)
+        let baselineCellY = table.convert(table.rectForRow(at: anchorPath), to: window).minY
+
+        stories.loadStory(atRow: 2)
+        let pushDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+        while Date() < pushDeadline {
+            if navigation.topViewController === pages &&
+                navigation.transitionCoordinator == nil &&
+                pages.currentPage.hasStory &&
+                !pages.currentPage.webView.isHidden &&
+                pages.currentPage.webView.alpha > 0.99 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        try await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertTrue(navigation.topViewController === pages)
+
+        let transition = DuoInteractivePopDriver()
+        navigation.delegate = transition
+        for cancelled in [true, false] {
+            transition.driver = UIPercentDrivenInteractiveTransition()
+            navigation.popViewController(animated: true)
+            transition.driver?.update(0.25)
+            try await Task.sleep(nanoseconds: 80_000_000)
+
+            let bar = navigation.navigationBar
+            let sharedBarAlpha = bar.standardAppearance.backgroundColor?.cgColor.alpha ?? 0
+            let pagesItemAlpha = pages.navigationItem.standardAppearance?.backgroundColor?.cgColor.alpha ?? 0
+            let storiesItemAlpha = stories.navigationItem.standardAppearance?.backgroundColor?.cgColor.alpha ?? 0
+            let midSwipeCellY = table.convert(table.rectForRow(at: anchorPath), to: window).minY
+            print("DUO_INTERACTIVE_POP cancelled=\(cancelled) sharedBarAlpha=\(sharedBarAlpha) pagesItemAlpha=\(pagesItemAlpha) storiesItemAlpha=\(storiesItemAlpha) baselineCellY=\(baselineCellY) midSwipeCellY=\(midSwipeCellY)")
+
+            XCTAssertEqual(sharedBarAlpha, 0, accuracy: 0.01,
+                           "FeedDetail.updateTheme must not snap an opaque slab onto the shared navigationBar during interactive swipe-back (cancelled=\(cancelled))")
+            XCTAssertEqual(pagesItemAlpha, 0, accuracy: 0.01,
+                           "StoryPages must keep its transparent navigationItem appearance during interactive swipe-back")
+            XCTAssertGreaterThan(storiesItemAlpha, 0.99,
+                                 "FeedDetail must configure its opaque navigationItem appearance for native cross-fade")
+            XCTAssertEqual(midSwipeCellY, baselineCellY, accuracy: 1.5,
+                           "Story Titles rows revealed beneath interactive swipe-back must already sit at their exact resting Y")
+
+            if cancelled { transition.driver?.cancel() } else { transition.driver?.finish() }
+            let settleDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+            while Date() < settleDeadline, navigation.transitionCoordinator != nil {
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            try await Task.sleep(nanoseconds: 150_000_000)
+            if cancelled {
+                XCTAssertTrue(navigation.topViewController === pages)
+                XCTAssertEqual(bar.standardAppearance.backgroundColor?.cgColor.alpha ?? 0, 0, accuracy: 0.01,
+                               "Cancelling interactive swipe-back must leave StoryPages's transparent shared bar intact")
+            } else {
+                XCTAssertTrue(navigation.topViewController === stories)
+                XCTAssertGreaterThan(bar.standardAppearance.backgroundColor?.cgColor.alpha ?? 0, 0.99,
+                                     "Completing interactive swipe-back must sync FeedDetail's opaque appearance onto the shared bar")
+                let finalCellY = table.convert(table.rectForRow(at: anchorPath), to: window).minY
+                XCTAssertEqual(finalCellY, baselineCellY, accuracy: 1.5,
+                               "Story Titles must not bump vertically when interactive swipe-back completes")
+            }
+        }
+    }
+
+    func test_closedDuoPushToStoryDetailTransitionsSmoothlyWithoutBlankSlideOrAbruptDraw() async throws {
+        let (app, navigation, stories, pages, window) = try await prepareClosedDuoStack()
+        defer { app.showFeedsList(animated: false) }
+
+        // StoryTitlesHeaderBarLayoutTests.swift verifies cold open (row 2), reopen (row 2), preloaded neighbor (row 3), and distant fresh open (row 8).
+        let cycles: [(cycle: Int, row: Int, expectPrepainted: Bool)] = [
+            (1, 2, false),
+            (2, 2, true),
+            (3, 3, true),
+            (4, 8, false),
+        ]
+        for spec in cycles {
+            let cycle = spec.cycle
+            stories.loadStory(atRow: spec.row)
+
+            var samples: [(ms: Int, topIsPages: Bool, inTrans: Bool, pagePresX: CGFloat, webHidden: Bool, webAlpha: CGFloat, webPresAlpha: CGFloat, webW: CGFloat, scrollW: CGFloat, gradW: CGFloat, gradY: CGFloat, hasStory: Bool)] = []
+            let start = Date()
+            let sampleDeadline = start.addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+            var settledAt: Date?
+            while Date() < sampleDeadline {
+                let now = Date()
+                let ms = Int(now.timeIntervalSince(start) * 1000)
+                let topIsPages = navigation.topViewController === pages
+                let inTrans = navigation.transitionCoordinator != nil
+                let pagePresX = pages.view.layer.presentation()?.convert(pages.view.bounds, to: window.layer).minX ?? pages.view.convert(pages.view.bounds, to: window).minX
+                let cur = pages.currentPage
+                let webHidden = cur?.webView.isHidden ?? true
+                let webAlpha = cur?.webView.alpha ?? 0
+                let webPresAlpha = CGFloat(cur?.webView.layer.presentation()?.opacity ?? Float(webAlpha))
+                let webW = cur?.webView.bounds.width ?? 0
+                let scrollW = pages.scrollView.bounds.width
+                let gradRect = cur?.feedTitleGradient?.convert(cur?.feedTitleGradient.bounds ?? .zero, to: window) ?? .zero
+                samples.append((ms, topIsPages, inTrans, pagePresX, webHidden, webAlpha, webPresAlpha, webW, scrollW, gradRect.width, gradRect.minY, cur?.hasStory ?? false))
+                let isSettled = topIsPages && !inTrans && !webHidden && webAlpha > 0.99 && webPresAlpha > 0.99 && ms > 100
+                if isSettled {
+                    if settledAt == nil { settledAt = now }
+                    if let settledAt, now.timeIntervalSince(settledAt) >= 0.15 { break }
+                } else {
+                    settledAt = nil
+                }
+                try await Task.sleep(nanoseconds: 16_000_000)
+            }
+
+            let finalScrollW = pages.scrollView.bounds.width
+            for s in samples where s.ms <= 800 && (s.ms % 48 < 18 || s.inTrans) {
+                print("DUO_PUSH_SAMPLE cycle=\(cycle) row=\(spec.row) t=\(s.ms)ms top=\(s.topIsPages) inTrans=\(s.inTrans) presX=\(String(format: "%.1f", s.pagePresX)) hidden=\(s.webHidden) alpha=\(String(format: "%.2f", s.webAlpha)) presAlpha=\(String(format: "%.2f", s.webPresAlpha)) webW=\(String(format: "%.1f", s.webW)) scrollW=\(String(format: "%.1f", s.scrollW)) gradW=\(String(format: "%.1f", s.gradW)) gradY=\(String(format: "%.1f", s.gradY)) has=\(s.hasStory)")
+            }
+
+            let duringPush = samples.filter { $0.topIsPages && $0.inTrans }
+            let firstVisibleAfterPush = samples.first { $0.topIsPages && !$0.webHidden && $0.webAlpha > 0.5 }
+            let pushStartMs = duringPush.first?.ms ?? 100
+            let pushEndedSample = samples.first { $0.topIsPages && !$0.inTrans && $0.ms >= pushStartMs }
+            print("DUO_PUSH_SUMMARY cycle=\(cycle) row=\(spec.row) finalScrollW=\(finalScrollW) duringPushCount=\(duringPush.count) firstVisibleMs=\(firstVisibleAfterPush?.ms ?? -1) pushEndedMs=\(pushEndedSample?.ms ?? -1)")
+
+            // 1. Viewport width during push must already match final vertical-bar width (no late width shrink).
+            for s in duringPush where s.webW > 0 {
+                XCTAssertEqual(s.webW, finalScrollW, accuracy: 1.5,
+                               "Cycle \(cycle) row \(spec.row): WebView must be laid out at final vertical-bar width during push, not full screen width (t=\(s.ms)ms, webW=\(s.webW), final=\(finalScrollW))")
+            }
+            // 2. Story content must never snap abruptly from alpha 0 -> 1 in a single frame without fading.
+            let intermediateFadeSamples = samples.filter { $0.topIsPages && !$0.webHidden && $0.webPresAlpha > 0.05 && $0.webPresAlpha < 0.95 }
+            let blankSlidingSamples = duringPush.filter { $0.pagePresX < window.bounds.width - 20 && ($0.webHidden || $0.webPresAlpha < 0.05) }
+            print("DUO_PUSH_SMOOTHNESS cycle=\(cycle) row=\(spec.row) blankSlidingCount=\(blankSlidingSamples.count) intermediateFadeCount=\(intermediateFadeSamples.count)")
+
+            if let pushEnd = pushEndedSample, let firstVis = firstVisibleAfterPush {
+                XCTAssertLessThanOrEqual(firstVis.ms, pushEnd.ms,
+                                         "Cycle \(cycle) row \(spec.row): Story Detail must already be painted/visible before the push transition finishes (firstVisible=\(firstVis.ms)ms, pushEnded=\(pushEnd.ms)ms)")
+            } else {
+                XCTFail("Cycle \(cycle) row \(spec.row): Story Detail never became visible after push")
+            }
+
+            if spec.expectPrepainted {
+                // Re-opening the same story or an already-preloaded neighbor must slide in already painted with zero blank frames.
+                XCTAssertEqual(blankSlidingSamples.count, 0,
+                               "Cycle \(cycle) row \(spec.row): Preloaded story must slide in smoothly already painted, not blank for \(blankSlidingSamples.count) frames")
+            } else {
+                // Fresh stories may fade in smoothly as WebKit paints, or arrive already painted, but must NEVER snap 0 -> 1 in a single frame.
+                let snappedWithoutFade = !blankSlidingSamples.isEmpty && intermediateFadeSamples.isEmpty
+                XCTAssertFalse(snappedWithoutFade,
+                               "Cycle \(cycle) row \(spec.row): Story Detail slid in blank (\(blankSlidingSamples.count) frames) and then abruptly snapped to full opacity without fading")
+            }
+
+            // Wait briefly for neighbor preloading before popping back so cycle 3 tests a genuinely preloaded neighbor.
+            if cycle == 2 {
+                let neighborDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+                while Date() < neighborDeadline {
+                    if let next = pages.nextPage, next.hasStory && !next.webView.isHidden { break }
+                    try await Task.sleep(nanoseconds: 25_000_000)
+                }
+            }
+
+            // Pop back to Story Titles for the next cycle.
+            navigation.popViewController(animated: true)
+            let popDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+            while Date() < popDeadline {
+                if navigation.topViewController === stories && navigation.transitionCoordinator == nil { break }
+                try await Task.sleep(nanoseconds: 25_000_000)
+            }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+
+        // StoryTitlesHeaderBarLayoutTests.swift verifies popping all the way back to Feeds still clears the departed article.
+        stories.loadStory(atRow: 2)
+        let reopenDeadline = Date().addingTimeInterval(SimulatorTestTiming.realWorkTimeout)
+        while Date() < reopenDeadline {
+            if navigation.topViewController === pages &&
+                navigation.transitionCoordinator == nil &&
+                pages.currentPage.hasStory &&
+                !pages.currentPage.webView.isHidden {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        XCTAssertTrue(pages.currentPage.hasStory)
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        XCTAssertTrue(navigation.topViewController === stories)
+        XCTAssertTrue(pages.currentPage.hasStory,
+                      "Popping back to Story Titles in the same feed must retain the painted article")
+
+        // Pushing and popping directly to Feeds (root) must still clear the departed article.
+        navigation.pushViewController(pages, animated: false)
+        window.layoutIfNeeded()
+        navigation.popToRootViewController(animated: false)
+        window.layoutIfNeeded()
+        XCTAssertFalse(pages.currentPage.hasStory,
+                       "Popping all the way back to Feeds must still clear the departed article")
+    }
+}
+
+@MainActor private final class DuoInteractivePopDriver: NSObject, UINavigationControllerDelegate, UIViewControllerAnimatedTransitioning {
+    var driver: UIPercentDrivenInteractiveTransition?
+    func navigationController(_ navigationController: UINavigationController,
+                              animationControllerFor operation: UINavigationController.Operation,
+                              from fromVC: UIViewController, to toVC: UIViewController) -> UIViewControllerAnimatedTransitioning? { self }
+    func navigationController(_ navigationController: UINavigationController,
+                              interactionControllerFor animationController: UIViewControllerAnimatedTransitioning) -> UIViewControllerInteractiveTransitioning? { driver }
+    func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval { 0.4 }
+    func animateTransition(using context: UIViewControllerContextTransitioning) {
+        guard let from = context.view(forKey: .from), let to = context.view(forKey: .to),
+              let target = context.viewController(forKey: .to) else { context.completeTransition(false); return }
+        context.containerView.insertSubview(to, belowSubview: from)
+        to.frame = context.finalFrame(for: target)
+        UIView.animate(withDuration: transitionDuration(using: context), animations: {
+            from.transform = CGAffineTransform(translationX: from.bounds.width, y: 0)
+        }, completion: { _ in
+            from.transform = .identity
+            context.completeTransition(!context.transitionWasCancelled)
+        })
+    }
 }

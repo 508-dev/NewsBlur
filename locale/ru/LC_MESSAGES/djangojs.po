@@ -128,6 +128,9 @@ msgstr " — две или более заглавных буквы"
 msgid " — Whole word \"%(word)s\" only"
 msgstr " — только целое слово «%(word)s»"
 
+msgid "\"overrides\" must be an object mapping action names to key arrays."
+msgstr "«overrides» должен быть объектом, сопоставляющим названия действий с массивами клавиш."
+
 #, python-format
 msgctxt "position in the Up Next queue"
 msgid "#%(position)s"
@@ -145,6 +148,10 @@ msgstr "99 $/год"
 #, python-format
 msgid "%(account)s disconnected."
 msgstr "%(account)s отключён."
+
+#, python-format
+msgid "%(amount)s was charged to your card on %(date)s."
+msgstr "С вашей карты списано %(amount)s %(date)s."
 
 #, python-format
 msgid "%(badge)s Customize days of unreads"
@@ -165,8 +172,26 @@ msgstr[1] "%(before)s → %(count)s сайта"
 msgstr[2] "%(before)s → %(count)s сайтов"
 
 #, python-format
+msgid "%(billed)s billed"
+msgstr "%(billed)s выставлено к оплате"
+
+#, python-format
+msgid "%(billed)s billed, about %(forecast)s by %(date)s at your pace"
+msgstr ""
+"Счёт на сумму %(billed)s будет выставлен примерно через %(forecast)s при вашем темпе использования — к "
+"%(date)s."
+
+#, python-format
+msgid "%(billed)s of your %(limit)s monthly limit"
+msgstr "%(billed)s из вашего месячного лимита в %(limit)s"
+
+#, python-format
 msgid "%(category)s topics"
 msgstr "Темы: %(category)s"
+
+#, python-format
+msgid "%(cents)s¢ a credit past your plan's."
+msgstr "%(cents)s¢ за кредит сверх лимита вашего тарифа."
 
 #, python-format
 msgid "%(comments)s and %(replies)s"
@@ -215,11 +240,25 @@ msgstr[1] "%(count)s комментария"
 msgstr[2] "%(count)s комментариев"
 
 #, python-format
-msgid "%(count)s curated story"
-msgid_plural "%(count)s curated stories"
-msgstr[0] "%(count)s отобранная статья"
-msgstr[1] "%(count)s отобранные статьи"
-msgstr[2] "%(count)s отобранных статей"
+msgid "%(count)s credit"
+msgid_plural "%(count)s credits"
+msgstr[0] "%(count)s кредит"
+msgstr[1] "%(count)s кредита"
+msgstr[2] "%(count)s кредитов"
+
+#, python-format
+msgid "%(count)s credit a month for natural language classifiers"
+msgid_plural "%(count)s credits a month for natural language classifiers"
+msgstr[0] "%(count)s кредит в месяц на классификаторы естественного языка"
+msgstr[1] "%(count)s кредита в месяц на классификаторы естественного языка"
+msgstr[2] "%(count)s кредитов в месяц на классификаторы естественного языка"
+
+#, python-format
+msgid "%(count)s customized"
+msgid_plural "%(count)s customized"
+msgstr[0] "Настроено: %(count)s"
+msgstr[1] "Настроено: %(count)s"
+msgstr[2] "Настроено: %(count)s"
 
 #, python-format
 msgid "%(count)s day"
@@ -400,6 +439,13 @@ msgstr[1] "%(count)s часа назад"
 msgstr[2] "%(count)s часов назад"
 
 #, python-format
+msgid "%(count)s left until %(date)s"
+msgid_plural "%(count)s left until %(date)s"
+msgstr[0] "Остался %(count)s до %(date)s"
+msgstr[1] "Осталось %(count)s до %(date)s"
+msgstr[2] "До %(date)s осталось %(count)s"
+
+#, python-format
 msgid "%(count)s like"
 msgid_plural "%(count)s likes"
 msgstr[0] "%(count)s отметка «Нравится»"
@@ -426,6 +472,13 @@ msgid_plural "%(count)s merges (%(categories)s categories into %(count)s)"
 msgstr[0] "%(count)s объединение (%(categories)s категорий в %(count)s)"
 msgstr[1] "%(count)s объединения (%(categories)s категорий в %(count)s)"
 msgstr[2] "%(count)s объединений (%(categories)s категорий в %(count)s)"
+
+#, python-format
+msgid "%(count)s min read"
+msgid_plural "%(count)s min read"
+msgstr[0] "%(count)s мин чтения"
+msgstr[1] "%(count)s мин чтения"
+msgstr[2] "%(count)s мин чтения"
 
 #, python-format
 msgid "%(count)s minute"
@@ -455,6 +508,13 @@ msgid_plural "%(count)s more"
 msgstr[0] "ещё %(count)s"
 msgstr[1] "ещё %(count)s"
 msgstr[2] "ещё %(count)s"
+
+#, python-format
+msgid "%(count)s more credit"
+msgid_plural "%(count)s more credits"
+msgstr[0] "Ещё %(count)s кредит"
+msgstr[1] "Ещё %(count)s кредита"
+msgstr[2] "Ещё %(count)s кредитов"
 
 #, python-format
 msgid "%(count)s new story"
@@ -525,6 +585,20 @@ msgid_plural "%(count)s replies"
 msgstr[0] "%(count)s ответ"
 msgstr[1] "%(count)s ответа"
 msgstr[2] "%(count)s ответов"
+
+#, python-format
+msgid "%(count)s save"
+msgid_plural "%(count)s saves"
+msgstr[0] "%(count)s сохранение"
+msgstr[1] "%(count)s сохранения"
+msgstr[2] "%(count)s сохранений"
+
+#, python-format
+msgid "%(count)s saved"
+msgid_plural "%(count)s saved"
+msgstr[0] "%(count)s сохранённая статья"
+msgstr[1] "%(count)s сохранённые статьи"
+msgstr[2] "%(count)s сохранённых статей"
 
 #, python-format
 msgid "%(count)s selected"
@@ -776,6 +850,13 @@ msgstr[1] "%(count)s рекомендованных сайта не будут �
 msgstr[2] "%(count)s рекомендованных сайтов не будут добавлены."
 
 #, python-format
+msgid "%(count)s unread"
+msgid_plural "%(count)s unread"
+msgstr[0] "%(count)s непрочитанная статья"
+msgstr[1] "%(count)s непрочитанные статьи"
+msgstr[2] "%(count)s непрочитанных статей"
+
+#, python-format
 msgid "%(count)s video"
 msgid_plural "%(count)s videos"
 msgstr[0] "%(count)s видео"
@@ -854,6 +935,10 @@ msgid "%(date_from)s → %(date_to)s"
 msgstr "%(date_from)s → %(date_to)s"
 
 #, python-format
+msgid "%(days)sd"
+msgstr ""
+
+#, python-format
 msgid "%(duration)s left this month"
 msgstr "Осталось на этот месяц: %(duration)s"
 
@@ -883,6 +968,19 @@ msgid "%(icon)s are stories you like"
 msgstr "%(icon)s — это статьи, которые вам нравятся"
 
 #, python-format
+msgid "%(included)s came with %(plan)s. The other %(over)s is billed at %(cents)s¢ each: %(cost)s."
+msgid_plural "%(included)s came with %(plan)s. The other %(over)s are billed at %(cents)s¢ each: %(cost)s."
+msgstr[0] ""
+"%(included)s кредит включён в тариф %(plan)s. Остальные %(over)s оплачиваются по %(cents)s¢ за каждый: "
+"%(cost)s."
+msgstr[1] ""
+"%(included)s кредита включены в тариф %(plan)s. Остальные %(over)s оплачиваются по %(cents)s¢ за каждый: "
+"%(cost)s."
+msgstr[2] ""
+"%(included)s кредитов включено в тариф %(plan)s. Остальные %(over)s оплачиваются по %(cents)s¢ за каждый: "
+"%(cost)s."
+
+#, python-format
 msgid "%(indexed)s of %(count)s site indexed"
 msgid_plural "%(indexed)s of %(count)s sites indexed"
 msgstr[0] "Проиндексировано %(indexed)s из %(count)s сайта"
@@ -903,12 +1001,38 @@ msgstr[2] ""
 " рекомендации."
 
 #, python-format
+msgid "%(key)s conflicts with %(others)s. A key cannot be both a single shortcut and a 2-key sequence prefix."
+msgstr ""
+"%(key)s конфликтует с %(others)s. Клавиша не может одновременно быть отдельным сочетанием и началом "
+"последовательности из двух клавиш."
+
+#, python-format
+msgid "%(key)s is already assigned to %(other)s."
+msgstr "%(key)s уже назначена для %(other)s."
+
+#, python-format
+msgid "%(key)s is already assigned to this action."
+msgstr "%(key)s уже назначено этому действию."
+
+#, python-format
+msgid "%(key)s is usually reserved by your browser and may not reach NewsBlur."
+msgstr "%(key)s обычно зарезервирована браузером и может не передаваться в NewsBlur."
+
+#, python-format
 msgid "%(message)s Upgrade to see related stories from your entire archive."
 msgstr "%(message)s Перейдите на платный тариф, чтобы видеть похожие статьи из всего архива."
 
 #, python-format
 msgid "%(name)s is sharing a story: %(title)s"
 msgstr "%(name)s делится статьёй: %(title)s"
+
+#, python-format
+msgid "%(percent)s of screen"
+msgstr "%(percent)s экрана"
+
+#, python-format
+msgid "%(preset)s (%(count)s customized)"
+msgstr "%(preset)s (настроено: %(count)s)"
 
 #, python-format
 msgid "%(price)s · Menu bar news ticker for Mac"
@@ -1007,26 +1131,18 @@ msgstr[1] "Включено %(turned_on)s из %(total)s сайтов"
 msgstr[2] "Включено %(turned_on)s из %(total)s сайтов"
 
 #, python-format
-msgid ""
-"%(unbilled)s is waiting to be charged: at the start of next month if it's at least %(minimum)s, or right "
-"away at %(immediate)s."
-msgstr ""
-"Ожидает списания сумма %(unbilled)s: в начале следующего месяца, если она не меньше %(minimum)s, или сразу "
-"при достижении %(immediate)s."
+msgid "%(used)s credit this month"
+msgid_plural "%(used)s credits this month"
+msgstr[0] "%(used)s кредит за этот месяц"
+msgstr[1] "%(used)s кредита за этот месяц"
+msgstr[2] "%(used)s кредитов за этот месяц"
 
 #, python-format
-msgid "%(used)s credits used, %(over)s past your plan's %(included)s"
-msgid_plural "%(used)s credits used, %(over)s past your plan's %(included)s"
-msgstr[0] "Использовано %(used)s кредит; превышение плана — %(over)s из %(included)s"
-msgstr[1] "Использовано %(used)s кредита; превышение плана — %(over)s из %(included)s"
-msgstr[2] "Использовано %(used)s кредитов; превышение плана — %(over)s из %(included)s"
-
-#, python-format
-msgid "%(used)s of %(included)s credit used"
-msgid_plural "%(used)s of %(included)s credits used"
-msgstr[0] "Использовано %(used)s из %(included)s кредита"
-msgstr[1] "Использовано %(used)s из %(included)s кредитов"
-msgstr[2] "Использовано %(used)s из %(included)s кредитов"
+msgid "%(used)s of your plan's %(included)s credit used"
+msgid_plural "%(used)s of your plan's %(included)s credits used"
+msgstr[0] "Использовано %(used)s из %(included)s кредита, включённых в ваш тариф"
+msgstr[1] "Использовано %(used)s из %(included)s кредитов по вашему тарифу"
+msgstr[2] "Использовано %(used)s из %(included)s кредитов по вашему тарифу"
 
 #, python-format
 msgid "%(value_1)s Back"
@@ -1047,6 +1163,14 @@ msgstr "%(value_1)s назад"
 #, python-format
 msgid "%(value_1)s is Premium"
 msgstr "%(value_1)s — функция Premium"
+
+#, python-format
+msgid ""
+"%(waiting)s is waiting to be charged: right away once it reaches %(immediate)s, or at the start of next "
+"month if it's at least %(minimum)s."
+msgstr ""
+"Сумма %(waiting)s ожидает списания: сразу после достижения %(immediate)s или в начале следующего месяца, "
+"если она составит не менее %(minimum)s."
 
 #, python-format
 msgid "%(weekday)s, %(date)s %(time)s"
@@ -1349,15 +1473,32 @@ msgstr[0] "+ ещё %(value_1)s сайт"
 msgstr[1] "+ ещё %(value_1)s сайта"
 msgstr[2] "+ ещё %(value_1)s сайтов"
 
+msgid "+ Assign key"
+msgstr "+ Назначить клавишу"
+
 #, python-format
 msgid "+%(count)s"
 msgstr "+%(count)s"
+
+msgid "/mo"
+msgstr "/мес."
 
 msgid "/month"
 msgstr "/месяц"
 
 msgid "/year"
 msgstr "/год"
+
+#, python-format
+msgid "1 credit = %(cents)s¢, so %(credits)s credits = %(dollar)s."
+msgstr "1 кредит = %(cents)s¢, значит, %(credits)s кредитов = %(dollar)s."
+
+#, python-format
+msgid "1 credit per %(count)s story"
+msgid_plural "1 credit per %(count)s stories"
+msgstr[0] "1 кредит за %(count)s статью"
+msgstr[1] "1 кредит за %(count)s статьи"
+msgstr[2] "1 кредит за %(count)s статей"
 
 msgid "1 hour"
 msgstr "1 час"
@@ -1368,24 +1509,29 @@ msgstr "1 месяц"
 msgid "1 year"
 msgstr "1 год"
 
+msgid "1-2-2 cinema"
+msgstr "Кинотеатр 1-2-2"
+
+msgid "1-2-2 wash"
+msgstr "Отмывка 1-2-2"
+
 msgid "10 hours"
 msgstr "10 часов"
-
-msgid "10,000 credits a month for natural language classifiers"
-msgstr "10 000 кредитов в месяц для классификаторов естественного языка"
-
-msgid "100,000 credits a month for natural language classifiers"
-msgstr "100 000 кредитов в месяц для классификаторов естественного языка"
 
 msgid "12-hour"
 msgstr "12 часов"
 
-#, python-format
-msgid "1¢ per 1,000 credits past your plan's, about %(cost)s this month."
-msgstr "1¢ за 1 000 кредитов сверх лимита вашего тарифа — около %(cost)s в этом месяце."
+msgid "15m+"
+msgstr "15 мин+"
 
-msgid "1¢ per 1,000 credits past your plan's."
-msgstr "1¢ за 1 000 кредитов сверх лимита вашего плана."
+msgid "16:10 floating"
+msgstr "16:10 — плавающее окно"
+
+msgid "2-column tiles"
+msgstr "Плитки в 2 столбца"
+
+msgid "2-key sequence"
+msgstr "Двухклавишная последовательность"
 
 msgid "24-hour"
 msgstr "24-часовой"
@@ -1396,14 +1542,29 @@ msgstr "Доступно 28 инструментов для чтения, дей
 msgid "2x daily"
 msgstr "2 раза в день"
 
+msgid "2×2 grid"
+msgstr "Сетка 2×2"
+
+msgid "3-column mini"
+msgstr "Миниатюрный вид в 3 столбца"
+
 msgid "3x daily"
 msgstr "3 раза в день"
+
+msgid "4-cell spec bar"
+msgstr "Панель спецификаций из четырёх ячеек"
 
 msgid "5 years"
 msgstr "5 лет"
 
+msgid "50/50 zigzag"
+msgstr "Зигзаг 50/50"
+
 msgid "5× faster feed updates"
 msgstr "Обновление лент в 5 раз быстрее"
+
+msgid "5–15m"
+msgstr "5–15 мин"
 
 #, python-format
 msgid "< %(count)s story/month"
@@ -1413,11 +1574,11 @@ msgstr[1] "< %(count)s статьи/мес."
 msgstr[2] "< %(count)s статей/мес."
 
 #, python-format
-msgid "< %(value_1)s/month"
-msgstr "< %(value_1)s/месяц"
+msgid "< %(value_1)s"
+msgstr ""
 
-msgid "< 30 stories/month"
-msgstr "< 30 статей в месяц"
+msgid "<5m"
+msgstr "Менее 5 мин"
 
 #, python-format
 msgid "<b>%(value_1)s day</b> &mdash; exceeds your plan limit of %(value_3)s days"
@@ -1442,11 +1603,6 @@ msgstr "Blurblog с опубликованными статьями"
 
 msgid "A clearer, closer sound"
 msgstr "Более чистый и объёмный звук"
-
-msgid "A credit is about one story through a text classifier. An image classifier uses about 10 credits a story."
-msgstr ""
-"Один кредит — это примерно одна статья, обработанная текстовым классификатором. Для обработки одной статьи "
-"графическому классификатору требуется около 10 кредитов."
 
 msgctxt "how many new sites to suggest for each folder: the fewest"
 msgid "A few"
@@ -1505,6 +1661,9 @@ msgstr "Текстовый классификатор на этом сайте �
 msgid "A to Z"
 msgstr "От А до Я"
 
+msgid "AI & Machine Learning"
+msgstr "ИИ и машинное обучение"
+
 msgid "AI Model"
 msgstr "Модель ИИ"
 
@@ -1534,6 +1693,9 @@ msgstr "Запросы API"
 msgid "About %(cost)s this month at your pace."
 msgstr "При вашем темпе в этом месяце получится около %(cost)s."
 
+msgid "Above"
+msgstr "Сверху"
+
 msgid "Absolutely. Open the trainer and remove any thumbs up or down to reset it."
 msgstr ""
 "Конечно. Откройте тренер интеллектуальной фильтрации и удалите любые отметки «Нравится» или «Не нравится», "
@@ -1542,6 +1704,9 @@ msgstr ""
 msgctxt "voice filter"
 msgid "Accent"
 msgstr "Акцент"
+
+msgid "Accent border"
+msgstr "Цветная рамка"
 
 msgid "Accept all"
 msgstr "Принять всё"
@@ -1557,6 +1722,9 @@ msgstr "Действия"
 
 msgid "Active"
 msgstr "Активен"
+
+msgid "Active preset"
+msgstr "Активный набор"
 
 msgid "Active readers · 7 days"
 msgstr "Активные читатели · 7 дней"
@@ -1591,6 +1759,9 @@ msgstr "Букмарклет для добавления сайтов &amp; пу
 msgid "Add a classifier"
 msgstr "Добавить классификатор"
 
+msgid "Add a custom theme (e.g. urbanism, craft)…"
+msgstr "Добавить свою тему (например, урбанизм, ремесло)…"
+
 msgid "Add a forwarding address"
 msgstr "Добавить адрес для пересылки"
 
@@ -1618,6 +1789,9 @@ msgstr "Добавить папку"
 msgid "Add it to Claude Code with: claude mcp add --transport http newsblur https://newsblur.com/mcp/"
 msgstr "Добавьте в Claude Code командой: claude mcp add --transport http newsblur https://newsblur.com/mcp/"
 
+msgid "Add keyboard shortcut"
+msgstr "Добавить сочетание клавиш"
+
 msgid "Add keyword filters that create their own briefing section. All keywords must match."
 msgstr ""
 "Добавьте фильтры по ключевым словам, чтобы создать отдельный раздел сводки. Должны совпасть все ключевые "
@@ -1626,14 +1800,23 @@ msgstr ""
 msgid "Add keyword section"
 msgstr "Добавить раздел ключевых слов"
 
+msgid "Add mailbox"
+msgstr ""
+
 msgid "Add site"
 msgstr "Добавить сайт"
 
-msgid "Add site/folder"
-msgstr "Добавить сайт/папку"
+msgid "Add site / folder"
+msgstr "Добавить сайт / папку"
 
-msgid "Add story list"
-msgstr "Добавить список статей"
+msgid "Add some text besides *"
+msgstr "Добавьте текст, кроме *"
+
+msgid "Add story list to left"
+msgstr ""
+
+msgid "Add story list to right"
+msgstr ""
 
 #, python-format
 msgid "Add the folder %(folder)s"
@@ -1716,12 +1899,18 @@ msgctxt "voice filter"
 msgid "Age"
 msgstr "Возраст"
 
+msgid "Airy"
+msgstr "Свободный"
+
 #, python-format
 msgid "Alert after %(value_1)s day without new stories"
 msgid_plural "Alert after %(value_1)s days without new stories"
 msgstr[0] "Предупреждать, если новых статей нет %(value_1)s день"
 msgstr[1] "Предупреждать, если новых статей нет %(value_1)s дня"
 msgstr[2] "Предупреждать, если новых статей нет %(value_1)s дней"
+
+msgid "Alerts"
+msgstr ""
 
 msgid "All"
 msgstr "Все"
@@ -1738,6 +1927,18 @@ msgstr "Готово "
 msgid "All Folders & Sites"
 msgstr "Все папки и сайты"
 
+#, python-format
+msgid "All Grid views (%(style)s)"
+msgstr "Все сеточные виды (%(style)s)"
+
+#, python-format
+msgid "All List views (%(style)s)"
+msgstr "Все виды списка (%(style)s)"
+
+#, python-format
+msgid "All Magazine views (%(style)s)"
+msgstr "Все режимы журнала (%(style)s)"
+
 msgid "All Notifications"
 msgstr "Все уведомления"
 
@@ -1747,14 +1948,32 @@ msgstr "Все статьи, которыми поделились"
 msgid "All Site Stories"
 msgstr "Статьи со всех сайтов"
 
+#, python-format
+msgid "All Split views (%(style)s)"
+msgstr "Все виды отображения «Разделённый экран» (%(style)s)"
+
 msgid "All Stories"
 msgstr "Все статьи"
+
+#, python-format
+msgid "All Stories (%(style)s)"
+msgstr "Все статьи (%(style)s)"
 
 msgid "All done!"
 msgstr "Готово!"
 
+#, python-format
+msgid "All feeds (%(layout)s)"
+msgstr "Все ленты (%(layout)s)"
+
 msgid "All feeds fetched every 5-15 minutes"
 msgstr "Все ленты обновляются каждые 5–15 минут"
+
+msgid "All full-color"
+msgstr "Все в полном цвете"
+
+msgid "All keyboard settings live in the Keyboard Shortcuts dialog"
+msgstr "Все настройки клавиатуры находятся в диалоге «Быстрые клавиши»."
 
 msgid "All moves"
 msgstr "Все перемещения"
@@ -1764,6 +1983,9 @@ msgid "All patterns are case-insensitive by default. Use %(code)s for word bound
 msgstr ""
 "По умолчанию регистр не учитывается во всех шаблонах. Используйте %(code)s для обозначения границ слов и "
 "предотвращения частичных совпадений."
+
+msgid "All read"
+msgstr "Всё прочитано"
 
 msgid "All sites"
 msgstr "Все сайты"
@@ -1780,6 +2002,17 @@ msgid ""
 msgstr ""
 "В популярных лентах статьи сгруппированы для всех пользователей. Premium Archive открывает полный контроль:"
 " переключатели, стили отображения и автоматическую отметку как прочитанного."
+
+#, python-format
+msgid "All views (%(style)s)"
+msgstr "Все представления (%(style)s)"
+
+#, python-format
+msgid "All within the %(included)s that come with %(plan)s. Nothing billed so far."
+msgid_plural "All within the %(included)s that come with %(plan)s. Nothing billed so far."
+msgstr[0] "Всё входит в %(included)s, включённые в тариф %(plan)s. Пока списаний не было."
+msgstr[1] "Всё входит в %(included)s, включённые в тариф %(plan)s. Пока списаний не было."
+msgstr[2] "Всё входит в %(included)s, включённые в тариф %(plan)s. Пока списаний не было."
 
 msgid "Allowed Domains"
 msgstr "Разрешённые домены"
@@ -1814,11 +2047,17 @@ msgstr[2] "Также опубликовано на %(value_1)s сайтах"
 msgid "Also works with Edge"
 msgstr "Также работает в Edge"
 
+msgid "Alternating"
+msgstr "Чередование"
+
 msgid "Always show Train/Save/Share buttons below stories"
 msgstr "Всегда показывать кнопки «Обучить», «Сохранить» и «Поделиться» под статьями"
 
 msgid "Always show unread counts on folders"
 msgstr "Всегда показывать число непрочитанных статей в папках"
+
+msgid "Always use the multi-pane desktop layout, including 3-pane Split view"
+msgstr ""
 
 msgid ""
 "An AI-generated summary of your top stories, with sections for top stories, long reads, widely covered "
@@ -1883,6 +2122,12 @@ msgstr "Там уже есть другая папка с таким назва�
 msgid "Any"
 msgstr "Любой"
 
+msgid "Any date"
+msgstr ""
+
+msgid "Any length"
+msgstr "Любая длина"
+
 msgid ""
 "Any public web page: Twitter profiles, Reddit threads, GitHub repos, product pages, job boards, government "
 "sites, and more."
@@ -1904,6 +2149,9 @@ msgstr "Название приложения"
 
 msgid "Application website"
 msgstr "Сайт приложения"
+
+msgid "Applied"
+msgstr "Применено"
 
 #, python-format
 msgid "Applied %(count)s merge (%(stories)s)"
@@ -1945,6 +2193,9 @@ msgstr[2] "Применить %(count)s изменений?"
 
 msgid "Apply All Merges"
 msgstr "Применить все объединения"
+
+msgid "Apply JSON"
+msgstr "Применить JSON"
 
 msgid "Apply Split"
 msgstr "Применить разделение"
@@ -2004,11 +2255,20 @@ msgstr[0] "Перемещается сюда: %(count)s"
 msgstr[1] "Перемещается сюда: %(count)s"
 msgstr[2] "Перемещается сюда: %(count)s"
 
+msgid "Arrow & spacebar scrolling"
+msgstr "Прокрутка стрелками и пробелом"
+
 msgid "Arrow keys"
 msgstr "Клавиши со стрелками"
 
+msgid "Arrow scroll distance in pixels"
+msgstr "Расстояние прокрутки стрелками в пикселях"
+
 msgid "Arrows"
 msgstr "Стрелки"
+
+msgid "Arts, Film & Music"
+msgstr "Искусство, кино и музыка"
 
 msgid "As a reminder, use the intelligence slider to select a filter:"
 msgstr "Напоминаем: выберите фильтр с помощью ползунка интеллектуальной фильтрации:"
@@ -2060,6 +2320,22 @@ msgstr "Задавайте вопросы обо всём, что вы чита�
 msgid "Ask questions, get summaries, or request key points"
 msgstr "Задавайте вопросы, получайте краткие сводки или просите выделить главное"
 
+msgid "Assign anyway"
+msgstr "Назначить всё равно"
+
+msgid "Assign the Escape key itself"
+msgstr "Назначить клавишу Escape"
+
+#, python-format
+msgid "Assigned %(key)s to %(action)s"
+msgstr "Назначено: %(key)s — %(action)s"
+
+msgid "Asymmetric 60/40"
+msgstr "Асимметрия 60/40"
+
+msgid "At rest"
+msgstr "В обычном состоянии"
+
 #, python-format
 msgid "At this pace you'll use about %(count)s credit this month."
 msgid_plural "At this pace you'll use about %(count)s credits this month."
@@ -2100,6 +2376,9 @@ msgstr "Фильтры по авторам не нашли статей в эт�
 msgid "Author name"
 msgstr "Имя автора"
 
+msgid "Author · Date"
+msgstr "Автор · дата"
+
 msgid "Author: "
 msgstr "Автор: "
 
@@ -2118,8 +2397,11 @@ msgstr "Автоматически отмечать как прочитанно�
 msgid "Auto follows system appearance"
 msgstr "Автоматически подстраиваться под тему системы"
 
-msgid "Auto mark as read"
-msgstr "Автоматически отмечать как прочитанное"
+msgid "Auto mark as read settings"
+msgstr ""
+
+msgid "Auto mark read"
+msgstr ""
 
 msgid "Auto theme follows your system's light and dark schedule."
 msgstr "Автоматическая тема переключается между светлой и тёмной в соответствии с настройками вашей системы."
@@ -2188,8 +2470,18 @@ msgstr "Цвет фона"
 msgid "Backup your sites"
 msgstr "Резервная копия списка сайтов"
 
+msgid "Bare digits"
+msgstr "Только цифры"
+
 msgid "Based on your interests"
 msgstr "На основе ваших интересов"
+
+msgid "Bearer token"
+msgstr "Токен Bearer"
+
+#, python-format
+msgid "Before %(date)s"
+msgstr ""
 
 msgid "Begin Training"
 msgstr "Начать обучение"
@@ -2197,8 +2489,14 @@ msgstr "Начать обучение"
 msgid "Behavior"
 msgstr "Поведение"
 
+msgid "Below"
+msgstr "Снизу"
+
 msgid "Below the story"
 msgstr "Под статьёй"
+
+msgid "Bento Tile"
+msgstr "Плитка Bento"
 
 msgid "Beside the story"
 msgstr "Рядом со статьёй"
@@ -2206,8 +2504,24 @@ msgstr "Рядом со статьёй"
 msgid "Bike touring and long-distance cycling trip reports"
 msgstr "Отчёты о велопоходах и дальних поездках на велосипеде"
 
+#, python-format
+msgid "Billed at %(cents)s¢ each: %(cost)s."
+msgstr "Стоимость %(cents)s¢ за штуку: %(cost)s."
+
+msgid "Bind Esc"
+msgstr "Назначить Esc"
+
 msgid "Bio"
 msgstr "О себе"
+
+msgid "Biology & Nature"
+msgstr "Биология и природа"
+
+msgid "Black ink badge"
+msgstr "Значок с чёрными чернилами"
+
+msgid "Block"
+msgstr "Блок"
 
 #, python-format
 msgid "Block %(value_1)s?"
@@ -2260,11 +2574,23 @@ msgstr "Blurblog"
 msgid "Blurblogs, shared stories and comments"
 msgstr "Blurblog, статьи, которыми поделились, и комментарии"
 
+msgid "Bold"
+msgstr "Жирный"
+
+msgid "Bold top bar"
+msgstr "Жирная верхняя панель"
+
 msgid "Book reviews of new science fiction and fantasy"
 msgstr "Рецензии на новые научно-фантастические и фэнтези-книги"
 
 msgid "Bookmarklet"
 msgstr "Букмарклет"
+
+msgid "Boosted — click to mute this topic"
+msgstr "Приоритет повышен — нажмите, чтобы отключить эту тему"
+
+msgid "Borderless"
+msgstr "Без рамки"
 
 msgid "Both"
 msgstr "Оба варианта"
@@ -2272,15 +2598,21 @@ msgstr "Оба варианта"
 msgid "Bottom"
 msgstr "Снизу"
 
+msgid "Bottom bar"
+msgstr "Нижняя панель"
+
+msgid "Bottom masthead"
+msgstr "Нижняя шапка"
+
+msgid "Bracket [14]"
+msgstr "Квадратные скобки [14]"
+
 msgctxt "summary length"
 msgid "Brief"
 msgstr "Краткая"
 
 msgid "Briefing"
 msgstr "Сводка"
-
-msgid "Briefing Admin"
-msgstr "Администрирование сводки"
 
 msgid "Briefing Preferences"
 msgstr "Настройки сводки"
@@ -2293,6 +2625,9 @@ msgstr "Время ожидания при создании сводки ист�
 
 msgid "Briefing length"
 msgstr "Размер сводки"
+
+msgid "Broadsheet"
+msgstr "Газетный"
 
 msgid "Browse Archives"
 msgstr "Просмотреть архивы"
@@ -2353,11 +2688,17 @@ msgstr "Маркированный список"
 msgid "Bullets"
 msgstr "Тезисы"
 
+msgid "Business & Startups"
+msgstr "Бизнес и стартапы"
+
 msgid "Buttons"
 msgstr "Кнопки"
 
 msgid "By folder"
 msgstr "По папкам"
+
+msgid "Byline"
+msgstr "Строка автора"
 
 #, python-format
 msgid "CATEGORIES WITH 10+ STORIES (%(value_1)s)"
@@ -2368,6 +2709,9 @@ msgstr "Инструмент командной строки"
 
 msgid "CLI access requires Premium Archive or Premium Pro."
 msgstr "Для доступа через CLI нужен тариф Premium Archive или Premium Pro."
+
+msgid "Calm serif"
+msgstr "Спокойный шрифт с засечками"
 
 msgid "Can I search saved stories?"
 msgstr "Можно искать среди сохранённых статей?"
@@ -2414,6 +2758,18 @@ msgstr "Запрос отменён"
 msgid "Cancelling..."
 msgstr "Отмена..."
 
+msgid "Caps"
+msgstr "Заглавные буквы"
+
+msgid "Card"
+msgstr "Карточка"
+
+msgid "Card hero"
+msgstr "Главное изображение карточки"
+
+msgid "Cards"
+msgstr "Карточки"
+
 msgid "Categories"
 msgstr "Категории"
 
@@ -2440,6 +2796,15 @@ msgstr "Категория или тег"
 msgid "Category: %(value_1)s"
 msgstr "Категория: %(value_1)s"
 
+msgid "Center"
+msgstr "По центру"
+
+msgid "Centered essay"
+msgstr "Эссе по центру"
+
+msgid "Centered italic"
+msgstr "По центру, курсив"
+
 msgid "Change"
 msgstr "Изменить"
 
@@ -2458,6 +2823,9 @@ msgstr "Изменить папки"
 msgid "Change limit"
 msgstr "Изменить лимит"
 
+msgid "Change limit in Usage credits"
+msgstr "Изменить лимит в разделе «Кредиты на использование»"
+
 msgid "Change password"
 msgstr "Изменить пароль"
 
@@ -2472,9 +2840,6 @@ msgstr "Изменить данные кредитной карты"
 
 msgid "Change your profile above"
 msgstr "Измените профиль выше"
-
-msgid "Charged at the end of the month, once it reaches $1. Smaller amounts wait for a later month."
-msgstr "Списание происходит в конце месяца, когда сумма достигает $1. Меньшие суммы переносятся на следующий месяц."
 
 msgid "Check back later for popular sites being added by NewsBlur users."
 msgstr "Загляните позже — популярные сайты добавляют пользователи NewsBlur."
@@ -2496,6 +2861,9 @@ msgstr "Проверяем блокировки папок и последнее
 
 msgid "Chinese"
 msgstr "Китайский"
+
+msgid "Chip"
+msgstr "Чип"
 
 #, python-format
 msgid "Choose %(count)s site"
@@ -2548,6 +2916,9 @@ msgstr "Выбрать модель"
 msgid "Choose sites"
 msgstr "Выбрать сайты"
 
+msgid "Choose what left and right arrow keys switch between"
+msgstr "Выберите, между чем переключаться клавишами со стрелками влево и вправо"
+
 msgid "Choose when stories are marked as read"
 msgstr "Выберите, когда помечать статьи как прочитанные"
 
@@ -2578,6 +2949,22 @@ msgstr "Выбор значков папок"
 msgid "Choosing sites for each folder"
 msgstr "Выбор сайтов для каждой папки"
 
+msgid "Cities & Architecture"
+msgstr "Города и архитектура"
+
+msgid ""
+"Classic NewsBlur keys plus defaults for views (1–4), folders ([ / ]), text view (w), theme (d), and "
+"preferences (,)."
+msgstr ""
+"Классические клавиши NewsBlur и стандартные сочетания для режимов просмотра (1–4), папок ([ / ]), "
+"текстового режима (w), темы (d) и настроек (,)."
+
+msgid "Classic gradient"
+msgstr "Классический градиент"
+
+msgid "Classic upright"
+msgstr "Классический книжный формат"
+
 msgid "Classifier filter scope"
 msgstr "Область действия фильтра классификатора"
 
@@ -2588,15 +2975,27 @@ msgstr "Для области действия классификатора тр
 msgid "Classifier type"
 msgstr "Тип классификатора"
 
-msgid "Classifiers pause when usage billing reaches it. Leave empty for no limit."
+msgid "Classifiers and X feeds pause when usage billing reaches it. Leave empty for no limit."
 msgstr ""
-"Классификаторы приостанавливаются, когда расходы достигают этого лимита. Оставьте поле пустым, чтобы не "
-"устанавливать лимит."
+"Классификаторы и X-ленты приостанавливаются, когда оплата по факту использования достигает этого лимита. "
+"Оставьте поле пустым, чтобы не устанавливать лимит."
 
 msgid "Claude (Anthropic), GPT (OpenAI), Gemini (Google), and Grok (SpaceXSI). Switch between them at any time."
 msgstr ""
 "Claude (Anthropic), GPT (OpenAI), Gemini (Google) и Grok (SpaceXSI). Переключайтесь между ними в любое "
 "время."
+
+msgid "Clean card"
+msgstr "Лаконичная карточка"
+
+msgid "Clean hairline"
+msgstr "Чистая тонкая линия"
+
+msgid "Clean mono"
+msgstr "Чистый монохром"
+
+msgid "Clean sheet"
+msgstr "Чистый лист"
 
 msgid "Cleanup and rearrange feeds"
 msgstr "Очистить и упорядочить ленты"
@@ -2613,8 +3012,14 @@ msgstr "Сбросить все переопределения"
 msgid "Clear classifier filter"
 msgstr "Сбросить фильтр классификатора"
 
+msgid "Clear conflicting & assign"
+msgstr "Устранить конфликты и назначить"
+
 msgid "Clear custom range"
 msgstr "Сбросить произвольный диапазон"
+
+msgid "Clear date filter"
+msgstr ""
 
 msgid "Clear date range"
 msgstr "Очистить диапазон дат"
@@ -2638,14 +3043,29 @@ msgstr[0] "Сброшено переопределений: %(count)s."
 msgstr[1] "Сброшено переопределений: %(count)s."
 msgstr[2] "Удалено переопределений: %(count)s."
 
+msgid "Click any key to rebind · Press / to search"
+msgstr "Нажмите любую клавишу, чтобы назначить её · Нажмите / для поиска"
+
 msgid "Click any source card on a clustered story to read that version instead."
 msgstr "Нажмите на карточку любого источника в сгруппированной статье, чтобы прочитать его версию."
 
 msgid "Click any source to read that version instead, or mark all duplicates as read at once"
 msgstr "Нажмите на любой источник, чтобы прочитать эту версию, или сразу пометьте все дубликаты как прочитанные"
 
+msgid "Click the magnifying glass above your stories, or press /, to search their titles, text, authors and tags."
+msgstr "Нажмите на лупу над статьями или нажмите /, чтобы искать по заголовкам, тексту, авторам и тегам."
+
 msgid "Click to block"
 msgstr "Нажмите, чтобы заблокировать"
+
+msgid "Click to boost this topic"
+msgstr "Нажмите, чтобы повысить приоритет этой темы"
+
+msgid "Click to filter by this topic"
+msgstr ""
+
+msgid "Click to rebind shortcut"
+msgstr "Нажмите, чтобы изменить сочетание клавиш"
 
 msgid "Clicks"
 msgstr "Нажатия"
@@ -2656,6 +3076,9 @@ msgstr "Идентификатор клиента"
 msgid "Client secret"
 msgstr "Секретный ключ клиента"
 
+msgid "Climate & Energy"
+msgstr "Климат и энергетика"
+
 msgid "Clock"
 msgstr "Часы"
 
@@ -2665,8 +3088,14 @@ msgstr "Закрыть"
 msgid "Close Training and Start Reading"
 msgstr "Закрыть обучение и начать чтение"
 
+msgid "Close keyboard shortcuts"
+msgstr "Закрыть быстрые клавиши"
+
 msgid "Close player"
 msgstr "Закрыть плеер"
+
+msgid "Close preview"
+msgstr "Закрыть предварительный просмотр"
 
 msgid "Closeness to the original voice"
 msgstr "Сходство с исходным голосом"
@@ -2674,14 +3103,17 @@ msgstr "Сходство с исходным голосом"
 msgid "Cluster duplicate stories across all your feeds"
 msgstr "Группировать дубликаты статей во всех лентах"
 
-msgid "Cluster preview:"
-msgstr "Предпросмотр группы:"
+msgid "Cluster preview"
+msgstr ""
 
-msgid "Cluster related stories"
-msgstr "Группировать похожие статьи"
+msgid "Cluster related"
+msgstr ""
 
 msgid "Clustered stories in the titles view"
 msgstr "Сгруппированные статьи в режиме заголовков"
+
+msgid "Collapse / toggle story"
+msgstr "Свернуть / развернуть статью"
 
 msgid "Collapse All Folders"
 msgstr "Свернуть все папки"
@@ -2692,9 +3124,6 @@ msgstr "Свернуть папку"
 msgid "Collapse all"
 msgstr "Свернуть всё"
 
-msgid "Collapse story"
-msgstr "Свернуть статью"
-
 msgid "Collapsed"
 msgstr "Свёрнуто"
 
@@ -2704,20 +3133,34 @@ msgstr "Свёрнутые папки"
 msgid "Color"
 msgstr "Цвет"
 
+msgid "Color Header"
+msgstr "Цветной заголовок"
+
+msgid "Color Pull-Card"
+msgstr "Цветная карточка-подборка"
+
+msgid "Color dots"
+msgstr "Цветные точки"
+
+msgid "Column"
+msgstr "Колонка"
+
 msgid "Columns"
 msgstr "Столбцы"
 
 msgid "Comfortable"
 msgstr "Комфортный"
 
-msgid "Comfortable spacing: less dense"
-msgstr "Комфортные интервалы: менее плотно"
-
 msgid "Commands output JSON you can pipe straight to jq."
 msgstr "Команды выводят JSON, который можно сразу передать в jq."
 
 msgid "Comment"
 msgstr "Комментарий"
+
+msgid "Comment submit shortcuts require Ctrl, Option/Alt, or Cmd so normal typing still works."
+msgstr ""
+"Для отправки комментария с помощью сочетаний клавиш требуется Ctrl, Option/Alt или Cmd, чтобы обычный ввод "
+"текста продолжал работать."
 
 msgid "Comments"
 msgstr "Комментарии"
@@ -2728,17 +3171,36 @@ msgstr "Комментарии:"
 msgid "Compact"
 msgstr "Компактный"
 
-msgid "Compact spacing: more dense"
-msgstr "Компактные интервалы: плотнее"
+msgid "Compact 2-up"
+msgstr "Компактный, по две колонки"
+
+msgid "Compact ledger"
+msgstr "Компактный список"
+
+msgid "Compact media"
+msgstr "Компактное медиа"
 
 msgid "Complete data ownership"
 msgstr "Полный контроль над данными"
 
+msgid "Computing & Software"
+msgstr "Компьютеры и программное обеспечение"
+
+msgid "Concentric card"
+msgstr "Концентрическая карточка"
+
 msgid "Concise bullet points highlighting key takeaways from each story"
 msgstr "Краткие пункты с основными выводами из каждой статьи"
 
+msgid "Configure email, push, or web alerts for the active feed"
+msgstr "Настроить уведомления по электронной почте, push-уведомления или веб-оповещения для активной ленты"
+
 msgid "Confirming mark as read"
 msgstr "Подтверждение отметки о прочтении"
+
+#, python-format
+msgid "Conflicting binding \"%(key)s\" between %(first)s and %(second)s."
+msgstr "Конфликт сочетания «%(key)s» между %(first)s и %(second)s."
 
 msgid "Congratulations! You're done."
 msgstr "Поздравляем! Готово."
@@ -2763,6 +3225,13 @@ msgid ""
 msgstr ""
 "Подключите NewsBlur к сотням сервисов. Сохраняйте статьи в Pocket, Instapaper, Evernote или Notion; "
 "публикуйте записи в Slack; запускайте собственные рабочие процессы на основе обучения."
+
+msgid ""
+"Connect an AI agent to your account through NewsBlur's hosted MCP server. The command to add it and what "
+"your agent can do are listed here."
+msgstr ""
+"Подключите ИИ-агента к аккаунту через размещённый на сервере MCP-сервер NewsBlur. Здесь приведены команда "
+"для его добавления и список возможностей агента."
 
 msgid ""
 "Connect your app to NewsBlur so readers can grant access to their stories and feeds. Readers on any plan "
@@ -2796,19 +3265,34 @@ msgstr "Содержимое"
 msgid "Content Classifier"
 msgstr "Классификатор содержимого"
 
+msgid "Continue setting up"
+msgstr "Продолжить настройку"
+
 msgid "Control clustering per feed from the feed options popover, or globally in Preferences > Stories."
 msgstr ""
 "Настройте группировку для каждой ленты во всплывающем меню параметров ленты или глобально в разделе "
 "«Настройки» > «Статьи»."
 
+msgid "Control when paging down advances to the next unread story"
+msgstr "Настройте, когда при прокрутке вниз открывается следующая непрочитанная статья"
+
 msgid "Control which websites are archived. Blocked sites will not be saved by the browser extension."
 msgstr "Управляйте тем, какие сайты архивировать. Заблокированные сайты не будут сохраняться расширением браузера."
+
+msgid "Cookie"
+msgstr "Файл cookie"
 
 msgid "Copied"
 msgstr "Скопировано"
 
 msgid "Copied URL"
 msgstr "URL скопирован"
+
+msgid "Copied story link"
+msgstr "Ссылка на статью скопирована"
+
+msgid "Copied story text"
+msgstr "Текст статьи скопирован"
 
 msgid "Copied text"
 msgstr "Текст скопирован"
@@ -2818,6 +3302,9 @@ msgstr "Скопировано!"
 
 msgid "Copy"
 msgstr "Копировать"
+
+msgid "Copy JSON"
+msgstr "Скопировать JSON"
 
 msgid "Copy Text"
 msgstr "Копировать текст"
@@ -2833,14 +3320,35 @@ msgstr "Скопировать из %(folder)s"
 msgid "Copy offered to %(folder)s"
 msgstr "Копия предложена для папки %(folder)s"
 
+msgid "Copy story link"
+msgstr "Скопировать ссылку на статью"
+
+msgid "Copy story text"
+msgstr "Скопировать текст статьи"
+
+msgid "Copy the active story URL to your clipboard"
+msgstr "Скопировать URL активной статьи в буфер обмена"
+
+msgid "Copy title, link, and plain text to your clipboard"
+msgstr "Скопировать заголовок, ссылку и обычный текст в буфер обмена"
+
 msgid "Copy undecided"
 msgstr "Копия не решена"
 
 msgid "Copy your client secret now. You will only see it once."
 msgstr "Скопируйте секретный ключ клиента сейчас. Вы увидите его только один раз."
 
+msgid "Corner left"
+msgstr "Левый угол"
+
+msgid "Corner right"
+msgstr "Справа в углу"
+
 msgid "Could not add this classifier. Try again."
 msgstr "Не удалось добавить этот классификатор. Попробуйте ещё раз."
+
+msgid "Could not assign that key."
+msgstr "Не удалось назначить эту клавишу."
 
 msgid "Could not create the application. Please try again."
 msgstr "Не удалось создать приложение. Повторите попытку."
@@ -2857,6 +3365,15 @@ msgstr "Не удалось загрузить раздел FAQ. Попробу�
 msgid "Could not load your applications. Try refreshing."
 msgstr "Не удалось загрузить ваши приложения. Попробуйте обновить страницу."
 
+msgid "Could not save"
+msgstr "Не удалось сохранить"
+
+msgid "Could not save the mailbox."
+msgstr ""
+
+msgid "Could not test the connection."
+msgstr ""
+
 msgid "Couldn't load Reorganize with AI."
 msgstr "Не удалось загрузить функцию «Реорганизация с помощью ИИ»."
 
@@ -2869,11 +3386,23 @@ msgstr "Не удалось загрузить данные о прослуши�
 msgid "Couldn't turn off usage billing. Please try again."
 msgstr "Не удалось отключить оплату по факту. Попробуйте ещё раз."
 
+msgid "Count"
+msgstr ""
+
 msgid "Counting is difficult"
 msgstr "Считать сложно"
 
 msgid "Counting..."
 msgstr "Подсчёт..."
+
+msgid "Counts"
+msgstr "Количество"
+
+msgid "Cover"
+msgstr "Обложка"
+
+msgid "Cover Story"
+msgstr "Главная статья"
 
 msgid "Create"
 msgstr "Создать"
@@ -2913,9 +3442,6 @@ msgstr "Творчество"
 
 msgid "Credit"
 msgstr "Бонус"
-
-msgid "Credits"
-msgstr "Кредиты"
 
 msgid "Current plan"
 msgstr "Текущий план"
@@ -2957,8 +3483,20 @@ msgstr "Пользовательские URL"
 msgid "Custom date range"
 msgstr "Произвольный диапазон дат"
 
+msgid "Custom header"
+msgstr "Свой заголовок"
+
 msgid "Custom icon"
 msgstr "Свой значок"
+
+msgid "Customize"
+msgstr "Настроить"
+
+msgid "Customize Header"
+msgstr "Настроить заголовок"
+
+msgid "Customize Story"
+msgstr "Настроить статью"
 
 msgid "Customize auto-read by site or folder"
 msgstr "Настроить автопрочтение для сайта или папки"
@@ -2966,8 +3504,29 @@ msgstr "Настроить автопрочтение для сайта или �
 msgid "Customize briefing sections and delivery schedule"
 msgstr "Настройте разделы сводки и расписание доставки"
 
+msgid "Customize in Style →"
+msgstr "Настроить стиль →"
+
+msgid "Customize story titles in Style →"
+msgstr "Настроить заголовки статей в разделе «Стиль» →"
+
 msgid "Customize with Claude Code"
 msgstr "Настроить с помощью Claude Code"
+
+msgid "Customized"
+msgstr "Настроено"
+
+msgid "Customizing keyboard shortcuts, presets, and arrow scrolling requires a premium account."
+msgstr "Для настройки сочетаний клавиш и предустановок, а также прокрутки стрелками нужна премиум-подписка."
+
+msgid "Cycle color theme"
+msgstr "Переключить цветовую тему"
+
+msgid "Cycle story layout"
+msgstr "Переключить макет статьи"
+
+msgid "Cycle through Split, Full, List, Grid, and Magazine layouts"
+msgstr "Переключаться между режимами «Разделённый», «Полный», «Список», «Сетка» и «Журнал»"
 
 msgid "DIY"
 msgstr "Сделай сам"
@@ -2977,6 +3536,13 @@ msgstr "Ежедневно"
 
 msgid "Daily Briefing"
 msgstr "Ежедневная сводка"
+
+msgid ""
+"Daily Briefing picks the stories that matter to you from your sites and writes a summary in sections you "
+"choose. Click Generate Briefing for your first one."
+msgstr ""
+"Ежедневная сводка выбирает на ваших сайтах важные для вас статьи и составляет краткое изложение в разделах "
+"по вашему выбору. Нажмите «Создать сводку», чтобы получить первую."
 
 msgid "Daily Briefing with story summaries"
 msgstr "Ежедневная сводка с краткими изложениями статей"
@@ -3001,18 +3567,48 @@ msgstr "Тёмная"
 msgid "Dark appearance"
 msgstr "Тёмный режим"
 
+msgid "Dark gallery"
+msgstr "Тёмная галерея"
+
 msgid "Dark mode and reading customization"
 msgstr "Тёмная тема и настройки чтения"
+
+msgid "Dark scrim"
+msgstr "Тёмная полупрозрачная подложка"
+
+msgid "Dark tint"
+msgstr "Тёмный оттенок"
 
 msgid "Dashboard"
 msgstr "Панель управления"
 
+msgid "Dashed log"
+msgstr "Пунктирный журнал"
+
+msgid "Dashed rail"
+msgstr "Пунктирная линия"
+
+msgid "Dashed rule"
+msgstr "Пунктирная линия"
+
+msgid "Dashed wire"
+msgstr "Пунктирный провод"
+
 msgid "Date"
 msgstr "Дата"
+
+msgid "Date range"
+msgstr ""
+
+msgid "Date · Author"
+msgstr "Дата · автор"
 
 #, python-format
 msgid "Date: %(value_1)s → %(value_2)s"
 msgstr "Дата: %(value_1)s → %(value_2)s"
+
+msgid "Dateline"
+msgstr "Дата"
 
 msgid "Days"
 msgstr "Дни"
@@ -3035,6 +3631,12 @@ msgstr "Декабрь"
 msgid "Decline all copies"
 msgstr "Отклонить все копии"
 
+msgid "Decrease focus level"
+msgstr "Понизить уровень фокуса"
+
+msgid "Deep Dives"
+msgstr "Подробный разбор"
+
 msgid "Deep reads the community gave real time to"
 msgstr "Статьи, которым сообщество уделило время"
 
@@ -3049,6 +3651,9 @@ msgstr "Макет по умолчанию"
 
 msgid "Default story order"
 msgstr "Порядок статей по умолчанию"
+
+msgid "Default style (tap to revert)"
+msgstr "Стиль по умолчанию (нажмите, чтобы отменить изменения)"
 
 msgid "Default view"
 msgstr "Вид по умолчанию"
@@ -3108,6 +3713,12 @@ msgstr "Удаление…"
 msgid "Delivery"
 msgstr "Подача"
 
+msgid "Density"
+msgstr "Плотность"
+
+msgid "Density, fonts, and row styles live in the Style menu"
+msgstr "Настройки плотности, шрифтов и стиля строк находятся в меню «Стиль»"
+
 msgid "Describe"
 msgstr "Описать"
 
@@ -3128,12 +3739,24 @@ msgstr ""
 "Описание нужных вам лент доступно в подписке Premium Archive. Перейдите на Premium Archive, чтобы искать по"
 " описанию."
 
+msgid "Design & Craft"
+msgstr "Дизайн и ремесло"
+
+msgid "Desktop layout"
+msgstr ""
+
 msgctxt "summary length"
 msgid "Detailed"
 msgstr "Подробная"
 
 msgid "Devices"
 msgstr "Устройства"
+
+msgid "Digest Stack"
+msgstr "Стек сводок"
+
+msgid "Dim"
+msgstr "Тусклый"
 
 msgid "Disable the highlighter"
 msgstr "Отключить подсветку"
@@ -3151,6 +3774,9 @@ msgstr "Отключение..."
 
 msgid "Discover"
 msgstr "Обзор"
+
+msgid "Discover & Describe"
+msgstr "Найти и описать"
 
 msgid "Discover Channels"
 msgstr "Найти каналы"
@@ -3231,12 +3857,6 @@ msgstr "Не выполнять никаких действий при двой�
 msgid "Don't see your subreddit? Subscribe directly by name."
 msgstr "Не нашли нужный сабреддит? Подпишитесь на него по названию."
 
-msgid "Don't show a preview, only show the story title"
-msgstr "Не показывать предварительный просмотр, показывать только заголовок статьи"
-
-msgid "Don't show a thumbnail"
-msgstr "Не показывать миниатюру"
-
 msgid "Don't split folders for their size"
 msgstr "Не разбивать папки по размеру"
 
@@ -3245,6 +3865,21 @@ msgstr "Готово"
 
 msgid "Done!"
 msgstr "Готово!"
+
+msgid "Dossier"
+msgstr "Досье"
+
+msgid "Dossier cards"
+msgstr "Карточки-досье"
+
+msgid "Dots"
+msgstr "Точки"
+
+msgid "Dotted guides"
+msgstr "Пунктирные направляющие"
+
+msgid "Double rule"
+msgstr "Двойная линия"
 
 msgid "Double-clicking a site"
 msgstr "Двойной щелчок по сайту"
@@ -3257,6 +3892,9 @@ msgstr "Двойной щелчок по счётчику непрочитанн
 
 msgid "Download"
 msgstr "Скачать"
+
+msgid "Download .json"
+msgstr "Скачать .json"
 
 msgid "Download NewsBlur from the App Store or Google Play"
 msgstr "Скачайте NewsBlur в App Store или Google Play"
@@ -3288,6 +3926,9 @@ msgstr "Перетащите, чтобы изменить порядок"
 
 msgid "Drag to reorder priority. Only shown when matching stories are found."
 msgstr "Перетащите, чтобы изменить приоритет. Показывается только при наличии подходящих статей."
+
+msgid "Duplex"
+msgstr "Двусторонний"
 
 msgid "Duplicates fold underneath the highest-scoring version in your river"
 msgstr "Дубликаты сворачиваются под версией с наивысшей оценкой в вашем потоке новостей"
@@ -3325,14 +3966,35 @@ msgstr ""
 "Получайте бесплатное время подписки за каждого человека, который зарегистрируется и оформит подписку. "
 "Размер бонуса зависит от выбранного им тарифа — ограничений нет."
 
+msgid "Economics & Finance"
+msgstr "Экономика и финансы"
+
+msgid "Edge emblem"
+msgstr "Эмблема с обводкой"
+
+msgid "Edge spine"
+msgstr "Торец корешка"
+
+msgid "Edit"
+msgstr ""
+
 msgid "Edit Profile"
 msgstr "Редактировать профиль"
 
 msgid "Editorial"
 msgstr "Редакционный"
 
+msgid "Editorial Index"
+msgstr "Редакционный индекс"
+
+msgid "Editorial stories open on their own screen"
+msgstr "Редакционные статьи открываются на отдельном экране"
+
 msgid "Education"
 msgstr "Образование"
+
+msgid "Education & Learning"
+msgstr "Образование и обучение"
 
 msgid "Email"
 msgstr "Электронная почта"
@@ -3400,11 +4062,24 @@ msgstr "Включить социальные функции"
 msgid "Enable the sites you want"
 msgstr "Включите нужные сайты"
 
+msgid "End"
+msgstr "Конец"
+
+msgid "Engineering & Hardware"
+msgstr "Инженерия и оборудование"
+
 msgid "Engineers writing about how large systems fail"
 msgstr "Инженеры рассказывают о сбоях крупных систем"
 
 msgid "English"
 msgstr "Английский"
+
+msgid "Enlarge screenshot"
+msgstr "Увеличить снимок экрана"
+
+#, python-format
+msgid "Enlarge screenshot: %(heading)s"
+msgstr "Увеличить снимок экрана: %(heading)s"
 
 msgid "Enter URL pattern to match..."
 msgstr "Введите шаблон URL для поиска..."
@@ -3476,14 +4151,32 @@ msgstr "Ошибка: %(error)s"
 msgid "Error: %(message)s"
 msgstr "Ошибка: %(message)s"
 
+msgid "Esc to cancel"
+msgstr "Esc — отменить"
+
+msgid "Even 2-up"
+msgstr "Чётное расположение по две"
+
 msgid "Even geekier"
 msgstr "Ещё техничнее"
 
 msgid "Evening"
 msgstr "Вечер"
 
+msgid "Evergreen essays and enduring long-form writing"
+msgstr "Эссе вне времени и актуальные длинные тексты"
+
+msgid "Evergreen essays in this collection, ranked by lasting craft and your reading signals."
+msgstr ""
+"Вечнозелёные эссе в этой подборке, отсортированные по мастерству, проверенному временем, и вашим "
+"читательским предпочтениям."
+
 msgid "Every"
 msgstr "Интервал"
+
+#, python-format
+msgid "Every %(value_1)s"
+msgstr ""
 
 msgid "Every folder"
 msgstr "Все папки"
@@ -3573,6 +4266,9 @@ msgstr "Развернуть все папки"
 msgid "Expand Folder"
 msgstr "Развернуть папку"
 
+msgid "Expand a truncated story in place"
+msgstr "Развернуть сокращённую статью на месте"
+
 msgid "Expand all"
 msgstr "Развернуть всё"
 
@@ -3582,8 +4278,14 @@ msgstr "Развернуть статью"
 msgid "Expanded"
 msgstr "Развёрнутый"
 
+msgid "Expected a JSON object."
+msgstr "Ожидался объект JSON."
+
 msgid "Expire 1 YR"
 msgstr "Истекает через 1 год"
+
+msgid "Export or import keymap JSON"
+msgstr "Экспортировать или импортировать JSON-карту клавиш"
 
 msgid "Export trained stories from folders"
 msgstr "Экспортировать обученные статьи из папок"
@@ -3603,6 +4305,12 @@ msgstr "Лица"
 
 msgid "Fact check this story"
 msgstr "Проверить факты в этой статье"
+
+msgid "Fade caught-up"
+msgstr "Затухание прочитанных"
+
+msgid "Faded"
+msgstr "Приглушённый"
 
 msgid "Failed"
 msgstr "Не удалось"
@@ -3729,14 +4437,36 @@ msgstr "Значок ленты"
 msgid "Feed Push"
 msgstr "Push-обновления ленты"
 
+msgid "Feed bar"
+msgstr "Панель лент"
+
+msgid "Feed login"
+msgstr "Вход в ленту"
+
 msgid "Feed opens:"
 msgstr "Открытий лент:"
+
+msgid "Feed view"
+msgstr "Режим ленты"
 
 msgid "Feed: "
 msgstr "Лента: "
 
+msgid "Feedly"
+msgstr "Feedly"
+
+msgid ""
+"Feedly-style shortcuts: g g jump to site, g l Read Later, g a All, w full text, v visit website, 1–5 "
+"layouts."
+msgstr ""
+"Сочетания клавиш в стиле Feedly: g g — перейти к сайту, g l — «Прочитать позже», g a — «Все», w — полный "
+"текст, v — посетить сайт, 1–5 — режимы отображения."
+
 msgid "Feeds"
 msgstr "Ленты"
+
+msgid "Feeds & Folders"
+msgstr "Ленты и папки"
 
 msgid "Feeds back-filled for complete archive"
 msgstr "Ленты заполнены прошлыми публикациями для полного архива"
@@ -3753,13 +4483,12 @@ msgstr "Вы можете спокойно подключаться к этим 
 msgid "Fetch Feed From Website"
 msgstr "Получить ленту с сайта"
 
+msgid "Fetch and toggle extracted full-text view for the story"
+msgstr "Загрузить и переключить просмотр извлечённого полного текста статьи"
+
 #, python-format
 msgid "Fetch error: %(error)s"
 msgstr "Ошибка загрузки: %(error)s"
-
-#, python-format
-msgid "Fetched every %(value_1)s"
-msgstr "Загружается с интервалом %(value_1)s"
 
 msgid "Fetching page..."
 msgstr "Загрузка страницы..."
@@ -3788,8 +4517,20 @@ msgstr "Распределите сайты по имеющимся папкам
 msgid "Files"
 msgstr "Файлы"
 
+msgid "Filled"
+msgstr "Заливка"
+
 msgid "Filled Icons"
 msgstr "Залитые значки"
+
+msgid "Filled dots"
+msgstr "Закрашенные точки"
+
+msgid "Filled leaf"
+msgstr "Закрашенный лист"
+
+msgid "Filled pills + ★"
+msgstr "Залитые плашки + ★"
 
 msgid "Film photography with notes on cameras and film stocks"
 msgstr "Плёночная фотография с заметками о камерах и фотоплёнке"
@@ -3797,8 +4538,11 @@ msgstr "Плёночная фотография с заметками о кам�
 msgid "Filter"
 msgstr "Фильтр"
 
-msgid "Filter by date range"
-msgstr "Фильтр по диапазону дат"
+msgid "Filter actions or keys…"
+msgstr "Фильтровать действия или клавиши…"
+
+msgid "Filter by keyword (Archive unlocks semantic search)…"
+msgstr "Фильтр по ключевым словам (Archive открывает семантический поиск)…"
 
 msgid "Filter by site or classifier..."
 msgstr "Фильтр по сайту или классификатору..."
@@ -3811,6 +4555,9 @@ msgstr "Фильтровать папки"
 
 msgid "Filter icons..."
 msgstr "Фильтровать значки..."
+
+msgid "Filter keyboard shortcuts"
+msgstr "Фильтровать сочетания клавиш"
 
 msgid "Filter newsletters..."
 msgstr "Фильтровать рассылки..."
@@ -3833,8 +4580,14 @@ msgstr "Фильтровать статьи по диапазону дат"
 msgid "Filter subreddits..."
 msgstr "Фильтр сабреддитов..."
 
+msgid "Filtered — click to clear"
+msgstr ""
+
 msgid "Filtering for"
 msgstr "Фильтр по"
+
+msgid "Filtering, sorting & management"
+msgstr "Фильтрация, сортировка и управление"
 
 #, python-format
 msgid "Filters found no stories in %(context)s."
@@ -3908,14 +4661,35 @@ msgstr "Исправить работу этого сайта"
 msgid "Flat"
 msgstr "Плоский"
 
+msgid "Flat band"
+msgstr "Плоская полоса"
+
+msgid "Flat cards"
+msgstr "Плоские карточки"
+
+msgid "Flat outlined"
+msgstr "Плоский контур"
+
+msgid "Flip story sort order between newest first and oldest first"
+msgstr "Переключить порядок сортировки статей: сначала новые или старые"
+
+msgid "Flipboard Mosaic"
+msgstr "Мозаика Flipboard"
+
 msgid "Flowing narrative that connects stories into a readable digest"
 msgstr "Связное повествование, объединяющее статьи в удобную для чтения сводку"
 
 msgid "Focus"
 msgstr "Фокус"
 
+msgid "Focus Stories"
+msgstr "Статьи в фокусе"
+
 msgid "Focus or hide all stories from this publisher."
 msgstr "Выделять или скрывать все статьи этого издателя."
+
+msgid "Focus the search input for the active site or folder"
+msgstr "Перейти к поиску по активному сайту или папке"
 
 msgid "Folder"
 msgstr "Папка"
@@ -3926,8 +4700,15 @@ msgstr "Значок папки"
 msgid "Folder RSS Feed Address"
 msgstr "Адрес RSS-ленты папки"
 
+#, python-format
+msgid "Folder RSS feeds require %(link_start)sPremium Archive%(link_end)s."
+msgstr "Для RSS-лент папок требуется %(link_start)sPremium Archive%(link_end)s."
+
 msgid "Folder Settings"
 msgstr "Настройки папки"
+
+msgid "Folder icons"
+msgstr "Значки папок"
 
 msgid "Folder settings"
 msgstr "Настройки папки"
@@ -3954,12 +4735,23 @@ msgstr "Папки обновлены"
 msgid "Folders, feeds, and story titles"
 msgstr "Папки, ленты и заголовки статей"
 
+msgid "Folio"
+msgstr "Folio"
+
 msgid "Follow"
 msgstr "Подписаться"
 
 #, python-format
 msgid "Follow %(value_1)s"
 msgstr "Подписаться на %(value_1)s"
+
+#, python-format
+msgid ""
+"Follow X accounts on any plan, and keep natural language classifiers running past your plan's credits, at "
+"%(cents)s¢ a credit."
+msgstr ""
+"Подписывайтесь на аккаунты X на любом тарифе и продолжайте использовать классификаторы естественного языка "
+"после исчерпания кредитов тарифа — %(cents)s¢ за кредит."
 
 msgid "Follow along"
 msgstr "Следить за чтением"
@@ -4008,8 +4800,14 @@ msgstr "Подписка..."
 msgid "Follows you"
 msgstr "Ваш подписчик"
 
+msgid "Font"
+msgstr "Шрифт"
+
 msgid "Food"
 msgstr "Еда"
+
+msgid "Food & Travel"
+msgstr "Еда и путешествия"
 
 msgid "For Chrome & Edge"
 msgstr "Для Chrome и Edge"
@@ -4023,8 +4821,14 @@ msgstr "Для Mac"
 msgid "For Safari on Mac"
 msgstr "Для Safari на Mac"
 
+msgid "For You"
+msgstr "Для вас"
+
 msgid "Force all tall stories to have a max height"
 msgstr "Ограничить максимальную высоту всех длинных статей"
+
+msgid "Force fetch site"
+msgstr "Принудительно обновить сайт"
 
 #, python-format
 msgid "Forward %(seconds)s second"
@@ -4058,6 +4862,9 @@ msgstr "Находится в окне «Аккаунт»"
 
 msgid "Found on the web by this search. NewsBlur adds it when you try or subscribe."
 msgstr "Найдено в интернете с помощью этого поиска. NewsBlur добавляет его, когда вы пробуете или подписываетесь."
+
+msgid "Framed"
+msgstr "В рамке"
 
 msgid "Free"
 msgstr "Бесплатно"
@@ -4145,6 +4952,12 @@ msgstr "Из %(folder)s"
 msgid "From infrequent sites"
 msgstr "С редко обновляемых сайтов"
 
+msgid "Front Page photo"
+msgstr "Фото главной страницы"
+
+msgid "Front page 2/3+1/3"
+msgstr "Главная страница 2/3+1/3"
+
 msgid "Full"
 msgstr "Полный"
 
@@ -4158,17 +4971,32 @@ msgstr "Полный возврат средств"
 msgid "Full articles extracted from the original site"
 msgstr "Полные тексты статей, извлечённые с исходного сайта"
 
+msgid "Full bar"
+msgstr "Полная полоса"
+
+msgid "Full edge bar"
+msgstr "Полоса по всему краю"
+
+msgid "Full layout"
+msgstr "Полный макет"
+
 msgid "Full paragraph"
 msgstr "Полный абзац"
 
 msgid "Full screen"
 msgstr "На весь экран"
 
-msgid "Full width"
-msgstr "На всю ширину"
+msgid "Full screenshot preview"
+msgstr "Предварительный просмотр полного снимка экрана"
 
 msgid "Full-Text Search"
 msgstr "Полнотекстовый поиск"
+
+msgid "Full-bleed hero"
+msgstr "Главный баннер во всю ширину"
+
+msgid "Full-bleed photo"
+msgstr "Фото на всю ширину"
 
 msgid "Full-screen list"
 msgstr "Полноэкранный список"
@@ -4182,14 +5010,29 @@ msgstr "Для полнотекстового поиска требуется Pr
 msgid "Full-text training on the Archive plan"
 msgstr "Полнотекстовое обучение на тарифе Archive"
 
+msgid "Full-width hero"
+msgstr "Полноширинный главный баннер"
+
 msgid "Fullscreen"
 msgstr "На весь экран"
+
+msgid "Gallery Mat"
+msgstr "Подложка галереи"
+
+msgid "Gallery paper"
+msgstr "Бумага для галереи"
 
 msgid "Games"
 msgstr "Игры"
 
+msgid "Games & Sports"
+msgstr "Игры и спорт"
+
 msgid "Gaming"
 msgstr "Игры"
+
+msgid "Gazette"
+msgstr "Газета"
 
 msgctxt "voice filter"
 msgid "Gender"
@@ -4241,6 +5084,13 @@ msgstr[0] "Получите предложенный набор папок дл�
 msgstr[1] "Получите предложенный набор папок для %(count)s сайтов, затем одобрите или отклоните каждое изменение."
 msgstr[2] "Получите предложенный набор папок для %(count)s сайтов, затем одобрите или отклоните каждое изменение."
 
+msgid ""
+"Get a proposed set of folders for your sites, then approve or reject each change. Nothing changes until you"
+" press Apply."
+msgstr ""
+"Получите предложенный набор папок для ваших сайтов, затем подтвердите или отклоните каждое изменение. "
+"Изменения вступят в силу только после нажатия «Применить»."
+
 msgid "Get a summary of your top stories, delivered on your schedule."
 msgstr "Получайте подборку лучших статей в удобное для вас время."
 
@@ -4279,6 +5129,9 @@ msgstr "Получение рекомендаций ИИ для «%(category)s»
 msgid "Getting AI suggestions..."
 msgstr "Получаем предложения от ИИ…"
 
+msgid "Ghost"
+msgstr "Призрачный"
+
 msgid "Gift"
 msgstr "Подарок"
 
@@ -4303,9 +5156,6 @@ msgstr "Глобальные классификаторы"
 msgid "Global Shared Stories"
 msgstr "Общие статьи сообщества"
 
-msgid "Global settings"
-msgstr "Общие настройки"
-
 msgid ""
 "Gmail will walk you through confirming the email address. You'll want to come back to NewsBlur and look for"
 " the confirmation email under the \"Newsletters\" folder."
@@ -4315,6 +5165,9 @@ msgstr ""
 
 msgid "Go Premium — $36/year"
 msgstr "Перейти на Premium — 36 $ в год"
+
+msgid "Go To & Tools"
+msgstr "Переход и инструменты"
 
 #, python-format
 msgid "Go back to %(breadcrumb)s"
@@ -4342,6 +5195,12 @@ msgstr "Полезное &amp; мобильные приложения"
 msgid "Google News"
 msgstr "Google Новости"
 
+msgid "Google Reader"
+msgstr "Google Reader"
+
+msgid "Got it"
+msgstr "Понятно"
+
 msgctxt "theme"
 msgid "Gray"
 msgstr "Серая"
@@ -4352,7 +5211,13 @@ msgstr "Добавления выделены зелёным, удаления �
 msgid "Grid"
 msgstr "Сетка"
 
+msgid "Grid Styles"
+msgstr "Стили сетки"
+
 msgid "Grid View"
+msgstr "Сетка"
+
+msgid "Grid layout"
 msgstr "Сетка"
 
 msgid "Grid view"
@@ -4361,8 +5226,8 @@ msgstr "Сетка"
 msgid "Group duplicate stories across your feeds"
 msgstr "Группировать дубликаты статей в ваших лентах"
 
-msgid "Group stories that share:"
-msgstr "Группировать статьи по общим:"
+msgid "Group stories that share"
+msgstr ""
 
 msgid "Grouped"
 msgstr "Сгруппировано"
@@ -4370,17 +5235,41 @@ msgstr "Сгруппировано"
 msgid "Groups similar stories from different feeds"
 msgstr "Группирует похожие статьи из разных лент"
 
+msgid "HTTP Basic"
+msgstr "HTTP Basic"
+
+msgid "Hairline guides"
+msgstr "Тонкие линии-разделители"
+
+msgid "Hairline quote"
+msgstr "Тонкая кавычка"
+
+msgid "Hairline rule"
+msgstr "Тонкая линия"
+
 msgid "Hand-picked shares from across NewsBlur"
 msgstr "Подборка избранных материалов со всего NewsBlur"
 
 msgid "Hang tight, indexing..."
 msgstr "Подождите, идёт индексация..."
 
+msgid "Header name"
+msgstr "Имя заголовка"
+
+msgid "Header pad"
+msgstr "Отступ заголовка"
+
+msgid "Header value"
+msgstr "Значение заголовка"
+
 msgid "Headlines"
 msgstr "Заголовки"
 
 msgid "Health"
 msgstr "Здоровье"
+
+msgid "Health & Medicine"
+msgstr "Здоровье и медицина"
 
 #, python-format
 msgid "Hear the first %(count)s second read aloud. Premium Archive reads whole stories."
@@ -4391,6 +5280,9 @@ msgstr[2] "Прослушайте первые %(count)s секунд стать
 
 msgid "Hearts"
 msgstr "Сердечки"
+
+msgid "Height"
+msgstr "Высота"
 
 msgid "Here's what happens next:"
 msgstr "Вот что будет дальше:"
@@ -4407,8 +5299,17 @@ msgstr "Скрыть"
 msgid "Hide "
 msgstr "Скрыть "
 
+msgid "Hide / show sites sidebar"
+msgstr "Скрыть или показать боковую панель сайтов"
+
+msgid "Hide Text"
+msgstr "Скрыть текст"
+
 msgid "Hide all sharing, comments, and blurblog features"
 msgstr "Скрыть все функции публикации, комментариев и Blurblog"
+
+msgid "Hide both sidebar and story list for distraction-free reading"
+msgstr "Скрывать боковую панель и список статей, чтобы ничто не отвлекало от чтения"
 
 msgid "Hide discover sites popover"
 msgstr "Скрыть всплывающее окно с сайтами для поиска"
@@ -4422,8 +5323,8 @@ msgstr "Скрывать подходящие статьи"
 msgid "Hide overrides everything, even likes"
 msgstr "«Скрыть» важнее всего, даже отметок «Нравится»"
 
-msgid "Hide sites"
-msgstr "Скрыть сайты"
+msgid "Hide preview"
+msgstr ""
 
 msgid "Hide sites you already subscribe to"
 msgstr "Скрыть сайты, на которые вы уже подписаны"
@@ -4431,8 +5332,14 @@ msgstr "Скрыть сайты, на которые вы уже подписа�
 msgid "Hide story changes"
 msgstr "Скрыть изменения в статье"
 
+msgid "Hide text again"
+msgstr "Скрыть текст снова"
+
 msgid "Hide them"
 msgstr "Скрыть их"
+
+msgid "Hide this text"
+msgstr "Скрыть этот текст"
 
 msgid "Highlight"
 msgstr "Выделить"
@@ -4446,8 +5353,26 @@ msgstr "Выделяйте слова в заголовке, чтобы обуч
 msgid "Highlighter"
 msgstr "Подсветка"
 
+msgid "Highlights"
+msgstr "Выделения"
+
+msgid "Highlights RSS Feed"
+msgstr "RSS-лента избранного"
+
+msgid "Highlights Settings"
+msgstr "Настройки выделений"
+
+msgid "Highlights settings"
+msgstr "Настройки выделений"
+
 msgid "History"
 msgstr "История"
+
+msgid "History & Biography"
+msgstr "История и биографии"
+
+msgid "Hollow rings"
+msgstr "Полые кольца"
 
 msgid "Home"
 msgstr "Дом"
@@ -4488,21 +5413,31 @@ msgstr "Как часто"
 msgid "How panes and stories move"
 msgstr "Перемещение панелей и статей"
 
+msgid "Hue wash"
+msgstr "Оттеночная заливка"
+
 msgid "I'm Following"
 msgstr "Мои подписки"
 
 msgid "IFTTT & Zapier"
 msgstr "IFTTT и Zapier"
 
+msgid "IMAP server, e.g. imap.example.com"
+msgstr ""
+
 msgctxt "a mark on a folder whose new icon the reader turned down, so it keeps no icon"
 msgid "Icon skipped"
 msgstr "Значок пропущен"
 
+msgid ""
+"Iconic Google Reader bindings: g chords (g a, g s, g h, g u), u sidebar, f full screen, v original tab, 1/2"
+" layouts."
+msgstr ""
+"Классические сочетания клавиш Google Reader: последовательности g (g a, g s, g h, g u), u — боковая панель,"
+" f — полный экран, v — открыть исходный сайт во вкладке, 1/2 — режимы отображения."
+
 msgid "Identify key people and relationships"
 msgstr "Определите ключевых людей и связи между ними"
-
-msgid "If it reaches $10 within a month, it's charged right away."
-msgstr "Если сумма достигнет $10 в течение месяца, она будет списана сразу."
 
 msgid "If no RSS feed is found, NewsBlur offers to create a Web Feed"
 msgstr "Если RSS-лента не найдена, NewsBlur предложит создать веб-ленту"
@@ -4531,20 +5466,35 @@ msgstr "Классификатор изображений"
 msgid "Image Preview"
 msgstr "Предпросмотр изображения"
 
+msgid "Image classifier"
+msgstr "Классификатор изображений"
+
 msgid "Image must be smaller than 5MB"
 msgstr "Размер изображения должен быть меньше 5 МБ"
 
-msgid "Image preview"
-msgstr "Предпросмотр изображения"
-
 msgid "Image prompt"
 msgstr "Запрос для изображения"
+
+msgid "Image side"
+msgstr "Расположение изображения"
+
+msgid "Image size"
+msgstr "Размер изображения"
 
 msgid "Images"
 msgstr "Изображения"
 
 msgid "Immediately"
 msgstr "Немедленно"
+
+msgid "Immediately re-fetch the active site from its server"
+msgstr "Немедленно заново загрузить активный сайт с его сервера"
+
+msgid "Import & Export"
+msgstr "Импорт и экспорт"
+
+msgid "Import / Export"
+msgstr "Импорт / экспорт"
 
 msgid "Import feeds"
 msgstr "Импортировать ленты"
@@ -4554,6 +5504,10 @@ msgstr "Импортировать из Google Reader или загрузить 
 
 msgid "Import or upload sites"
 msgstr "Импортировать или загрузить сайты"
+
+#, python-format
+msgid "Imported %(preset)s keymap (%(count)s override(s))"
+msgstr "Импортирована раскладка клавиш %(preset)s (переопределений: %(count)s)"
 
 msgid "Importing your sites..."
 msgstr "Импортируем ваши сайты..."
@@ -4594,6 +5548,9 @@ msgstr "В обеих папках"
 msgid "In rotation"
 msgstr "В чередовании"
 
+msgid "In text fields"
+msgstr "В текстовых полях"
+
 msgid ""
 "In the Feed view, click tags and authors right in the story header to train them. Each click rotates "
 "between like, dislike, and neutral."
@@ -4608,11 +5565,20 @@ msgctxt "a filter of the review: the sites that would end up in two folders"
 msgid "In two folders"
 msgstr "В двух папках"
 
+msgid "Inbox"
+msgstr "Входящие"
+
 msgid "Include read"
 msgstr "Включая прочитанные"
 
+msgid "Increase focus level"
+msgstr "Увеличить уровень фокуса"
+
 msgid "Independent"
 msgstr "Независимый"
+
+msgid "Index"
+msgstr "Индекс"
 
 msgid "Index feeds for discovery"
 msgstr "Индексировать ленты для поиска"
@@ -4629,14 +5595,42 @@ msgstr "Индексация..."
 msgid "Indie game developers writing about their work in progress"
 msgstr "Независимые разработчики игр, рассказывающие о работе над своими проектами"
 
+msgid "Infrequent"
+msgstr "Редко обновляемые"
+
 msgid "Infrequent Site Stories"
 msgstr "Статьи с редко обновляемых сайтов"
 
-msgid "Infrequent stories per month"
-msgstr "Порог редко обновляемых сайтов"
-
 msgid "Inline list"
 msgstr "Встроенный список"
+
+msgid "Inline snippet"
+msgstr "Встроенный фрагмент"
+
+msgid "Inoreader"
+msgstr "Inoreader"
+
+msgid ""
+"Inoreader power layout: w full content, b background tab, f/s star, q sidebar, d theme, z unread/all, 1–5 "
+"layouts."
+msgstr ""
+"Режим опытного пользователя Inoreader: w — весь контент, b — фоновая вкладка, f/s — добавить в избранное, q"
+" — боковая панель, d — тема, z — непрочитанные/все, 1–5 — режимы отображения."
+
+msgid "Insert left"
+msgstr ""
+
+msgid "Insert right"
+msgstr ""
+
+msgid "Inset bar"
+msgstr "Внутренняя панель"
+
+msgid "Inset pill"
+msgstr "Вставная капсула"
+
+msgid "Inset spec box"
+msgstr "Внутренняя рамка характеристик"
 
 #, python-format
 msgid "Inside %(folder)s"
@@ -4658,6 +5652,9 @@ msgstr ""
 msgid "Install with: uv pip install newsblur-cli"
 msgstr "Установите командой: uv pip install newsblur-cli"
 
+msgid "Integrations"
+msgstr "Интеграции"
+
 msgid "Intelligence Trainer"
 msgstr "Тренер интеллектуальной фильтрации"
 
@@ -4667,13 +5664,23 @@ msgstr "Обучение интеллектуального фильтра"
 msgid "Interactions"
 msgstr "Взаимодействия"
 
+msgid "Internet & Digital Culture"
+msgstr "Интернет и цифровая культура"
+
 #, python-format
 msgid "Into %(folder)s, then removed"
 msgstr "В %(folder)s, затем удалено"
 
+msgid "Invalid JSON syntax."
+msgstr "Недопустимый синтаксис JSON."
+
 #, python-format
 msgid "Invalid regex: %(error)s"
 msgstr "Недопустимое регулярное выражение: %(error)s"
+
+#, python-format
+msgid "Invalid shortcut entries: %(keys)s"
+msgstr "Недопустимые сочетания клавиш: %(keys)s"
 
 msgid "Invoice"
 msgstr "Счёт"
@@ -4730,11 +5737,32 @@ msgstr "Оцениваем…"
 msgid "July"
 msgstr "Июль"
 
+msgid "Jump between stories or scroll smoothly inside the current story"
+msgstr "Переходить между статьями или плавно прокручивать текущую статью"
+
+msgid "Jump directly to comments on the active story"
+msgstr "Перейти прямо к комментариям к активной статье"
+
 msgid "Jump immediately with no animations"
 msgstr "Перейти сразу, без анимации"
 
 msgid "Jump to Folder"
 msgstr "Перейти к папке"
+
+msgid "Jump to first story"
+msgstr "Перейти к первой статье"
+
+msgid "Jump to last story"
+msgstr "Перейти к последней статье"
+
+msgid "Jump to section"
+msgstr "Перейти к разделу"
+
+msgid "Jump to the next unread story across feeds"
+msgstr "Перейти к следующей непрочитанной статье во всех лентах"
+
+msgid "Jump to the oldest unread story in this feed"
+msgstr "Перейти к самой старой непрочитанной статье в этой ленте"
 
 msgid "June"
 msgstr "Июнь"
@@ -4778,8 +5806,8 @@ msgstr "Сохранить статус прочтения"
 msgid "Keep right-side buttons visible while reading"
 msgstr "Не скрывать кнопки справа во время чтения"
 
-msgid "Keep stories separate"
-msgstr "Не объединять статьи"
+msgid "Keep separate"
+msgstr ""
 
 msgid "Keep the new folders"
 msgstr "Оставить новые папки"
@@ -4799,6 +5827,15 @@ msgctxt ""
 msgid "Kept"
 msgstr "Оставлен"
 
+msgid "Keybinding preset"
+msgstr "Набор сочетаний клавиш"
+
+msgid "Keybinding presets"
+msgstr "Предустановки сочетаний клавиш"
+
+msgid "Keybinding presets (Premium)"
+msgstr "Предустановки сочетаний клавиш (Premium)"
+
 msgid "Keyboard"
 msgstr "Клавиатура"
 
@@ -4807,6 +5844,12 @@ msgstr "Сочетания клавиш"
 
 msgid "Keyboard shortcuts"
 msgstr "Сочетания клавиш"
+
+msgid "Keyboard shortcuts & scrolling"
+msgstr "Сочетания клавиш и прокрутка"
+
+msgid "Keymap JSON"
+msgstr "JSON-карта клавиш"
 
 msgid "Keyword Section"
 msgstr "Раздел по ключевым словам"
@@ -4818,23 +5861,20 @@ msgstr "Раздел ключевых слов %(value_1)s"
 msgid "Keyword sections"
 msgstr "Разделы по ключевым словам"
 
+msgid "Landscape thumb"
+msgstr "Альбомная миниатюра"
+
 msgid "Language"
 msgstr "Язык"
 
 msgid "Language and time"
 msgstr "Язык и время"
 
-msgid "Large image thumbnail on the left"
-msgstr "Крупная миниатюра слева"
+msgid "Large"
+msgstr "Крупный"
 
-msgid "Large image thumbnail on the right"
-msgstr "Большая миниатюра справа"
-
-msgid "Large, left"
-msgstr "Большой, слева"
-
-msgid "Large, right"
-msgstr "Крупный, справа"
+msgid "Larger lede"
+msgstr "Более крупный лид"
 
 msgid "Last 30 Days"
 msgstr "Последние 30 дней"
@@ -4864,6 +5904,27 @@ msgstr "Последний раз в сети:"
 msgid "Layout"
 msgstr "Макет"
 
+msgid "Layout on phones and tablets"
+msgstr ""
+
+msgid "Layout: Full"
+msgstr "Макет: полный"
+
+msgid "Layout: Grid"
+msgstr "Режим: сетка"
+
+msgid "Layout: List"
+msgstr "Макет: список"
+
+msgid "Layout: Magazine"
+msgstr "Режим: журнал"
+
+msgid "Layout: Split"
+msgstr "Макет: разделённый"
+
+msgid "Lead + Stream"
+msgstr "Главная статья + лента"
+
 msgid "Leave unread"
 msgstr "Оставлять непрочитанными"
 
@@ -4874,11 +5935,29 @@ msgstr[0] "Перемещается из %(count)s"
 msgstr[1] "Перемещается из %(count)s"
 msgstr[2] "Уходят из папки %(count)s"
 
+msgid "Ledger"
+msgstr "Бухгалтерская книга"
+
 msgid "Left"
 msgstr "Слева"
 
+msgid "Left & right arrows"
+msgstr "Стрелки влево и вправо"
+
 msgid "Left out. Nothing in this folder changes."
 msgstr "Пропустить. В этой папке ничего не изменится."
+
+msgid "Left-aligned"
+msgstr "По левому краю"
+
+msgid "Length"
+msgstr "Длина"
+
+msgid "Less like this"
+msgstr "Меньше похожих статей"
+
+msgid "Less than 1"
+msgstr "Меньше 1"
 
 msgid "Let NewsBlur organize your sites"
 msgstr "Поручить NewsBlur организовать ваши сайты"
@@ -4889,11 +5968,20 @@ msgstr "Приступим "
 msgid "Let's get some sites to read."
 msgstr "Давайте найдём сайты для чтения."
 
+msgid "Life & Relationships"
+msgstr "Жизнь и отношения"
+
 msgid "Light"
 msgstr "Светлая"
 
 msgid "Light appearance"
 msgstr "Светлый режим"
+
+msgid "Light editorial"
+msgstr "Светлый редакционный"
+
+msgid "Light tint"
+msgstr "Лёгкий оттенок"
 
 msgid ""
 "Light, dark, and auto themes across web, iOS, and Android. Fonts, text sizes, line spacing, density, and "
@@ -4911,8 +5999,19 @@ msgstr "Нравится "
 msgid "Like matching stories"
 msgstr "Отмечать подходящие статьи как «Нравится»"
 
+msgid ""
+"Like, Dislike or Hide authors, tags, title words and sites, and NewsBlur sorts every new story for you. "
+"Liked stories turn green and show in Focus."
+msgstr ""
+"Ставьте «Нравится», «Не нравится» или «Скрыть» для авторов, тегов, слов в заголовках и сайтов, а NewsBlur "
+"будет сортировать каждую новую статью. Понравившиеся статьи подсвечиваются зелёным и появляются в разделе "
+"«Фокус»."
+
 msgid "Likes"
 msgstr "Нравится"
+
+msgid "Line space"
+msgstr "Межстрочный интервал"
 
 msgid "Link"
 msgstr "Ссылка"
@@ -4932,14 +6031,23 @@ msgstr "Ссылки в статьях открываются вместо NewsB
 msgid "List"
 msgstr "Список"
 
+msgid "List Styles"
+msgstr "Стили списков"
+
 msgid "List View"
 msgstr "В виде списка"
+
+msgid "List layout"
+msgstr "Режим списка"
 
 msgid "List view"
 msgstr "В виде списка"
 
 msgid "Listen"
 msgstr "Слушать"
+
+msgid "Listen & Podcasts"
+msgstr "Аудио и подкасты"
 
 msgid "Listen timed out. Try again in a moment."
 msgstr "Истекло время ожидания. Попробуйте ещё раз через минуту."
@@ -4958,6 +6066,15 @@ msgstr "Слушать статью"
 
 msgid "Listen to this story"
 msgstr "Слушать эту статью"
+
+msgid "Literary Review"
+msgstr "Literary Review"
+
+msgid "Live"
+msgstr ""
+
+msgid "Load file…"
+msgstr "Загрузить файл…"
 
 msgid "Loading PayPal..."
 msgstr "Загрузка PayPal..."
@@ -5029,6 +6146,9 @@ msgstr "Войти или зарегистрироваться"
 msgid "Logout"
 msgstr "Выйти"
 
+msgid "Long"
+msgstr "Длинный"
+
 msgid "Long Reads"
 msgstr "Длинные статьи"
 
@@ -5044,6 +6164,12 @@ msgstr "Длинные статьи на потом"
 msgid "Longer articles worth setting time aside for"
 msgstr "Длинные статьи, на которые стоит выделить время"
 
+msgid "Lookbook"
+msgstr "Подборка"
+
+msgid "Loose"
+msgstr "Свободный"
+
 msgid "MCP Server"
 msgstr "Сервер MCP"
 
@@ -5052,6 +6178,18 @@ msgstr "Для доступа к серверу MCP требуется Premium A
 
 msgid "Magazine"
 msgstr "Журнал"
+
+msgid "Magazine Styles"
+msgstr "Стили журнала"
+
+msgid "Magazine layout"
+msgstr "Журнальный вид"
+
+msgid "Mail"
+msgstr "Почта"
+
+msgid "Mail row"
+msgstr "Строка почты"
 
 msgid "Making your change"
 msgstr "Внесение изменения"
@@ -5092,6 +6230,9 @@ msgstr ""
 msgid "March"
 msgstr "Март"
 
+msgid "Margin"
+msgstr "Поле"
+
 #, python-format
 msgid "Mark %(count)s story as read?"
 msgid_plural "Mark %(count)s stories as read?"
@@ -5114,14 +6255,14 @@ msgstr "Пометить статьи как непрочитанные"
 msgid "Mark a story as read"
 msgstr "Отметить статью как прочитанную"
 
-msgid "Mark above stories read"
-msgstr "Отметить статьи выше как прочитанные"
-
 msgid "Mark all as read"
 msgstr "Отметить всё как прочитанное"
 
 msgid "Mark all as read?"
 msgstr "Отметить всё как прочитанное?"
+
+msgid "Mark all read"
+msgstr ""
 
 #, python-format
 msgid "Mark all stories older than <b>%(value_1)s day</b> old as read"
@@ -5139,11 +6280,17 @@ msgstr "Отмечать как прочитанное без подтвержд
 msgid "Mark as unread"
 msgstr "Отметить как непрочитанное"
 
-msgid "Mark below stories read"
-msgstr "Отметить статьи ниже как прочитанные"
-
 msgid "Mark duplicates as read"
 msgstr "Отмечать дубликаты как прочитанные"
+
+msgid "Mark every story above the current one as read"
+msgstr "Отметить все статьи выше текущей как прочитанные"
+
+msgid "Mark every story below the current one as read"
+msgstr "Отметить все статьи ниже текущей как прочитанные"
+
+msgid "Mark every story in the current site or folder read"
+msgstr "Отметить прочитанными все статьи на текущем сайте или в папке"
 
 msgid "Mark everything read / unread"
 msgstr "Отметить всё как прочитанное / непрочитанное"
@@ -5153,6 +6300,9 @@ msgstr "Отметить папку как прочитанную"
 
 msgid "Mark folder stories as unread"
 msgstr "Отметить статьи в папке как непрочитанные"
+
+msgid "Mark imported mail as read"
+msgstr ""
 
 msgid "Mark newer stories read"
 msgstr "Отметить более новые статьи как прочитанные"
@@ -5167,11 +6317,20 @@ msgstr[0] "Отметить прочитанными статьи старше %
 msgstr[1] "Отметить прочитанными статьи старше %(count)s дней?"
 msgstr[2] "Отметить прочитанными статьи старше %(count)s дней?"
 
+msgid "Mark read by date"
+msgstr "Отметить прочитанным по дате"
+
+msgid "Mark stories above read"
+msgstr "Отметить прочитанными статьи выше"
+
 msgid "Mark stories as read when scrolled past"
 msgstr "Отмечать статьи как прочитанные при прокрутке"
 
 msgid "Mark stories as unread"
 msgstr "Отметить статьи как непрочитанные"
+
+msgid "Mark stories below read"
+msgstr "Отметить статьи ниже как прочитанные"
 
 #, python-format
 msgid "Mark stories from the last <b>%(value_1)s day</b> as unread"
@@ -5179,6 +6338,9 @@ msgid_plural "Mark stories from the last <b>%(value_1)s days</b> as unread"
 msgstr[0] "Отметить статьи за последний <b>%(value_1)s день</b> как непрочитанные"
 msgstr[1] "Отметить статьи за последние <b>%(value_1)s дня</b> как непрочитанные"
 msgstr[2] "Отметить статьи за последние <b>%(value_1)s дней</b> как непрочитанные"
+
+msgid "Mark the active story read or unread"
+msgstr "Отметить текущую статью как прочитанную или непрочитанную"
 
 msgid "Mark the site as read"
 msgstr "Отметить сайт как прочитанный"
@@ -5198,8 +6360,14 @@ msgstr "Отметка сайтов как прочитанных"
 msgid "Marking stories as read"
 msgstr "Отметка статей как прочитанных"
 
+msgid "Masthead"
+msgstr "Шапка"
+
 msgid "Match"
 msgstr "Совпадение"
+
+msgid "Match + Related"
+msgstr ""
 
 msgid "Match stories by words or phrases in the body. Highlight text in the story and click Train to auto-fill."
 msgstr ""
@@ -5228,6 +6396,12 @@ msgstr "Подходящие статьи скрыты, если не совпа
 msgid "Matching stories show in Focus"
 msgstr "Подходящие статьи отображаются в режиме «Фокус»"
 
+msgid "Math & Physics"
+msgstr "Математика и физика"
+
+msgid "Maximum shortcuts reached for this action. Remove one first."
+msgstr "Достигнуто максимальное число сочетаний клавиш для этого действия. Сначала удалите одно из них."
+
 msgid "May"
 msgstr "Май"
 
@@ -5237,9 +6411,8 @@ msgstr "Может быть, позже"
 msgid "Media"
 msgstr "Медиа"
 
-msgctxt "card height"
 msgid "Medium"
-msgstr "Средняя"
+msgstr "Средний"
 
 msgctxt "summary length"
 msgid "Medium"
@@ -5275,17 +6448,35 @@ msgstr "Объединение..."
 msgid "Messages"
 msgstr "Сообщения"
 
+msgid "Meter"
+msgstr "Индикатор"
+
 msgid "Microphone blocked - click the lock icon in your browser's address bar to enable"
 msgstr "Доступ к микрофону заблокирован — нажмите на значок замка в адресной строке браузера, чтобы разрешить его"
 
+msgid "Middle"
+msgstr "Посередине"
+
 msgid "Misc"
 msgstr "Разное"
+
+msgid "Mobile layout"
+msgstr ""
+
+msgid "Modified"
+msgstr "Изменено"
 
 msgid "Mon"
 msgstr "Пн"
 
 msgid "Monday"
 msgstr "Понедельник"
+
+msgid "Mono bold"
+msgstr "Моноширинный полужирный"
+
+msgid "Monocle 01–06"
+msgstr "Monocle 01–06"
 
 msgid "Monthly limit"
 msgstr "Месячный лимит"
@@ -5302,8 +6493,14 @@ msgstr "Ещё"
 msgid "More Features"
 msgstr "Дополнительные функции"
 
+msgid "More credits a month for natural language classifiers"
+msgstr "Больше кредитов в месяц для классификаторов естественного языка"
+
 msgid "More from Reddit"
 msgstr "Ещё на Reddit"
+
+msgid "More like this"
+msgstr "Похожие статьи"
 
 msgid "More voices"
 msgstr "Другие голоса"
@@ -5342,6 +6539,12 @@ msgstr[2] "Переместить %(count)s сайтов"
 #, python-format
 msgid "Move %(site)s to %(folder)s"
 msgstr "Переместить %(site)s в %(folder)s"
+
+msgid "Move intelligence slider left (Saved → Focus → Unread → All)"
+msgstr "Сдвинуть ползунок интеллектуальной фильтрации влево (Сохранённые → Фокус → Непрочитанные → Все)"
+
+msgid "Move intelligence slider right (All → Unread → Focus → Saved)"
+msgstr "Переместить ползунок интеллектуальной фильтрации вправо (Все → Непрочитанные → Фокус → Сохранённые)"
 
 #, python-format
 msgid "Move this %(count)s site"
@@ -5403,6 +6606,9 @@ msgstr "Отключить этот сайт"
 msgid "Muted"
 msgstr "Отключено"
 
+msgid "Muted digits"
+msgstr "Приглушённые цифры"
+
 msgid "Muted indefinitely."
 msgstr "Отключено навсегда."
 
@@ -5412,6 +6618,9 @@ msgstr "Отключено · включится через %(time)s"
 
 msgid "Muted · unmuting soon"
 msgstr "Отключено · скоро включится"
+
+msgid "Muted — click to clear"
+msgstr "Отключено — нажмите, чтобы сбросить"
 
 msgid "My shared stories are public and anybody can reply to me"
 msgstr "Мои публикации доступны всем, и любой может мне ответить"
@@ -5438,25 +6647,34 @@ msgstr "Естественный"
 msgid "Natural Language Classifier"
 msgstr "Классификатор естественного языка"
 
+msgid "Natural language classifiers"
+msgstr "Классификаторы естественного языка"
+
+msgid "Natural language classifiers and X feeds run without credits on this server."
+msgstr "На этом сервере классификаторы естественного языка и ленты X работают без кредитов."
+
+msgid "Natural language classifiers and X feeds spend the same credits."
+msgstr "Классификаторы естественного языка и ленты X используют одни и те же кредиты."
+
 #, python-format
 msgid "Natural language classifiers are saved but only run on %(tier_link)s."
 msgstr "Классификаторы на естественном языке сохранены, но будут работать только на %(tier_link)s."
 
-msgid ""
-"Natural language classifiers are saved but only run on Premium. Premium includes 100 credits a month, "
-"Archive 10,000 and Pro 100,000."
-msgstr ""
-"Классификаторы текста на естественном языке сохраняются, но работают только с Premium. Premium включает 100"
-" кредитов в месяц, Archive — 10 000, а Pro — 100 000."
-
-msgid "Natural language classifiers run without credits on this server."
-msgstr "Классификаторы естественного языка работают на этом сервере без расхода кредитов."
+msgid "Natural language classifiers are saved but only run on Premium."
+msgstr "Классификаторы естественного языка сохраняются, но работают только с Premium."
 
 msgid "Natural language text and image classifier"
 msgstr "Текстовый классификатор естественного языка и классификатор изображений"
 
-msgid "Natural language text and image classifiers, with 100 credits a month"
-msgstr "Классификаторы текста на естественном языке и изображений, 100 кредитов в месяц"
+msgid "Natural language text and image classifiers"
+msgstr "Классификаторы текста и изображений на естественном языке"
+
+#, python-format
+msgid "Natural language text and image classifiers, with %(count)s credit a month"
+msgid_plural "Natural language text and image classifiers, with %(count)s credits a month"
+msgstr[0] "Классификаторы текста и изображений на естественном языке, %(count)s кредит в месяц"
+msgstr[1] "Классификаторы текста и изображений на естественном языке, %(count)s кредита в месяц"
+msgstr[2] "Классификаторы текста и изображений на естественном языке, %(count)s кредитов в месяц"
 
 msgid "Nature"
 msgstr "Природа"
@@ -5471,6 +6689,9 @@ msgstr ""
 "Управляйте всем без мыши. Открывайте ленты, прокручивайте статьи, отмечайте их как прочитанные, сохраняйте,"
 " делитесь и обучайте систему — всё с клавиатуры."
 
+msgid "Navigating subscriptions"
+msgstr "Навигация по подпискам"
+
 msgid "Need at least 2 categories to merge"
 msgstr "Для объединения нужно не менее 2 категорий"
 
@@ -5479,6 +6700,9 @@ msgstr "Вложить"
 
 msgid "Nested"
 msgstr "Вложенный"
+
+msgid "Neutral header"
+msgstr "Нейтральный заголовок"
 
 msgid "Never"
 msgstr "Никогда"
@@ -5548,14 +6772,17 @@ msgstr "Новое окно"
 msgid "New window, marked read"
 msgstr "Новое окно, отметить как прочитанное"
 
-msgid "Newer:"
-msgstr "Новее:"
+msgid "Newer"
+msgstr ""
 
 msgid "Newest"
 msgstr "Сначала новые"
 
 msgid "Newest first"
 msgstr "Сначала новые"
+
+msgid "NewsBlur"
+msgstr "NewsBlur"
 
 msgid "NewsBlur checks for changes and delivers new stories to your feed."
 msgstr "NewsBlur проверяет обновления и добавляет новые статьи в вашу ленту."
@@ -5566,6 +6793,11 @@ msgstr "Сервисы, связанные с NewsBlur"
 #, python-format
 msgid "NewsBlur detected %(language)s from your browser."
 msgstr "NewsBlur определил язык вашего браузера: %(language)s."
+
+msgid "NewsBlur encrypts and stores your login to fetch this feed. Use a feed-specific password if available."
+msgstr ""
+"NewsBlur шифрует и сохраняет ваши данные для входа, чтобы загружать эту ленту. По возможности используйте "
+"отдельный пароль для ленты."
 
 msgid "NewsBlur is down right now. <br> Try again soon."
 msgstr "NewsBlur сейчас недоступен. <br> Повторите попытку позже."
@@ -5589,6 +6821,9 @@ msgstr ""
 "NewsBlur анализирует ваше описание, ищет ленты в своём индексе и в открытом интернете, а затем оценивает "
 "каждое совпадение. Это может занять минуту."
 
+msgid "NewsBlur screenshot"
+msgstr "Снимок экрана NewsBlur"
+
 msgid "NewsBlur will automatically find the RSS feed for this site."
 msgstr "NewsBlur автоматически найдёт RSS-ленту этого сайта."
 
@@ -5604,11 +6839,16 @@ msgstr "Рассылки и Substack"
 msgid "Newsletters appearing as feeds"
 msgstr "Рассылки в виде лент"
 
-msgid "Next Unread Story"
-msgstr "Следующая непрочитанная статья"
+msgid ""
+"Newsletters sent to this address are added to NewsBlur automatically. Subscribe to newsletters with this "
+"address, or forward them to it."
+msgstr ""
 
 msgid "Next Update"
 msgstr "Следующее обновление"
+
+msgid "Next folder"
+msgstr "Следующая папка"
 
 msgid "Next site"
 msgstr "Следующий сайт"
@@ -5628,8 +6868,17 @@ msgstr "К следующей непрочитанной в конце"
 msgid "Next unread halfway"
 msgstr "Следующая непрочитанная статья — на середине списка"
 
+msgid "Next unread story"
+msgstr "Следующая непрочитанная статья"
+
+msgid "Next view"
+msgstr "Следующий режим просмотра"
+
 msgid "Next, create a filter with all of your newsletters so that they forward to the custom address on NewsBlur."
 msgstr "Затем создайте фильтр для всех своих рассылок, чтобы они пересылались на ваш адрес NewsBlur."
+
+msgid "Night"
+msgstr "Ночной"
 
 msgid "No"
 msgstr "Нет"
@@ -5639,6 +6888,10 @@ msgstr "Без изменений"
 
 msgid "No Trained Classifiers Yet"
 msgstr "Обученные классификаторы пока отсутствуют"
+
+#, python-format
+msgid "No actions or keybindings match \"%(query)s\"."
+msgstr "Нет действий или сочетаний клавиш, соответствующих «%(query)s»."
 
 msgid "No archived domains found. Start browsing to build your archive!"
 msgstr "Архивируемых доменов не найдено. Начните просматривать сайты, чтобы создать архив!"
@@ -5692,9 +6945,6 @@ msgstr "Подарков пока нет."
 msgid "No icons match \"%(value_1)s\""
 msgstr "Нет значков, соответствующих «%(value_1)s»"
 
-msgid "No image"
-msgstr "Нет изображения"
-
 msgid "No items added yet."
 msgstr "Пока ничего не добавлено."
 
@@ -5729,6 +6979,9 @@ msgstr "По запросу «%(value_1)s» ничего не найдено"
 
 msgid "No matching folders or sites"
 msgstr "Подходящих папок или сайтов нет"
+
+msgid "No matching shortcuts"
+msgstr "Подходящих сочетаний клавиш нет"
 
 msgid "No merge suggestions"
 msgstr "Нет предложений по объединению"
@@ -5787,6 +7040,12 @@ msgstr "Пока нет приглашённых. Поделитесь ссыл�
 msgid "No results found, but you can subscribe directly if you know the subreddit name."
 msgstr "Ничего не найдено, но вы можете подписаться напрямую, если знаете название сабреддита."
 
+msgid "No saved stories"
+msgstr "Нет сохранённых статей"
+
+msgid "No shortcuts in this view yet."
+msgstr "В этом представлении пока нет быстрых клавиш."
+
 msgid "No similar stories found"
 msgstr "Похожих статей не найдено"
 
@@ -5838,6 +7097,12 @@ msgstr "Пока нет статей"
 msgid "No story patterns found on this page."
 msgstr "На этой странице не найдено шаблонов статей."
 
+msgid "No thanks"
+msgstr "Нет, спасибо"
+
+msgid "No tint"
+msgstr "Без оттенка"
+
 msgid "No trending sites available"
 msgstr "Нет доступных популярных сайтов"
 
@@ -5864,9 +7129,16 @@ msgid "None"
 msgstr "Нет"
 
 #, python-format
+msgid "None left until %(date)s"
+msgstr "Ничего не осталось до %(date)s"
+
+#, python-format
 msgctxt "under the folder size slider: no folder holds more sites than the size, a number of sites"
 msgid "None of your folders is over %(size)s now."
 msgstr "Сейчас ни в одной из ваших папок нет больше %(size)s сайтов."
+
+msgid "Normal"
+msgstr "Обычный"
 
 msgid "Not active"
 msgstr "Не активно"
@@ -5953,6 +7225,9 @@ msgstr "Ноябрь"
 msgid "Now"
 msgstr "Сейчас"
 
+msgid "Now press 2nd key…"
+msgstr "Теперь нажмите вторую клавишу…"
+
 msgid "Number of stories to include in each briefing"
 msgstr "Количество статей в каждой сводке"
 
@@ -6008,6 +7283,9 @@ msgstr "Не удалось получить данные по этому URL, �
 msgid "Old password"
 msgstr "Старый пароль"
 
+msgid "Older"
+msgstr ""
+
 #, python-format
 msgid "Older than %(count)s day"
 msgid_plural "Older than %(count)s days"
@@ -6016,11 +7294,12 @@ msgstr[1] "Старше %(count)s дней"
 msgstr[2] "Старше %(count)s дней"
 
 #, python-format
+msgid "Older than %(range)s"
+msgstr ""
+
+#, python-format
 msgid "Older than: %(month)s %(day)s %(year)s"
 msgstr "Старше: %(day)s %(month)s %(year)s"
-
-msgid "Older:"
-msgstr "Старше:"
 
 msgid "Oldest"
 msgstr "Сначала старые"
@@ -6044,6 +7323,9 @@ msgstr ""
 
 msgid "On reload"
 msgstr "При перезагрузке"
+
+msgid "On scroll"
+msgstr "При прокрутке"
 
 msgid "Once you propose again, your last reorganization can no longer be undone."
 msgstr "Когда вы предложите изменения снова, последнюю реорганизацию уже нельзя будет отменить."
@@ -6136,19 +7418,61 @@ msgstr "Открыть"
 msgid "Open All Site Stories"
 msgstr "Открыть статьи со всех сайтов"
 
+msgid "Open All Site Stories across all subscriptions"
+msgstr "Открыть статьи со всех сайтов во всех подписках"
+
 msgid "Open Everything"
 msgstr "Открыть «Всё»"
 
 msgid "Open Site"
 msgstr "Открыть сайт"
 
+msgid "Open Usage credits"
+msgstr "Открыть кредиты на оплату по факту использования"
+
+msgid "Open Widely Read stories across NewsBlur"
+msgstr "Открыть популярные статьи за период NewsBlur"
+
+msgid "Open a clean printable version of the story"
+msgstr "Открыть статью в чистом виде для печати"
+
+msgid ""
+"Open a story and click Ask AI in the row of buttons at the end of it to get a summary or ask your own "
+"question."
+msgstr ""
+"Откройте статью и нажмите «Спросить ИИ» в ряду кнопок в её конце, чтобы получить краткое содержание или "
+"задать свой вопрос."
+
+msgid ""
+"Open a story and click Listen in the row of buttons at the end of it, or press y, and NewsBlur reads it to "
+"you."
+msgstr ""
+"Откройте статью и нажмите «Слушать» в ряду кнопок в конце статьи или нажмите клавишу y — и NewsBlur "
+"прочитает её вам."
+
+msgid ""
+"Open a story and click Save in the row of buttons at the end of it, or press s, to keep it in Saved Stories"
+" with your own tags."
+msgstr ""
+"Откройте статью и нажмите «Сохранить» в ряду кнопок внизу или клавишу s, чтобы сохранить её в «Сохранённые "
+"статьи» с вашими тегами."
+
+msgid "Open a story to preview Story styles"
+msgstr ""
+
 msgid "Open any folder title to read all of its feeds at once. All Site Stories is the river of everything."
 msgstr ""
 "Откройте заголовок любой папки, чтобы читать все её ленты сразу. «Статьи со всех сайтов» — это поток всех "
 "новостей."
 
+msgid "Open broadsheet"
+msgstr "Открыть газетный макет"
+
 msgid "Open clustering preferences"
 msgstr "Открыть настройки группировки"
+
+msgid "Open image"
+msgstr "Открыть изображение"
 
 msgid "Open in Story view"
 msgstr "Открыть в режиме просмотра статьи"
@@ -6165,11 +7489,20 @@ msgstr "Открыть в почтовом приложении"
 msgid "Open in new window"
 msgstr "Открыть в новом окне"
 
+msgid "Open keyboard shortcuts"
+msgstr "Открыть сочетания клавиш"
+
+msgid "Open lead image"
+msgstr "Открыть главное изображение"
+
 msgid "Open links"
 msgstr "Открывать ссылки"
 
 msgid "Open links in a background tab"
 msgstr "Открывать ссылки в фоновой вкладке"
+
+msgid "Open margin"
+msgstr "Свободное поле"
 
 msgid "Open next unread story when bottom of story is visible"
 msgstr "Открывать следующую непрочитанную статью, когда видна нижняя часть текущей"
@@ -6177,17 +7510,58 @@ msgstr "Открывать следующую непрочитанную ста�
 msgid "Open next unread story when story is half-way up"
 msgstr "Открывать следующую непрочитанную статью, когда текущая прокручена наполовину вверх"
 
+msgid "Open or close the Keyboard Shortcuts customizer"
+msgstr "Открыть или закрыть настройку сочетаний клавиш"
+
 msgid "Open preferences"
 msgstr "Открыть настройки"
 
-msgid "Open site/feed trainer"
-msgstr "Открыть обучение по сайту/ленте"
+msgid "Open site / feed trainer"
+msgstr "Открыть обучение по сайту или ленте"
+
+msgid "Open site settings for the active feed"
+msgstr "Открыть настройки активной ленты"
+
+msgid "Open site statistics"
+msgstr ""
+
+msgid "Open stories from low-volume sites"
+msgstr "Открывать статьи с редко обновляемых сайтов"
+
+msgid "Open stories shared across NewsBlur"
+msgstr "Открыть статьи, которыми поделились в NewsBlur"
+
+msgid "Open stories shared by people you follow"
+msgstr "Открыть статьи, которыми поделились пользователи, на которых вы подписаны"
 
 msgid "Open story trainer"
 msgstr "Открыть обучение по статье"
 
+#, python-format
+msgid ""
+"Open the %(menu)s menu above your stories and use Filter by date range to read the stories from any stretch"
+" of time."
+msgstr ""
+"Откройте меню %(menu)s над статьями и выберите «Фильтр по диапазону дат», чтобы прочитать статьи за любой "
+"период."
+
+msgid "Open the Add Site dialog"
+msgstr "Открыть окно «Добавить сайт»"
+
+msgid "Open the Ask AI prompt menu for the active story"
+msgstr "Открыть меню запросов «Спросить ИИ» для текущей статьи"
+
 msgid "Open the Intelligence Trainer"
 msgstr "Открыть тренер интеллектуальной фильтрации"
+
+msgid "Open the Mark Stories Read by Date dialog"
+msgstr "Открыть диалог «Отметить статьи прочитанными по дате»"
+
+msgid "Open the NewsBlur Preferences dialog"
+msgstr "Открыть диалог настроек NewsBlur"
+
+msgid "Open the Organize Sites & Folders dialog"
+msgstr "Открыть окно «Упорядочить сайты и папки»"
 
 msgid "Open the feed and story title menu"
 msgstr "Открыть меню ленты и заголовка статьи"
@@ -6198,11 +7572,38 @@ msgstr "Открыть первую статью"
 msgid "Open the folder chosen below when loading NewsBlur"
 msgstr "При загрузке NewsBlur открывать выбранную ниже папку"
 
+msgid "Open the next folder river in the sidebar"
+msgstr "Открыть следующую ленту папки на боковой панели"
+
 msgid "Open the next one"
 msgstr "Открыть следующую"
 
+msgid "Open the next site in the sidebar"
+msgstr "Открыть следующий сайт на боковой панели"
+
 msgid "Open the next site/folder"
 msgstr "Открыть следующий сайт или папку"
+
+msgid "Open the original article in a foreground tab or window"
+msgstr "Открыть исходную статью в активной вкладке или окне"
+
+msgid "Open the original article link in a new tab"
+msgstr "Откройте ссылку на исходную статью в новой вкладке"
+
+msgid "Open the previous folder river in the sidebar"
+msgstr "Открыть предыдущую ленту папки на боковой панели"
+
+msgid "Open the previous site in the sidebar"
+msgstr "Открыть предыдущий сайт на боковой панели"
+
+msgid "Open the quick site and folder switcher"
+msgstr "Открыть быстрое переключение сайтов и папок"
+
+msgid "Open the searchable Story Archive"
+msgstr "Открыть архив статей с поиском"
+
+msgid "Open the share box for your blurblog"
+msgstr "Открыть окно публикации в своём Blurblog"
 
 msgid "Open the site in a new window"
 msgstr "Открыть сайт в новом окне"
@@ -6216,8 +7617,17 @@ msgstr "Откройте тренер для любой ленты"
 msgid "Open this story in NewsBlur"
 msgstr "Открыть эту статью в NewsBlur"
 
+msgid "Open your AI Daily Briefing"
+msgstr "Открыть вашу сводку новостей с ИИ"
+
 msgid "Open your Daily Briefing"
 msgstr "Открыть ежедневную сводку"
+
+msgid "Open your Saved / Starred stories"
+msgstr "Открыть сохранённые статьи"
+
+msgid "Open your recently Read stories"
+msgstr "Открыть недавно прочитанные вами статьи"
 
 msgid "Open your saved stories"
 msgstr "Открыть сохранённые статьи"
@@ -6249,6 +7659,15 @@ msgstr "Вариант 4:"
 msgid "Options"
 msgstr "Параметры"
 
+msgid "Order"
+msgstr "Порядок"
+
+msgid "Order: Newest first"
+msgstr "Порядок: сначала новые"
+
+msgid "Order: Oldest first"
+msgstr "Порядок: сначала старые"
+
 msgid "Organize Sites"
 msgstr "Управление сайтами"
 
@@ -6258,8 +7677,23 @@ msgstr "Упорядочить сайты"
 msgid "Original"
 msgstr "Оригинал"
 
+msgid "Original view"
+msgstr "Исходный вид"
+
 msgid "Outline Icons"
 msgstr "Контурные значки"
+
+msgid "Outlined"
+msgstr "Контурный"
+
+msgid "Outlined leaf"
+msgstr "Контурный лист"
+
+msgid "Overlap"
+msgstr "Перекрытие"
+
+msgid "Overlapping Card"
+msgstr "Перекрывающая карточка"
 
 msgid "Override the default blocklist for these domains. These sites WILL be archived even if normally blocked."
 msgstr ""
@@ -6279,9 +7713,8 @@ msgstr "Загрузка страницы"
 msgid "Page down"
 msgstr "Страница вниз"
 
-#, python-format
-msgid "Page down by %(slider)s %(percent)s of the screen"
-msgstr "Прокрутить вниз на %(slider)s %(percent)s экрана"
+msgid "Page down distance"
+msgstr "Длина прокрутки вниз на страницу"
 
 msgid "Page up"
 msgstr "Страница вверх"
@@ -6294,6 +7727,9 @@ msgstr ""
 msgid "Paired with full-text search, the archive doubles as a personal knowledge base."
 msgstr "Вместе с полнотекстовым поиском архив становится личной базой знаний."
 
+msgid "Panes, layouts & theme"
+msgstr "Панели, макеты и тема"
+
 msgid "Parse this RSS/XML Feed"
 msgstr "Разобрать эту RSS/XML-ленту"
 
@@ -6303,15 +7739,22 @@ msgstr "Обработка..."
 msgid "Part of a story URL"
 msgstr "Часть URL статьи"
 
-msgid "Past your credits, classifiers keep running at 1¢ per 1,000 credits."
-msgstr "После исчерпания кредитов классификаторы продолжат работать по цене 1¢ за 1 000 кредитов."
-
-msgid ""
-"Past your plan's credits, classifiers pause until the 1st. Usage billing keeps them running at 1¢ per 1,000"
-" credits."
+msgid "Password"
 msgstr ""
-"После исчерпания кредитов по вашему плану классификаторы приостанавливаются до 1-го числа. Оплата по факту "
-"использования позволяет им работать дальше: 1¢ за 1 000 кредитов."
+
+msgid "Password (optional)"
+msgstr "Пароль (необязательно)"
+
+#, python-format
+msgid "Past %(range)s"
+msgstr ""
+
+#, python-format
+msgid "Past your plan's credits, classifiers keep running at %(cents)s¢ a credit."
+msgstr "После исчерпания кредитов тарифа классификаторы продолжат работу по цене %(cents)s¢ за кредит."
+
+msgid "Paste a keymap JSON above and click Apply to import."
+msgstr "Вставьте JSON с раскладкой клавиш выше и нажмите «Применить», чтобы импортировать её."
 
 msgid "Paste any URL and NewsBlur creates a feed from the page, even without RSS."
 msgstr "Вставьте любой URL, и NewsBlur создаст ленту из этой страницы, даже без RSS."
@@ -6321,6 +7764,13 @@ msgstr "Вставьте любой URL в окно «Добавить сайт�
 
 msgid "Paste any website URL..."
 msgstr "Вставьте URL любого сайта..."
+
+msgid ""
+"Paste any website's address and NewsBlur finds the stories on the page, even when the site has no RSS feed."
+" Pick the list you want and subscribe."
+msgstr ""
+"Вставьте адрес любого сайта — NewsBlur найдёт статьи на странице, даже если у сайта нет RSS-ленты. Выберите"
+" нужный список и подпишитесь."
 
 #, python-format
 msgid "Pattern: %(value_1)s"
@@ -6365,11 +7815,29 @@ msgstr "Для каждой папки"
 msgid "Per Site"
 msgstr "Для каждого сайта"
 
+msgid "Per month"
+msgstr ""
+
 msgid "Per-feed notification settings"
 msgstr "Настройки уведомлений для каждой ленты"
 
+msgid "Personal Essays"
+msgstr "Личные эссе"
+
 msgid "Personal blogs about restoring old houses"
 msgstr "Личные блоги о восстановлении старых домов"
+
+msgid "Philosophy & Ideas"
+msgstr "Философия и идеи"
+
+msgid "Photo left"
+msgstr "Фото слева"
+
+msgid "Photo preview"
+msgstr "Предпросмотр фото"
+
+msgid "Photo right"
+msgstr "Фото справа"
 
 msgid "Phrase to match in story text"
 msgstr "Фраза для поиска в тексте статьи"
@@ -6383,11 +7851,23 @@ msgstr "Выберите тариф и оплатите."
 msgid "Pick the language you'd like NewsBlur to use. You can change this anytime in Preferences."
 msgstr "Выберите язык, на котором NewsBlur будет работать. Вы можете изменить это в любое время в настройках."
 
+msgid "Picture"
+msgstr "Изображение"
+
+msgid "Pill kicker"
+msgstr "Заголовок метки"
+
 msgid "Placement"
 msgstr "Расположение"
 
 msgid "Places"
 msgstr "Места"
+
+msgid "Plain"
+msgstr "Обычный"
+
+msgid "Plain digits"
+msgstr "Только цифры"
 
 #, python-format
 msgid "Plan: %(tier)s. %(count)s stories previewed today."
@@ -6400,6 +7880,17 @@ msgstr "План: %(tier)s. В этом месяце использовано %(
 #, python-format
 msgid "Plan: %(tier)s. %(used)s of %(limit)s minutes of new audio this week, resets %(resets)s."
 msgstr "План: %(tier)s. На этой неделе использовано %(used)s из %(limit)s минут нового аудио. Сбросится %(resets)s."
+
+#, python-format
+msgid "Plan: %(used)s of %(included)s"
+msgstr "Тариф: %(used)s из %(included)s"
+
+#, python-format
+msgid "Plan: all %(included)s used"
+msgid_plural "Plan: all %(included)s used"
+msgstr[0] "Тариф: использованы все %(included)s"
+msgstr[1] "Тариф: использованы все %(included)s"
+msgstr[2] "Тариф: использованы все %(included)s"
 
 msgid "Platform"
 msgstr "Платформа"
@@ -6455,6 +7946,12 @@ msgstr "Подкасты"
 msgid "Point it at a self-hosted instance with --server or the NEWSBLUR_SERVER environment variable."
 msgstr "Укажите адрес собственного сервера с помощью --server или переменной окружения NEWSBLUR_SERVER."
 
+msgid "Polaroid"
+msgstr "Полароид"
+
+msgid "Politics & Law"
+msgstr "Политика и право"
+
 msgid "Popular"
 msgstr "Популярное"
 
@@ -6463,6 +7960,9 @@ msgstr "Популярные статьи, которыми делятся"
 
 msgid "Portuguese"
 msgstr "Португальский"
+
+msgid "Position"
+msgstr "Положение"
 
 msgid "Position & Greedy"
 msgstr "Позиция и жадность"
@@ -6485,6 +7985,12 @@ msgstr "Опубликовать"
 #, python-format
 msgid "Post to %(service)s"
 msgstr "Опубликовать в %(service)s"
+
+msgid "Poster"
+msgstr "Постер"
+
+msgid "Poster Block"
+msgstr "Блок постеров"
 
 msgid "Posting..."
 msgstr "Публикация..."
@@ -6538,8 +8044,11 @@ msgstr "Подробности о Premium"
 msgid "Premium fonts require a %(link_start)spremium account%(link_end)s"
 msgstr "Премиум-шрифты доступны с %(link_start)sпремиум-подпиской%(link_end)s"
 
-msgid "Premium includes 100 credits a month, Archive 10,000 and Pro 100,000."
-msgstr "Premium включает 100 кредитов в месяц, Archive — 10 000, а Pro — 100 000."
+#, python-format
+msgid "Premium includes %(premium)s credits a month, Premium Archive %(archive)s and Premium Pro %(pro)s."
+msgstr ""
+"Подписка Premium включает %(premium)s кредитов в месяц, Premium Archive — %(archive)s, а Premium Pro — "
+"%(pro)s."
 
 msgid "Premium renewal"
 msgstr "Продление Premium"
@@ -6556,11 +8065,27 @@ msgstr "Пользователи Premium могут сделать свой blur
 msgid "Preparing audio..."
 msgstr "Подготовка аудио..."
 
+msgid "Preset"
+msgstr "Предустановка"
+
+#, python-format
+msgid "Preset default: %(keys)s"
+msgstr "Набор по умолчанию: %(keys)s"
+
 msgid "Press / anywhere to jump straight to the search field."
 msgstr "Нажмите / в любом месте, чтобы сразу перейти к полю поиска."
 
+msgid "Press 1st key of sequence…"
+msgstr "Нажмите первую клавишу последовательности…"
+
 msgid "Press ? anytime to see the full shortcut list."
 msgstr "Нажмите ? в любое время, чтобы увидеть полный список сочетаний клавиш."
+
+msgid "Press Ctrl, Option/Alt, or Cmd + key…"
+msgstr "Нажмите Ctrl, Option/Alt или Cmd + клавишу…"
+
+msgid "Press any key or combo…"
+msgstr "Нажмите любую клавишу или сочетание…"
 
 msgid "Press s to save the story you're reading."
 msgstr "Нажмите s, чтобы сохранить читаемую статью."
@@ -6570,9 +8095,6 @@ msgstr "Нажмите вкладку «Текст» в любой статье,
 
 msgid "Press the search icon or hit the / key"
 msgstr "Нажмите значок поиска или клавишу /"
-
-msgid "Prev. site"
-msgstr "Предыдущий сайт"
 
 msgid "Preview"
 msgstr "Предпросмотр"
@@ -6587,15 +8109,33 @@ msgstr[0] "Предпрослушивание: %(seconds)s секунду. Premi
 msgstr[1] "Предпрослушивание: %(seconds)s секунды. Premium Archive открывает полный текст статей"
 msgstr[2] "Предпрослушивание: %(seconds)s секунд. Premium Archive открывает полный текст статей"
 
+msgid "Previews & style"
+msgstr "Предварительный просмотр и стиль"
+
+msgid "Previous folder"
+msgstr "Предыдущая папка"
+
+msgid "Previous site"
+msgstr "Предыдущий сайт"
+
 msgid "Previous story"
 msgstr "Предыдущая статья"
+
+msgid "Previous view"
+msgstr "Предыдущий режим"
 
 #, python-format
 msgid "Previously Recommended on: %(date)s"
 msgstr "Дата прошлой рекомендации: %(date)s"
 
+msgid "Previously viewed story"
+msgstr "Предыдущая просмотренная статья"
+
 msgid "Print"
 msgstr "Печать"
+
+msgid "Print story"
+msgstr "Распечатать статью"
 
 msgid "Priority support"
 msgstr "Приоритетная поддержка"
@@ -6663,6 +8203,9 @@ msgstr "Подготовка предложения..."
 msgid "Protected:"
 msgstr "Защищённый:"
 
+msgid "Psychology & Mind"
+msgstr "Психология и сознание"
+
 msgid "Public blurblog sharing"
 msgstr "Публичный доступ к Blurblog"
 
@@ -6671,6 +8214,9 @@ msgstr "Публичный:"
 
 msgid "Publisher"
 msgstr "Издатель"
+
+msgid "Pullquote"
+msgstr "Выносная цитата"
 
 msgid "Push Expires"
 msgstr "Окончание push-подписки"
@@ -6718,18 +8264,29 @@ msgstr "Добавлено в очередь. Нажмите, чтобы убр�
 msgid "Quick search for a site"
 msgstr "Быстрый поиск сайта"
 
+msgid "Quiet"
+msgstr "Ненавязчивый"
+
+msgid "Quiet Essay"
+msgstr "Спокойное эссе"
+
 msgid "Quota exceeded"
 msgstr "Квота превышена"
 
 msgid "Quote"
 msgstr "Цитата"
 
+msgid "Quote copied to clipboard"
+msgstr "Цитата скопирована в буфер обмена"
+
+msgid "Quote highlight"
+msgstr "Выделение цитаты"
+
+msgid "Quoted post"
+msgstr "Цитируемая публикация"
+
 msgid "RSS Feed"
 msgstr "RSS-лента"
-
-#, python-format
-msgid "RSS feeds for folders is a %(link_start)spremium feature%(link_end)s."
-msgstr "RSS-ленты папок — это %(link_start)sпремиум-функция%(link_end)s."
 
 #, python-format
 msgid "RSS feeds for saved story tags is a %(link_start)spremium feature%(link_end)s."
@@ -6737,6 +8294,9 @@ msgstr "RSS-ленты для тегов сохранённых статей —
 
 msgid "RSS/XML URL: "
 msgstr "URL RSS/XML: "
+
+msgid "Raised paper"
+msgstr "Рельефная бумага"
 
 msgid "Re-analysis timed out. Please try again."
 msgstr "Время повторного анализа истекло. Попробуйте ещё раз."
@@ -6758,6 +8318,9 @@ msgstr "Изменить категорию этой статьи"
 
 msgid "Re-categorizing..."
 msgstr "Изменение категории..."
+
+msgid "Read"
+msgstr "Прочитать"
 
 msgid "Read Stories"
 msgstr "Прочитанные статьи"
@@ -6791,8 +8354,14 @@ msgstr "Читайте офлайн благодаря автоматическ�
 msgid "Read on scroll"
 msgstr "Отмечать прочитанным при прокрутке"
 
+msgid "Read stories"
+msgstr "Прочитанные статьи"
+
 msgid "Read stories by folder"
 msgstr "Читать статьи по папкам"
+
+msgid "Read the current story aloud or toggle playback"
+msgstr "Прочитать текущую статью вслух или переключить воспроизведение"
 
 msgid "Read the whole story"
 msgstr "Читать полностью"
@@ -6809,6 +8378,9 @@ msgstr "Читайте рассылки в ридере новостей, а н�
 msgid "Read your feeds: unread stories, folders, search, and saved stories by tag"
 msgstr "Читать ленты: непрочитанные статьи, папки, поиск и сохранённые статьи по тегам"
 
+msgid "Reader"
+msgstr "Ридер"
+
 msgid "Reading"
 msgstr "Чтение"
 
@@ -6819,6 +8391,9 @@ msgstr[0] "Чтение %(count)s сайта"
 msgstr[1] "Чтение %(count)s сайтов"
 msgstr[2] "Чтение %(count)s сайтов"
 
+msgid "Reading & moving"
+msgstr "Чтение и перемещение"
+
 msgid "Reading article..."
 msgstr "Загрузка статьи…"
 
@@ -6826,8 +8401,15 @@ msgstr "Загрузка статьи…"
 msgid "Reading saved stories by tag is a %(link_start)spremium feature%(link_end)s."
 msgstr "Чтение сохранённых статей по тегам — это %(link_start)sфункция Premium%(link_end)s."
 
+#, python-format
+msgid "Reading saved story highlights is a %(link_start)spremium feature%(link_end)s."
+msgstr "Чтение выделенных фрагментов сохранённых статей — это %(link_start)sфункция Premium%(link_end)s."
+
 msgid "Reading saved story..."
 msgstr "Чтение сохранённой статьи..."
+
+msgid "Reading time"
+msgstr "Время чтения"
 
 msgid "Reading view"
 msgstr "Режим чтения"
@@ -6848,11 +8430,29 @@ msgstr "Точно удалить?"
 msgid "Really unfollow?"
 msgstr "Точно отписаться?"
 
+#, python-format
+msgid "Reassign to %(action)s"
+msgstr "Назначить заново на %(action)s"
+
+#, python-format
+msgid "Reassigned %(key)s to %(action)s"
+msgstr "Переназначено %(key)s → %(action)s"
+
+msgid ""
+"Rebind any shortcut, switch between presets (NewsBlur, Google Reader, Feedly, Inoreader, Vim), and "
+"configure arrow key and spacebar scrolling in one place."
+msgstr ""
+"Переназначайте любые сочетания клавиш, переключайтесь между наборами настроек (NewsBlur, Google Reader, "
+"Feedly, Inoreader, Vim) и настраивайте прокрутку стрелками и пробелом в одном месте."
+
 msgid "Recency"
 msgstr "Свежесть"
 
 msgid "Recent interactions"
 msgstr "Недавние взаимодействия"
+
+msgid "Recent searches"
+msgstr "Недавние запросы"
 
 msgid "Recently added feeds that are gaining subscribers"
 msgstr "Недавно добавленные ленты, набирающие подписчиков"
@@ -6878,6 +8478,9 @@ msgstr "Записать вопрос голосом"
 
 msgid "Recording..."
 msgstr "Запись..."
+
+msgid "Reddit & X Feeds"
+msgstr "Ленты Reddit и X"
 
 msgid "Reddit Subreddits"
 msgstr "Сабреддиты Reddit"
@@ -6906,6 +8509,9 @@ msgstr "Уточнить с помощью подсказки"
 msgid "Refresh"
 msgstr "Обновить"
 
+msgid "Refresh stories for the active site or folder"
+msgstr "Обновить статьи для активного сайта или папки"
+
 msgid "Refund $12"
 msgstr "Возврат $12"
 
@@ -6922,9 +8528,15 @@ msgstr "Создать сводку заново"
 msgid "Regex"
 msgstr "Регулярное выражение"
 
+msgid "Regex patterns only apply with Premium Pro"
+msgstr "Шаблоны регулярных выражений доступны только в Premium Pro"
+
 #, python-format
 msgid "Regex requires %(tier_link)s"
 msgstr "Для регулярных выражений требуется %(tier_link)s"
+
+msgid "Regular"
+msgstr "Обычный"
 
 msgid "Reject"
 msgstr "Отклонить"
@@ -6948,17 +8560,24 @@ msgstr "Похожие сайты над заголовками статей"
 msgid "Related stories are only available for premium subscribers."
 msgstr "Связанные статьи доступны только подписчикам Premium."
 
+msgid "Religion & Spirituality"
+msgstr "Религия и духовность"
+
 msgid "Reload NewsBlur"
 msgstr "Перезагрузить NewsBlur"
 
-msgid "Reload feed/folder"
-msgstr "Перезагрузить ленту/папку"
+msgid "Reload feed / folder"
+msgstr "Обновить ленту / папку"
 
 msgid "Remember playback position for each episode"
 msgstr "Запоминать позицию воспроизведения для каждого эпизода"
 
 msgid "Remove"
 msgstr "Удалить"
+
+#, python-format
+msgid "Remove %(key)s from %(action)s"
+msgstr "Удалить %(key)s из %(action)s"
 
 #, python-format
 msgid "Remove %(voice)s from rotation"
@@ -6970,6 +8589,20 @@ msgstr "Убрать из очереди «Далее»"
 msgid "Remove from history"
 msgstr "Удалить из истории"
 
+msgid "Remove from recent searches"
+msgstr "Удалить из последних запросов"
+
+msgid "Remove quote"
+msgstr "Удалить цитату"
+
+msgid "Remove repeated text from story bodies without hiding the story. Use * to match any text within a paragraph."
+msgstr ""
+"Удаляйте повторяющийся текст из содержимого статей, не скрывая сами статьи. Используйте *, чтобы подставить"
+" любой текст внутри абзаца."
+
+msgid "Remove shortcut"
+msgstr "Удалить сочетание клавиш"
+
 #, python-format
 msgid "Remove the folder %(folder)s"
 msgstr "Удалить папку %(folder)s"
@@ -6977,11 +8610,18 @@ msgstr "Удалить папку %(folder)s"
 msgid "Remove this list"
 msgstr "Удалить этот список"
 
+msgid "Remove this mailbox? Your imported newsletters are kept."
+msgstr ""
+
 msgid "Remove this merge group"
 msgstr "Удалить эту группу объединения"
 
 msgid "Removed"
 msgstr "Удалено"
+
+#, python-format
+msgid "Removed %(key)s from %(action)s"
+msgstr "Удалено %(key)s из %(action)s"
 
 msgid "Removed from Up Next"
 msgstr "Убрано из очереди «Далее»"
@@ -7056,11 +8696,34 @@ msgstr "Требуется Premium Archive"
 msgid "Reset"
 msgstr "Сбросить"
 
+#, python-format
+msgid "Reset %(action)s to preset"
+msgstr "Сбросить %(action)s до значения по умолчанию"
+
+#, python-format
+msgid "Reset %(action)s to preset default"
+msgstr "Сбросить %(action)s до значения по умолчанию"
+
 msgid "Reset Listen usage"
 msgstr "Сбросить использование функции «Прослушать»"
 
+#, python-format
+msgid "Reset all shortcuts to %(preset)s preset"
+msgstr "Сбросить все сочетания клавиш до стандартных (%(preset)s)"
+
+#, python-format
+msgid "Reset to %(style)s"
+msgstr "Сбросить до %(style)s"
+
 msgid "Reset to original favicon"
 msgstr "Восстановить исходный значок сайта"
+
+msgid "Reset to preset"
+msgstr "Сбросить до набора по умолчанию"
+
+#, python-format
+msgid "Reset to preset: %(keys)s"
+msgstr "Сбросить до настройки: %(keys)s"
 
 #, python-format
 msgid "Resets %(date)s"
@@ -7098,6 +8761,17 @@ msgstr "Повторить"
 msgid "Retry fetching and parsing"
 msgstr "Повторить загрузку и обработку"
 
+msgid "Return to the NewsBlur dashboard"
+msgstr "Вернуться на панель управления NewsBlur"
+
+#, python-format
+msgid "Revert to default (%(layout)s)"
+msgstr "Вернуть значение по умолчанию (%(layout)s)"
+
+#, python-format
+msgid "Revert to default (%(style)s)"
+msgstr "Восстановить значение по умолчанию (%(style)s)"
+
 msgid "Review"
 msgstr "Проверить"
 
@@ -7117,11 +8791,20 @@ msgstr "Внесение изменений..."
 msgid "Rewinding..."
 msgstr "Перемотка назад..."
 
+msgid "Rich"
+msgstr "Насыщенный"
+
 msgid "Rich cards for alternative sources"
 msgstr "Карточки для альтернативных источников"
 
+msgid "Right"
+msgstr "Справа"
+
 msgid "Right-clicking"
 msgstr "Щелчок правой кнопкой мыши"
+
+msgid "Ring for neutral"
+msgstr "Обводка для нейтрального"
 
 msgid "Rising"
 msgstr "Растущие"
@@ -7132,11 +8815,26 @@ msgstr "Поток новостей"
 msgid "River of News (reading by folder)"
 msgstr "Поток новостей (чтение по папкам)"
 
+msgid "Roomy"
+msgstr "Просторный"
+
 msgid "Roomy rows with a picture and a preview"
 msgstr "Просторные строки с изображением и кратким описанием"
 
-msgid "Rows in the sidebar and the story list"
-msgstr "Строки на боковой панели и в списке статей"
+msgid "Round"
+msgstr "Закруглённый"
+
+msgid "Round avatar"
+msgstr "Круглый аватар"
+
+msgid "Round pills"
+msgstr "Круглые плашки"
+
+msgid "Row wash"
+msgstr "Заливка строки"
+
+msgid "Ruled card"
+msgstr "Карточка с рамкой"
 
 msgid "Run newsblur auth login to authorize via OAuth"
 msgstr "Выполните newsblur auth login, чтобы авторизоваться через OAuth"
@@ -7157,6 +8855,9 @@ msgstr ""
 
 msgid "Sat"
 msgstr "Сб"
+
+msgid "Saturated top"
+msgstr "Насыщенный верхний край"
 
 msgid "Saturday"
 msgstr "Суббота"
@@ -7185,6 +8886,9 @@ msgstr "Сохранить и закрыть"
 msgid "Save & Next %(value_1)s"
 msgstr "Сохранить и перейти дальше %(value_1)s"
 
+msgid "Save / unsave story"
+msgstr "Сохранить статью / убрать из сохранённых"
+
 msgid "Save Changes"
 msgstr "Сохранить изменения"
 
@@ -7206,11 +8910,17 @@ msgstr "Сохраните поиск как ленту, и совпадения
 msgid "Save any story with one click or the s key"
 msgstr "Сохраняйте любую статью одним нажатием или клавишей s"
 
-msgid "Save comments"
-msgstr "Сохранить комментарии"
+msgid "Save comments / send email"
+msgstr "Сохранить комментарии / отправить письмо"
 
 msgid "Save limit"
 msgstr "Сохранить лимит"
+
+msgid "Save login"
+msgstr "Сохранить данные для входа"
+
+msgid "Save mailbox"
+msgstr ""
 
 msgid "Save my profile"
 msgstr "Сохранить профиль"
@@ -7233,9 +8943,6 @@ msgstr "Сохраняйте статьи с тегами, по которым �
 
 msgid "Save this story"
 msgstr "Сохранить эту статью"
-
-msgid "Save/Unsave story"
-msgstr "Сохранить/удалить из сохранённых"
 
 msgid "Saved"
 msgstr "Сохранено"
@@ -7262,8 +8969,8 @@ msgid "Saved!"
 msgstr "Сохранено!"
 
 #, python-format
-msgid "Saved. Classifiers pause at %(limit)s a month."
-msgstr "Сохранено. Классификаторы приостанавливаются при достижении %(limit)s в месяц."
+msgid "Saved. Classifiers and X feeds pause at %(limit)s a month."
+msgstr "Сохранено. Классификаторы и ленты X приостанавливаются при достижении %(limit)s в месяц."
 
 msgid "Saved. No monthly limit."
 msgstr "Сохранено. Месячного лимита нет."
@@ -7271,11 +8978,23 @@ msgstr "Сохранено. Месячного лимита нет."
 msgid "Saved:"
 msgstr "Сохранено:"
 
+msgid "Saves per feed"
+msgstr "Сохранения на ленту"
+
+msgid "Saves per folder"
+msgstr "Сохранения по папкам"
+
+msgid "Saves per view"
+msgstr "Сохранений за просмотр"
+
 msgid "Saving stories is available on all plans. Tags and tag RSS feeds require Premium or higher."
 msgstr "Сохранять статьи можно на любом тарифе. Теги и RSS-ленты тегов доступны на тарифе Premium и выше."
 
 msgid "Saving..."
 msgstr "Сохранение..."
+
+msgid "Saving…"
+msgstr "Сохранение…"
 
 msgid "Say what the AI should change, then try again."
 msgstr "Укажите, что ИИ должен изменить, и попробуйте ещё раз."
@@ -7304,8 +9023,30 @@ msgstr "Классификаторы с ограниченной область�
 msgid "Scored %(score)s out of 10 for your description"
 msgstr "Оценка %(score)s из 10 за ваше описание"
 
+#, python-format
+msgid "Scroll %(pixels)spx"
+msgstr "Прокрутить на %(pixels)s пикс."
+
+msgid "Scroll behavior saves automatically to your account."
+msgstr "Настройки прокрутки автоматически сохраняются в вашем аккаунте."
+
+msgid "Scroll distance"
+msgstr "Расстояние прокрутки"
+
+msgid "Scroll down a page or advance to the next unread story"
+msgstr "Прокрутить на страницу вниз или перейти к следующей непрочитанной статье"
+
+msgid "Scroll down in story"
+msgstr "Прокрутить статью вниз"
+
 msgid "Scroll only"
 msgstr "Только прокрутка"
+
+msgid "Scroll smoothly downward without jumping stories"
+msgstr "Прокручивайте вниз плавно, не переходя между статьями"
+
+msgid "Scroll smoothly upward inside the current story"
+msgstr "Плавно прокрутить вверх внутри текущей статьи"
 
 msgid "Scroll the story"
 msgstr "Прокрутка статьи"
@@ -7316,15 +9057,26 @@ msgstr "Прокручивать статью на расстояние, зад�
 msgid "Scroll to comments"
 msgstr "Прокрутить к комментариям"
 
-#, python-format
-msgid "Scroll up/down in story by %(slider)s %(pixels)spx."
-msgstr "Прокручивать статью вверх/вниз на %(slider)s %(pixels)s пикс."
+msgid "Scroll up a page inside the current story"
+msgstr "Прокрутить текущую статью вверх на одну страницу"
+
+msgid "Scroll up in story"
+msgstr "Прокрутить статью вверх"
+
+msgid "Scrolling"
+msgstr "Прокрутка"
 
 msgid "Search"
 msgstr "Поиск"
 
+msgid "Search & dialogs"
+msgstr "Поиск и диалоговые окна"
+
 msgid "Search All Site Stories"
 msgstr "Искать в статьях со всех сайтов"
+
+msgid "Search Timeless Reads"
+msgstr "Искать среди вневременных статей"
 
 msgid "Search YouTube channels..."
 msgstr "Поиск каналов YouTube..."
@@ -7341,8 +9093,14 @@ msgstr "Повторить поиск"
 msgid "Search archives..."
 msgstr "Поиск в архивах..."
 
+msgid "Search by description"
+msgstr "Поиск по описанию"
+
 msgid "Search by name, keyword, or paste a URL..."
 msgstr "Поиск по имени или ключевому слову либо вставьте URL..."
+
+msgid "Search essays by theme, idea, or question…"
+msgstr "Ищите эссе по теме, идее или вопросу…"
 
 msgid "Search everything with: newsblur stories search \"machine learning\""
 msgstr "Ищите всё с помощью команды: newsblur stories search \"machine learning\""
@@ -7359,8 +9117,23 @@ msgstr "Поиск в папке"
 msgid "Search folders and sites"
 msgstr "Поиск по папкам и сайтам"
 
+msgid ""
+"Search for a channel or browse by category, and click Try to see its latest videos before you subscribe. To"
+" follow a channel you already know, click the + at the bottom of the sidebar and paste its address."
+msgstr ""
+"Найдите канал или выберите категорию, затем нажмите «Попробовать», чтобы посмотреть последние видео до "
+"подписки. Чтобы подписаться на знакомый канал, нажмите «+» внизу боковой панели и вставьте его адрес."
+
 msgid "Search for friends"
 msgstr "Найти друзей"
+
+msgid ""
+"Search for sites by name or topic, or open a tab to browse popular sites, YouTube, Reddit, newsletters and "
+"podcasts. In the Describe tab, write what you want to read and NewsBlur finds the feeds."
+msgstr ""
+"Ищите сайты по названию или теме либо откройте вкладку, чтобы просмотреть популярные сайты, YouTube, "
+"Reddit, рассылки и подкасты. На вкладке «Описать» напишите, что хотите читать, и NewsBlur найдёт подходящие"
+" ленты."
 
 #, python-format
 msgid "Search is a %(link_start)spremium feature%(link_end)s."
@@ -7371,6 +9144,14 @@ msgstr "Ключевые слова для поиска"
 
 msgid "Search newsletters or paste URL..."
 msgstr "Найти рассылки или вставить URL..."
+
+msgid ""
+"Search or browse subreddits here, or click the + at the bottom of the sidebar and paste any Reddit address."
+" X profiles work the same way once usage billing is on in Account, under Usage credits."
+msgstr ""
+"Ищите или просматривайте здесь сабреддиты либо нажмите «+» внизу боковой панели и вставьте адрес Reddit. "
+"Профили X работают так же, если включить оплату использования в разделе «Кредиты использования» в "
+"настройках учётной записи."
 
 msgid "Search podcasts (e.g., \"technology\", \"true crime\", \"comedy\")..."
 msgstr "Поиск подкастов (например, «технологии», «настоящие преступления», «комедия»)..."
@@ -7440,6 +9221,9 @@ msgstr "Секунд для перемотки назад"
 msgid "Seconds to skip forward"
 msgstr "Секунд для перемотки вперёд"
 
+msgid "Section"
+msgstr "Раздел"
+
 msgid "Sections"
 msgstr "Разделы"
 
@@ -7496,6 +9280,18 @@ msgstr "Выбрать папки"
 msgid "Select part of the URL to match patterns like sections or categories."
 msgstr "Выберите часть URL для сопоставления с шаблонами, например разделами или категориями."
 
+msgid "Select the first visible story in the list"
+msgstr "Выбрать первую видимую статью в списке"
+
+msgid "Select the last loaded story in the list"
+msgstr "Выберите последнюю загруженную статью в списке"
+
+msgid "Select the next story in the list"
+msgstr "Выбрать следующую статью в списке"
+
+msgid "Select the previous story in the list"
+msgstr "Выбрать предыдущую статью в списке"
+
 msgid "Select title phrase"
 msgstr "Выберите фразу из заголовка"
 
@@ -7523,8 +9319,14 @@ msgstr "Отправить статью по электронной почте"
 msgid "Send me a copy of this email"
 msgstr "Отправить мне копию этого письма"
 
+msgid "Send the active story by email"
+msgstr "Отправить активную статью по электронной почте"
+
 msgid "Send this story"
 msgstr "Отправить эту статью"
+
+msgid "Send to…"
+msgstr "Отправить…"
 
 msgid "Sending…"
 msgstr "Отправка…"
@@ -7586,6 +9388,9 @@ msgstr "Настройки &gt; Пересылка"
 msgid "Setup instructions"
 msgstr "Инструкции по настройке"
 
+msgid "Shaded quote"
+msgstr "Цитата с заливкой"
+
 msgid "Share"
 msgstr "Поделиться"
 
@@ -7603,6 +9408,9 @@ msgid ""
 msgstr ""
 "Делитесь статьями с собственными комментариями в своём публичном Blurblog. Подписывайтесь на друзей, чтобы "
 "видеть, что они читают и чем делятся."
+
+msgid "Share story"
+msgstr "Поделиться статьёй"
 
 msgid "Share the link."
 msgstr "Поделитесь ссылкой."
@@ -7624,8 +9432,14 @@ msgstr "Поделиться с комментарием"
 msgid "Share with comments"
 msgstr "Поделиться с комментариями"
 
+msgid "Share with quote"
+msgstr "Поделиться с цитатой"
+
 msgid "Shared"
 msgstr "Опубликовано"
+
+msgid "Shared Stories"
+msgstr "Общие статьи"
 
 msgid "Shared Stories & Blurblog"
 msgstr "Общие статьи и Blurblog"
@@ -7655,15 +9469,20 @@ msgstr "Сервисы для публикации"
 msgid "Sharing..."
 msgstr "Отправка…"
 
+msgid "Shelf"
+msgstr "Полка"
+
 msgid "Shift+u hides the sidebar for distraction-free reading."
 msgstr "Нажмите Shift+u, чтобы скрыть боковую панель и читать без отвлекающих факторов."
 
 msgid "Shopping"
 msgstr "Покупки"
 
-msgctxt "card height"
 msgid "Short"
-msgstr "Низкая"
+msgstr "Низкий"
+
+msgid "Short Reads"
+msgstr "Короткие статьи"
 
 msgid "Shorten all"
 msgstr "Сократить всё"
@@ -7679,9 +9498,6 @@ msgstr "Показать"
 
 msgid "Show Folders"
 msgstr "Показывать папки"
-
-msgid "Show a preview of the story"
-msgstr "Показывать предварительный просмотр статьи"
 
 msgid "Show all animations"
 msgstr "Показывать все анимации"
@@ -7709,6 +9525,9 @@ msgstr "Показывать каждую статью отдельно, без 
 
 msgid "Show from both friends and the public"
 msgstr "Показывать комментарии друзей и всех пользователей"
+
+msgid "Show hidden text"
+msgstr "Показать скрытый текст"
 
 msgid "Show highlighter when selecting text"
 msgstr "Показывать маркер при выделении текста"
@@ -7750,6 +9569,16 @@ msgstr "Показывать подсказки"
 msgid "Show unread counts in the window title"
 msgstr "Показывать количество непрочитанных в заголовке окна"
 
+msgid "Showing Top Saved essays. Upgrade to Premium Archive for adaptive For You ranking and custom theme steering."
+msgstr ""
+"Показаны самые сохраняемые эссе. Перейдите на Premium Archive для адаптивного ранжирования «Для вас» и "
+"настройки тематических предпочтений."
+
+msgid "Showing keyword matches. Upgrade to Premium Archive for semantic search and adaptive For You ranking."
+msgstr ""
+"Показаны совпадения по ключевым словам. Перейдите на Premium Archive для семантического поиска и "
+"адаптивного ранжирования «Для вас»."
+
 #, python-format
 msgid "Showing stories between <b>%(start_date)s</b> and <b>%(end_date)s</b>"
 msgstr "Показаны статьи за период с <b>%(start_date)s</b> по <b>%(end_date)s</b>"
@@ -7769,11 +9598,23 @@ msgstr "Показаны статьи за <b>%(date)s</b>"
 msgid "Shows a toolbar button with your unread count"
 msgstr "Показывает на панели инструментов кнопку с количеством непрочитанных статей"
 
+msgid "Shuffle"
+msgstr "Перемешать"
+
+msgid "Side thumb"
+msgstr "Боковая миниатюра"
+
 msgid "Sidebar"
 msgstr "Боковая панель"
 
+msgid "Sidecar"
+msgstr "Сайдкар"
+
 msgid "Sign in and your feeds, training, and saved stories sync instantly"
 msgstr "Войдите в аккаунт — ваши ленты, обучение и сохранённые статьи синхронизируются мгновенно"
+
+msgid "Sign in to customize"
+msgstr "Войдите, чтобы настроить"
 
 msgid "Sign up"
 msgstr "Зарегистрироваться"
@@ -7787,11 +9628,18 @@ msgstr "Регистрация"
 msgid "Similarity"
 msgstr "Сходство"
 
-msgid "Single Story"
-msgstr "Одна статья"
+#, python-format
+msgid "Since %(date)s"
+msgstr ""
+
+msgid "Single key"
+msgstr "Одна клавиша"
 
 msgid "Single line"
 msgstr "Одна строка"
+
+msgid "Single story"
+msgstr "Одна статья"
 
 msgid "Site"
 msgstr "Сайт"
@@ -7808,14 +9656,44 @@ msgstr "URL сайта, его название или опишите, что в
 msgid "Site by Site"
 msgstr "По сайтам"
 
+msgid "Site color"
+msgstr "Цвет сайта"
+
+msgid "Site duotone"
+msgstr "Двухцветное оформление сайта"
+
+msgid "Site gradient"
+msgstr "Градиент сайта"
+
+msgid "Site icon"
+msgstr "Значок сайта"
+
+msgid "Site icons"
+msgstr "Значки сайтов"
+
+msgid "Site name"
+msgstr "Название сайта"
+
+msgid "Site notifications"
+msgstr "Уведомления сайта"
+
 msgid "Site order"
 msgstr "Порядок сайтов"
 
 msgid "Site settings"
 msgstr "Настройки сайта"
 
-msgid "Site stats"
+msgid "Site statistics"
 msgstr "Статистика сайта"
+
+msgid "Site-color badge"
+msgstr "Значок цвета сайта"
+
+msgid "Site-tinted digits"
+msgstr "Цифры в цветах сайта"
+
+msgid "Site-tinted header"
+msgstr "Заголовок в цветах сайта"
 
 msgid "Sites"
 msgstr "Сайты"
@@ -7831,6 +9709,9 @@ msgstr "Сайты обновляются до 5 раз чаще"
 
 msgid "Sites you've subscribed to since then stay."
 msgstr "Сайты, на которые вы подписались после этого, останутся."
+
+msgid "Size"
+msgstr "Размер"
 
 msgid "Sketching folders"
 msgstr "Создание структуры папок"
@@ -7863,20 +9744,26 @@ msgctxt ""
 msgid "Skipped"
 msgstr "Пропущен"
 
+msgid "Slim"
+msgstr "Компактный"
+
+msgid "Slim stripe"
+msgstr "Узкая полоса"
+
+msgid "Small"
+msgstr "Мелкий"
+
 msgid "Small feeds with the fastest-growing subscriber base"
 msgstr "Небольшие ленты с самой быстрорастущей аудиторией подписчиков"
 
-msgid "Small image thumbnail on the left"
-msgstr "Небольшая миниатюра слева"
+msgid "Small screens"
+msgstr ""
 
-msgid "Small image thumbnail on the right"
-msgstr "Маленькая миниатюра изображения справа"
+msgid "Smoked glass"
+msgstr "Дымчатое стекло"
 
-msgid "Small, left"
-msgstr "Мелкий, слева"
-
-msgid "Small, right"
-msgstr "Маленький, справа"
+msgid "Snug"
+msgstr "Компактный"
 
 msgid "So much time and so little to do. Strike that! Reverse it."
 msgstr "Столько времени и так мало дел. Нет, постойте! Наоборот."
@@ -7889,6 +9776,45 @@ msgstr "Социальные связи"
 
 msgid "Social features"
 msgstr "Социальные функции"
+
+msgid "Society & Institutions"
+msgstr "Общество и институты"
+
+msgid "Soft"
+msgstr "Мягкий"
+
+msgid "Soft tinted"
+msgstr "С мягким оттенком"
+
+msgid "Soft tinted band"
+msgstr "Мягкая тонированная полоса"
+
+msgid "Soft tinted top"
+msgstr "Слегка тонированный верх"
+
+msgid "Soft wash"
+msgstr "Мягкая заливка"
+
+msgid "Solid accent"
+msgstr "Сплошной акцентный цвет"
+
+msgid "Solid color band"
+msgstr "Полоса сплошного цвета"
+
+msgid "Solid dots"
+msgstr "Сплошные точки"
+
+msgid "Solid hairline"
+msgstr "Сплошная тонкая линия"
+
+msgid "Solid icons"
+msgstr "Сплошные значки"
+
+msgid "Solid pill"
+msgstr "Сплошная капсула"
+
+msgid "Solid rail"
+msgstr "Сплошная полоса"
 
 msgctxt "how many new sites to suggest for each folder: a middling number"
 msgid "Some"
@@ -7944,6 +9870,9 @@ msgstr "Сортировать "
 msgid "Sort By"
 msgstr "Сортировать по"
 
+msgid "Sort essays"
+msgstr "Сортировать эссе"
+
 msgid "Sort the river oldest-first or newest-first from the feed options popover."
 msgstr "В параметрах ленты выберите сортировку от старых к новым или от новых к старым."
 
@@ -7953,14 +9882,26 @@ msgstr "Параметры сортировки, фильтрации и ото�
 msgid "Sorting sites into folders"
 msgstr "Распределение сайтов по папкам"
 
+msgid "Source"
+msgstr "Источник"
+
 msgid "Source feeds"
 msgstr "Ленты источников"
+
+msgid "Space & Astronomy"
+msgstr "Космос и астрономия"
 
 msgid "Space bar"
 msgstr "Пробел"
 
-msgid "Spacing"
-msgstr "Интервалы"
+msgid "Space bar action"
+msgstr "Действие клавиши пробела"
+
+msgid "Space bar page down distance as percentage of screen"
+msgstr "Расстояние прокрутки страницы вниз пробелом, в процентах от высоты экрана"
+
+msgid "Spacing & fonts"
+msgstr "Интервалы и шрифты"
 
 msgid "Spanish"
 msgstr "Испанский"
@@ -7974,6 +9915,13 @@ msgstr "Специальные папки"
 msgid "Speed"
 msgstr "Скорость"
 
+msgid "Spine"
+msgstr "Корешок"
+
+msgid "Split"
+msgstr "Разделить"
+
+msgctxt "category action"
 msgid "Split"
 msgstr "Разделить"
 
@@ -7987,6 +9935,15 @@ msgstr[2] "Разделить «%(category)s» (%(count)s статей) на:"
 #, python-format
 msgid "Split \"%(value_1)s\" into:"
 msgstr "Разделить «%(value_1)s» на:"
+
+msgid "Split Glass"
+msgstr "Разделённое стекло"
+
+msgid "Split Hero"
+msgstr "Разделённый главный блок"
+
+msgid "Split Styles"
+msgstr "Разделить стили"
 
 #, python-format
 msgid "Split complete: %(count)s story recategorized"
@@ -8008,6 +9965,12 @@ msgstr[2] "Разбивать папки, в которых больше %(count
 msgid "Split functionality coming soon"
 msgstr "Функция разделения скоро появится"
 
+msgid "Split hero 1-2-3"
+msgstr "Разделённый главный баннер 1–2–3"
+
+msgid "Split layout"
+msgstr "Раздельная компоновка"
+
 #, python-format
 msgid "Split partially applied: %(count)s story recategorized"
 msgid_plural "Split partially applied: %(count)s stories recategorized"
@@ -8024,6 +9987,24 @@ msgstr "Спорт"
 msgid "Spruce up the site's tagline. If chosen, this site will enjoy a week on the NewsBlur dashboard."
 msgstr "Обновите слоган сайта. Если его выберут, сайт появится на панели NewsBlur на неделю."
 
+msgid "Square"
+msgstr "Квадрат"
+
+msgid "Square counts"
+msgstr "Подсчёт квадратов"
+
+msgid "Square crop"
+msgstr "Квадратное кадрирование"
+
+msgid "Square kicker"
+msgstr "Квадратный акцент"
+
+msgid "Square thumb"
+msgstr "Квадратная миниатюра"
+
+msgid "Squircle emblem"
+msgstr "Эмблема-сквиркл"
+
 msgid "Stability"
 msgstr "Стабильность"
 
@@ -8038,14 +10019,27 @@ msgstr "Устарело: %(date)s"
 msgid "Stale — last story %(date)s"
 msgstr "Не обновляется — последняя статья %(date)s"
 
+msgid "Standard"
+msgstr "Стандартный"
+
+msgid "Star or unstar the current story"
+msgstr "Добавить или убрать звёздочку у текущей статьи"
+
 msgid "Stars"
 msgstr "Звёзды"
+
+msgid "Start"
+msgstr "Начало"
 
 msgid "Start Training Site by Site"
 msgstr "Начать обучение для каждого сайта"
 
 msgid "Start fresh"
 msgstr "Начать заново"
+
+#, python-format
+msgid "Start with %(feature)s"
+msgstr "Начать с %(feature)s"
 
 msgid "Starting analysis..."
 msgstr "Начинается анализ…"
@@ -8112,6 +10106,18 @@ msgstr "Ровный"
 #, python-format
 msgid "Step %(step)s of %(count)s"
 msgstr "Шаг %(step)s из %(count)s"
+
+msgid "Step back to the last story you read"
+msgstr "Вернуться к последней прочитанной статье"
+
+msgid "Step left across Original, Feed, Text, and Story views"
+msgstr "Переключаться влево между исходным видом, режимом ленты, текстовым режимом и просмотром статьи"
+
+msgid "Step right across Original, Feed, Text, and Story views"
+msgstr "Переключаться вправо между исходным сайтом, режимом ленты, текстовым режимом и просмотром статьи"
+
+msgid "Sticky"
+msgstr "Закреплённое"
 
 msgid "Stop any time you like."
 msgstr "Можно остановиться в любой момент."
@@ -8226,11 +10232,8 @@ msgstr "Категории статей &amp; теги"
 msgid "Story Clustering"
 msgstr "Группировка статей"
 
-msgid "Story Layout - Grid Columns"
-msgstr "Макет статей — столбцы сетки"
-
-msgid "Story Layout - Split"
-msgstr "Расположение статей — разделённый экран"
+msgid "Story Styles"
+msgstr "Стили статей"
 
 msgid "Story Text"
 msgstr "Текст статьи"
@@ -8238,11 +10241,11 @@ msgstr "Текст статьи"
 msgid "Story Title"
 msgstr "Заголовок статьи"
 
-msgid "Story Typography"
-msgstr "Типографика статей"
-
 msgid "Story URL"
 msgstr "URL статьи"
+
+msgid "Story actions"
+msgstr "Действия со статьёй"
 
 msgid "Story buttons"
 msgstr "Кнопки статьи"
@@ -8253,8 +10256,8 @@ msgstr "Карточки статей открываются на отдельн
 msgid "Story clustering"
 msgstr "Группировка статей"
 
-msgid "Story content preview"
-msgstr "Предпросмотр содержимого статьи"
+msgid "Story highlights"
+msgstr "Выделение статей"
 
 msgid "Story is always hidden"
 msgstr "Статья всегда скрыта"
@@ -8274,11 +10277,26 @@ msgstr "Предпросмотр статьи"
 msgid "Story shows in Focus view"
 msgstr "Статья отображается в режиме «Фокус»"
 
-msgid "Story title styling"
-msgstr "Оформление заголовка статьи"
+msgid "Story title"
+msgstr "Заголовок статьи"
+
+msgid "Story titles"
+msgstr "Заголовки статей"
+
+msgid "Story titles appearance"
+msgstr ""
 
 msgid "Story titles beside the open story"
 msgstr "Заголовки статей рядом с открытой статьёй"
+
+msgid "Story view"
+msgstr "Просмотр статьи"
+
+msgid "Story views"
+msgstr "Режимы просмотра статьи"
+
+msgid "Straight mat"
+msgstr "Паспарту для мата"
 
 msgid "Stream interrupted. No response received for 10 seconds."
 msgstr "Поток прерван. Ответ не получен в течение 10 секунд."
@@ -8292,6 +10310,9 @@ msgstr "Данные карты сохранены в Stripe. Оплата по 
 msgid "Strong match"
 msgstr "Точное совпадение"
 
+msgid "Structure"
+msgstr "Структура"
+
 msgid "Style"
 msgstr "Стиль"
 
@@ -8299,8 +10320,18 @@ msgctxt "voice filter"
 msgid "Style"
 msgstr "Стиль"
 
+#, python-format
+msgid "Style %(layout)s"
+msgstr ""
+
+msgid "Styles"
+msgstr "Стили"
+
 msgid "Submit Payment"
 msgstr "Отправить платёж"
+
+msgid "Submit when focused inside a comment, share, or email box"
+msgstr "Отправить, когда фокус находится в поле комментария, публикации или письма"
 
 msgid "Submitting..."
 msgstr "Отправка..."
@@ -8342,6 +10373,9 @@ msgid "Subscribe to any website as a feed, even without RSS. Upgrade to Premium 
 msgstr ""
 "Подпишитесь на любой сайт как на ленту, даже если у него нет RSS. Перейдите на Premium Archive, чтобы "
 "подключить веб-ленты."
+
+msgid "Subscribe to feeds that require a login"
+msgstr "Подписаться на ленты, для которых требуется вход"
 
 msgid "Subscribe to newsletters from Substack, Medium, Ghost, Buttondown, and more."
 msgstr "Подписывайтесь на рассылки в Substack, Medium, Ghost, Buttondown и других сервисах."
@@ -8387,6 +10421,12 @@ msgstr "Подписка..."
 msgid "Subscription tiers"
 msgstr "Уровни подписки"
 
+msgid "Subtitle"
+msgstr "Подзаголовок"
+
+msgid "Subtle tilt"
+msgstr "Лёгкий наклон"
+
 msgid "Suggest new sites"
 msgstr "Предложить новые сайты"
 
@@ -8430,21 +10470,57 @@ msgstr "Вс"
 msgid "Sunday"
 msgstr "Воскресенье"
 
+msgid "Sunday 1-2-1-2"
+msgstr "Воскресенье 1-2-1-2"
+
 #, python-format
 msgid "Supplemented by checks every %(value_1)s"
 msgstr "Дополняется проверками с интервалом %(value_1)s"
 
+msgid "Swiss Issue"
+msgstr "Швейцарский выпуск"
+
+msgid "Switch & keep my overrides"
+msgstr "Переключить, сохранив мои настройки"
+
+msgid "Switch & reset overrides"
+msgstr "Переключить и сбросить переопределения"
+
+msgid "Switch between showing only unread stories or all stories"
+msgstr "Переключать отображение только непрочитанных статей или всех статей"
+
 msgid "Switch between views (original, feed, text, story)"
 msgstr "Переключение между режимами просмотра (исходный, лента, текст, статья)"
 
-msgid "Switch focus/unread"
-msgstr "Переключить фокус/непрочитанное"
+msgid "Switch directly to Feed view"
+msgstr "Переключаться напрямую в режим ленты"
+
+msgid "Switch directly to Original site view"
+msgstr "Переключиться прямо на исходный вид сайта"
+
+msgid "Switch directly to Story view"
+msgstr "Переключиться прямо на просмотр статьи"
+
+msgid "Switch directly to extracted Text view"
+msgstr "Переключиться прямо в текстовый режим с извлечённым текстом"
+
+msgid "Switch keybinding preset (NewsBlur, Google Reader, Feedly, Inoreader, Vim)"
+msgstr "Переключить набор сочетаний клавиш (NewsBlur, Google Reader, Feedly, Inoreader, Vim)"
 
 msgid "Switch models per question. Each answer is labeled with the model that wrote it."
 msgstr "Выбирайте модели для каждого вопроса. В каждом ответе указана модель, которая его создала."
 
 msgid "Switch themes instantly from the bottom of the Manage menu."
 msgstr "Мгновенно переключайте темы в нижней части меню «Управление»."
+
+msgid "Switch through Light, Sepia, Gray, and Dark themes"
+msgstr "Переключаться между светлой, сепией, серой и тёмной темами"
+
+#, python-format
+msgid "Switch to %(preset)s? %(changes)s shortcuts differ, and you have %(custom)s custom override(s)."
+msgstr ""
+"Переключиться на %(preset)s? Сочетания клавиш %(changes)s отличаются, а у вас настроено переопределений: "
+"%(custom)s."
 
 #, python-format
 msgid "Switch to %(value_1)s"
@@ -8456,8 +10532,31 @@ msgstr "Переключитесь на «Все» или «Непрочитан
 msgid "Switch to Credit Card"
 msgstr "Переключиться на оплату кредитной картой"
 
+msgid "Switch to Full story layout"
+msgstr "Переключиться на макет полной статьи"
+
+msgid "Switch to Magazine layout"
+msgstr "Переключиться на журнальный режим"
+
+msgid "Switch to Split pane layout"
+msgstr "Переключиться на раздельный режим отображения"
+
+msgid "Switch to card Grid layout"
+msgstr "Переключиться на сетку карточек"
+
+msgid "Switch to compact List layout"
+msgstr "Переключиться на компактный список"
+
 msgid "Switch views"
 msgstr "Переключить режим просмотра"
+
+#, python-format
+msgid "Switched to %(preset)s (%(skipped)s conflicting override(s) skipped)"
+msgstr "Переключено на %(preset)s (пропущено конфликтующих переопределений: %(skipped)s)"
+
+#, python-format
+msgid "Switched to %(preset)s preset (%(count)s shortcuts updated)"
+msgstr "Переключено на набор %(preset)s (сочетания клавиш обновлены: %(count)s)"
 
 msgid "Tag"
 msgstr "Тег"
@@ -8481,6 +10580,9 @@ msgstr "Название тега не должно превышать 128 си�
 msgid "Tag settings"
 msgstr "Настройки тегов"
 
+msgid "Tag square"
+msgstr "Квадрат тега"
+
 msgid "Tag: "
 msgstr "Тег: "
 
@@ -8493,9 +10595,11 @@ msgstr "Теги:"
 msgid "Take action: mark as read, save with tags and notes, subscribe, share"
 msgstr "Выполняйте действия: отмечайте прочитанным, сохраняйте с тегами и заметками, подписывайтесь и делитесь"
 
-msgctxt "card height"
 msgid "Tall"
-msgstr "Высокая"
+msgstr "Высокий"
+
+msgid "Tall cinema"
+msgstr "Высокий кинематографический формат"
 
 msgid "Tall stories"
 msgstr "Длинные статьи"
@@ -8511,6 +10615,17 @@ msgstr "Технологии"
 
 msgid "Temporarily turn off feeds"
 msgstr "Временно отключить ленты"
+
+msgid "Tens of thousands of enduring essays and blogs, tagged by theme and tuned to what holds your attention."
+msgstr ""
+"Десятки тысяч актуальных эссе и блогов, размеченных по темам и подобранных с учётом того, что удерживает "
+"ваше внимание."
+
+msgid "Terminal"
+msgstr "Терминал"
+
+msgid "Test connection"
+msgstr ""
 
 msgid "Test failed"
 msgstr "Проверка не пройдена"
@@ -8539,6 +10654,9 @@ msgstr "Регулярное выражение для текста"
 msgid "Text View"
 msgstr "Текстовый вид"
 
+msgid "Text classifier"
+msgstr "Текстовый классификатор"
+
 #, python-format
 msgid "Text classifiers require %(tier_link)s"
 msgstr "Для текстовых классификаторов требуется %(tier_link)s"
@@ -8549,6 +10667,18 @@ msgstr "Текстовые фильтры не нашли статей в %(cont
 
 msgid "Text filters found no stories in this view."
 msgstr "Текстовые фильтры не нашли статей в этом представлении."
+
+msgid "Text only"
+msgstr "Только текст"
+
+msgid "Text previews, image previews, image side, and row styles live in the Style menu"
+msgstr "Текстовые и графические превью, расположение изображений и стили строк находятся в меню «Стиль»"
+
+msgid "Text size"
+msgstr "Размер текста"
+
+msgid "Text view"
+msgstr "Текстовый режим"
 
 msgid "Text view extracts the story"
 msgstr "Текстовый режим извлекает текст статьи"
@@ -8614,6 +10744,13 @@ msgstr ""
 "возможностями."
 
 msgid ""
+"The CLI reads, searches and manages your feeds from the terminal. The steps to install it and sign in are "
+"listed here."
+msgstr ""
+"CLI позволяет читать статьи, искать их и управлять лентами из терминала. Инструкции по установке и входу "
+"находятся здесь."
+
+msgid ""
 "The Daily Briefing appears at the top of your sidebar, with sections for top stories, long reads, and "
 "custom sections you define."
 msgstr ""
@@ -8637,6 +10774,14 @@ msgstr ""
 msgid "The NewsBlur Blog"
 msgstr "Блог NewsBlur"
 
+msgid ""
+"The NewsBlur apps for iPhone, iPad, Mac and Android are on these tabs, with other apps that sync with "
+"NewsBlur. Sign in to any of them with this account and your sites stay in sync."
+msgstr ""
+"На этих вкладках находятся приложения NewsBlur для iPhone, iPad, Mac и Android, а также другие приложения, "
+"синхронизирующиеся с NewsBlur. Войдите в любое из них с этой учётной записью — и ваши сайты будут "
+"синхронизированы."
+
 msgid "The audio stream was interrupted."
 msgstr "Аудиопоток прервался."
 
@@ -8645,6 +10790,9 @@ msgstr "Не удалось применить изменения. Попроб�
 
 msgid "The folder still had sites or folders in it, so it stayed."
 msgstr "В папке всё ещё были сайты или папки, поэтому она осталась."
+
+msgid "The font is shared with story titles."
+msgstr "Этот шрифт используется и для заголовков статей."
 
 #, python-format
 msgid "The full %(icon)s Text view is a %(link_start)spremium feature%(link_end)s."
@@ -8727,8 +10875,29 @@ msgstr ""
 msgid "Theme"
 msgstr "Тема"
 
+msgid "Theme glass"
+msgstr "Стеклянная тема"
+
+msgid "Theme: Dark"
+msgstr "Тема: тёмная"
+
+msgid "Theme: Gray"
+msgstr "Тема: серая"
+
+msgid "Theme: Light"
+msgstr "Тема: светлая"
+
+msgid "Theme: Sepia"
+msgstr "Тема: сепия"
+
+msgid "Themes"
+msgstr "Темы"
+
 msgid "Themes & Customization"
 msgstr "Темы и настройка внешнего вида"
+
+msgid "Themes & Tags"
+msgstr "Темы и теги"
 
 #, python-format
 msgid "Then from %(source)s"
@@ -8821,6 +10990,9 @@ msgstr ""
 msgid "They redeem it."
 msgstr "Получатель активирует подарок."
 
+msgid "Thin top bar"
+msgstr "Тонкая верхняя панель"
+
 msgid "Thinking"
 msgstr "Вдумчиво"
 
@@ -8852,8 +11024,18 @@ msgstr ""
 "В этом примере запрашивается доступ на чтение. Создавайте новое значение state при каждом входе и "
 "проверяйте его, когда читатель возвращается."
 
+msgid "This feed is private. Other readers can’t find it in search or subscribe to it."
+msgstr "Эта лента приватная. Другие читатели не смогут найти её в поиске или подписаться на неё."
+
 msgid "This is just the demo."
 msgstr "Это всего лишь демонстрация."
+
+msgid ""
+"This is your own NewsBlur email address. Subscribe to newsletters with it or forward them to it, and each "
+"sender shows up as a feed."
+msgstr ""
+"Это ваш личный адрес электронной почты NewsBlur. Подписывайтесь на рассылки с его помощью или пересылайте "
+"их на этот адрес — письма от каждого отправителя будут отображаться как отдельная лента."
 
 msgid "This matches the entire URL and will only match this exact story. Select a portion of the URL instead."
 msgstr "Это совпадает со всем URL и сработает только для этой конкретной статьи. Вместо этого выберите часть URL."
@@ -8872,13 +11054,6 @@ msgstr ""
 
 msgid "This month"
 msgstr "В этом месяце"
-
-#, python-format
-msgid "This month's %(count)s credit is used."
-msgid_plural "This month's %(count)s credits are used."
-msgstr[0] "Использовано %(count)s кредита в этом месяце."
-msgstr[1] "Использовано %(count)s кредита в этом месяце."
-msgstr[2] "Использовано %(count)s кредитов в этом месяце."
 
 msgid "This proposal can't be changed right now."
 msgstr "Сейчас это предложение нельзя изменить."
@@ -8951,6 +11126,9 @@ msgstr "Это удалит все существующие ленты и пап
 msgid "This will prevent the browser extension from archiving pages from this domain in the future."
 msgstr "Это не позволит расширению браузера в будущем архивировать страницы с этого домена."
 
+msgid "This works on the stories from your sites, so add a few sites first."
+msgstr "Это работает со статьями с ваших сайтов, поэтому сначала добавьте несколько сайтов."
+
 msgid "Thu"
 msgstr "Чт"
 
@@ -8972,6 +11150,9 @@ msgstr "Упорядочить"
 msgid "Tier"
 msgstr "Тариф"
 
+msgid "Tight"
+msgstr "Компактный"
+
 msgid "Time Period"
 msgstr "Период времени"
 
@@ -8979,11 +11160,41 @@ msgstr "Период времени"
 msgid "Time: %(value_1)s"
 msgstr "Время: %(value_1)s"
 
+msgid "Timeless Reads"
+msgstr "Вневременные статьи"
+
+msgid "Timeless Reads on NewsBlur"
+msgstr "Вневременные статьи на NewsBlur"
+
+msgid "Timeline"
+msgstr "Хронология"
+
 msgid "Timezone"
 msgstr "Часовой пояс"
 
 msgid "Timezone:"
 msgstr "Часовой пояс:"
+
+msgid "Tint"
+msgstr "Оттенок"
+
+msgid "Tinted"
+msgstr "Тонированный"
+
+msgid "Tinted Spread"
+msgstr "Тонированная растяжка"
+
+msgid "Tinted counts"
+msgstr "Цветные счётчики"
+
+msgid "Tinted icon tile"
+msgstr "Плитка значка с оттенком"
+
+msgid "Tinted outline"
+msgstr "Тонированный контур"
+
+msgid "Tinted text"
+msgstr "Тонированный текст"
 
 msgid "Tips"
 msgstr "Советы"
@@ -8996,9 +11207,6 @@ msgstr "Фразы в заголовке"
 
 msgid "Title Regex"
 msgstr "Регулярное выражение для заголовка"
-
-msgid "Title and preview"
-msgstr "Заголовок и предварительный просмотр"
 
 #, python-format
 msgid "Title filters found no stories in %(context)s."
@@ -9025,6 +11233,9 @@ msgstr "Заголовок: "
 
 msgid "Titles"
 msgstr "Заголовки"
+
+msgid "Titles only"
+msgstr "Только заголовки"
 
 msgid "To"
 msgstr "Кому"
@@ -9059,11 +11270,23 @@ msgstr "Сегодня, %(date)s"
 msgid "Today, %(date)s %(time)s"
 msgstr "Сегодня, %(date)s %(time)s"
 
-msgid "Toggle read/unread"
-msgstr "Переключить статус прочтения"
+msgid "Toggle newest / oldest"
+msgstr "Переключить порядок: сначала новые / сначала старые"
 
-msgid "Toggle unread/all"
-msgstr "Переключить между непрочитанными и всеми"
+msgid "Toggle read / unread"
+msgstr "Переключить статус «прочитано / не прочитано»"
+
+msgid "Toggle selection or collapse the current story"
+msgstr "Переключите выделение или сверните текущую статью"
+
+msgid "Toggle the left sites and folders pane"
+msgstr "Показать или скрыть панель сайтов и папок слева"
+
+msgid "Toggle the live Story web view for the active story"
+msgstr "Включить или выключить веб-версию активной статьи"
+
+msgid "Toggle unread / all"
+msgstr "Переключить фильтр «Непрочитанные / Все»"
 
 #, python-format
 msgid "Tomorrow, %(date)s %(time)s"
@@ -9095,8 +11318,20 @@ msgstr "Популярные домены"
 msgid "Top Level"
 msgstr "Верхний уровень"
 
+msgid "Top Saved"
+msgstr "Самые сохраняемые"
+
+msgid "Top banner"
+msgstr "Верхний баннер"
+
+msgid "Top hero"
+msgstr "Главный баннер"
+
 msgid "Top level"
 msgstr "В корне"
+
+msgid "Top rail"
+msgstr "Верхняя панель"
 
 msgid "Top stories"
 msgstr "Главные новости"
@@ -9115,11 +11350,20 @@ msgstr ""
 "Обучите NewsBlur показывать то, что вам интересно, и скрывать остальное. Вы управляете лентой, а не "
 "алгоритм."
 
+msgid "Train Timeless Reads"
+msgstr "Обучить «Вневременным статьям»"
+
 msgid "Train across folders or globally on Premium Archive"
 msgstr "Обучайте систему на материалах из папок или глобально с Premium Archive"
 
 msgid "Train and notification settings"
 msgstr "Настройки обучения и уведомлений"
+
+msgid "Train intelligence classifiers for the active site"
+msgstr "Обучить классификаторы интеллектуальной фильтрации для активного сайта"
+
+msgid "Train intelligence classifiers for this story"
+msgstr "Обучить классификаторы интеллектуальной фильтрации для этой статьи"
 
 msgid "Train intelligence: like or dislike authors, tags, titles, and feeds"
 msgstr "Обучайте алгоритм: ставьте отметки «нравится» и «не нравится» авторам, тегам, заголовкам и лентам"
@@ -9169,6 +11413,9 @@ msgstr "Транспорт"
 msgid "Travel"
 msgstr "Путешествия"
 
+msgid "Tree"
+msgstr "Дерево"
+
 msgid "Trending"
 msgstr "В тренде"
 
@@ -9186,6 +11433,9 @@ msgstr "Попробуйте другой поисковый запрос или
 
 msgid "Try again"
 msgstr "Попробовать снова"
+
+msgid "Try another key"
+msgstr "Попробуйте другую клавишу"
 
 msgid "Try describing something like"
 msgstr "Попробуйте описать, например:"
@@ -9224,11 +11474,22 @@ msgstr[2] "Пожалуйста, включите %(count)s сайтов"
 msgid "Turn on usage billing"
 msgstr "Включить оплату по факту использования"
 
+msgid "Turn on usage billing in Account > Usage credits to follow X accounts."
+msgstr ""
+"Включите оплату по факту использования в разделе «Аккаунт» > «Кредиты на оплату по факту использования», "
+"чтобы подписаться на аккаунты X."
+
 msgid "Turning any page into a feed"
 msgstr "Превращение любой страницы в ленту"
 
 msgid "Turning off..."
 msgstr "Отключение…"
+
+#, python-format
+msgid "Turning this off pauses X feed updates and charges any unbilled balance of at least %(minimum)s."
+msgstr ""
+"При отключении обновление лент X приостанавливается, а непогашенный остаток не менее %(minimum)s "
+"списывается."
 
 msgid ""
 "Two layers: title matching normalizes headlines for exact and fuzzy matches, and semantic matching uses "
@@ -9238,11 +11499,20 @@ msgstr ""
 "сопоставление использует Elasticsearch, чтобы находить одно и то же событие даже под совершенно разными "
 "заголовками."
 
+msgid "Two-line names"
+msgstr "Названия в две строки"
+
+msgid "Two-tone"
+msgstr "Двухцветный"
+
 msgid "Type a story title you see on the page"
 msgstr "Введите заголовок статьи, который видите на странице"
 
 msgid "Type keywords, phrases, or combinations"
 msgstr "Введите ключевые слова, фразы или их сочетания"
+
+msgid "Typographic"
+msgstr "Типографический"
 
 msgid "URL"
 msgstr "URL"
@@ -9269,6 +11539,9 @@ msgstr "URL:"
 
 msgid "Un-mute this site"
 msgstr "Включить этот сайт"
+
+msgid "Unassigned"
+msgstr "Не назначено"
 
 msgid "Unavailable"
 msgstr "Недоступно"
@@ -9310,14 +11583,15 @@ msgstr "Отписка..."
 msgid "Unhighlight"
 msgstr "Снять выделение"
 
-msgid "Unknown"
-msgstr "Неизвестно"
-
 msgid "Unknown Feed"
 msgstr "Неизвестная лента"
 
 msgid "Unknown error"
 msgstr "Неизвестная ошибка"
+
+#, python-format
+msgid "Unknown preset \"%(preset)s\"."
+msgstr "Неизвестный набор «%(preset)s»."
 
 msgid "Unknown question"
 msgstr "Неизвестный вопрос"
@@ -9343,8 +11617,14 @@ msgstr "Включено"
 msgid "Unread"
 msgstr "Непрочитанное"
 
+msgid "Unread Stories"
+msgstr "Непрочитанные статьи"
+
 msgid "Unread count"
 msgstr "Количество непрочитанных"
+
+msgid "Unread dot"
+msgstr "Точка непрочитанной статьи"
 
 msgid "Unread only"
 msgstr "Только непрочитанные"
@@ -9361,8 +11641,19 @@ msgstr "Непрочитанные статьи не устаревают — ч
 msgid "Unread+Focus:"
 msgstr "Непрочитанные + Фокус:"
 
+msgid ""
+"Unread, NetNewsWire, ReadKit and the other apps that sync with NewsBlur are listed on these tabs. The MCP "
+"Server and the CLI Tool are in Features & Tips, under the gear at the bottom of the sidebar."
+msgstr ""
+"На этих вкладках перечислены Unread, NetNewsWire, ReadKit и другие приложения, синхронизирующиеся с "
+"NewsBlur. Сервер MCP и инструмент командной строки находятся в разделе «Возможности и советы» — нажмите на "
+"шестерёнку внизу боковой панели."
+
 msgid "Unsave this story"
 msgstr "Убрать статью из сохранённых"
+
+msgid "Unsaved"
+msgstr "Не сохранено"
 
 msgid "Unshared"
 msgstr "Публикация отменена"
@@ -9401,6 +11692,9 @@ msgstr[2] ""
 msgid "Untitled"
 msgstr "Без названия"
 
+msgid "Up & down arrows"
+msgstr "Стрелки вверх и вниз"
+
 msgid "Up Next"
 msgstr "Далее"
 
@@ -9412,6 +11706,9 @@ msgstr "История обновлений"
 
 msgid "Update card on Stripe"
 msgstr "Обновить карту в Stripe"
+
+msgid "Update login"
+msgstr "Обновить данные для входа"
 
 msgid "Updated"
 msgstr "Обновлено"
@@ -9476,6 +11773,9 @@ msgstr "Перейти на платный тариф"
 msgid "Upgrade to %(value_1)s"
 msgstr "Перейти на %(value_1)s"
 
+msgid "Upgrade to Archive"
+msgstr "Перейти на Archive"
+
 msgid "Upgrade to Archive or Pro"
 msgstr "Перейдите на Archive или Pro"
 
@@ -9500,6 +11800,9 @@ msgstr "Перейдите на Premium Archive, чтобы проверить �
 
 msgid "Upgrade to Premium Pro"
 msgstr "Перейти на Premium Pro"
+
+msgid "Upgrade to Premium to customize shortcuts"
+msgstr "Перейдите на Premium, чтобы настроить сочетания клавиш"
 
 msgid "Upgrade to a Premium Archive account"
 msgstr "Перейдите на Premium Archive"
@@ -9541,17 +11844,24 @@ msgid "Usage billing charges"
 msgstr "Списания за использование"
 
 #, python-format
-msgid "Usage billing is on. Credits past your %(count)s cost 1¢ per 1,000: %(cost)s so far this month."
-msgid_plural "Usage billing is on. Credits past your %(count)s cost 1¢ per 1,000: %(cost)s so far this month."
+msgid "Usage billing is on. Credits are billed at %(cents)s¢ each."
+msgstr "Оплата по факту использования включена. Стоимость каждого кредита — %(cents)s¢."
+
+#, python-format
+msgid "Usage billing is on. Credits past your plan's %(included)s are billed at %(cents)s¢ each."
+msgid_plural "Usage billing is on. Credits past your plan's %(included)s are billed at %(cents)s¢ each."
 msgstr[0] ""
-"Оплата по использованию включена. За кредиты сверх лимита %(count)s взимается 1¢ за 1 000: за этот месяц "
-"начислено %(cost)s."
+"Оплата по факту использования включена. Кредиты сверх включённых в ваш тариф %(included)s оплачиваются по "
+"%(cents)s¢ за каждый."
 msgstr[1] ""
-"Оплата по использованию включена. За кредиты сверх лимита %(count)s взимается 1¢ за 1 000: за этот месяц "
-"начислено %(cost)s."
+"Оплата по факту использования включена. Кредиты сверх включённых в ваш тариф %(included)s оплачиваются по "
+"%(cents)s¢ за каждый."
 msgstr[2] ""
-"Оплата по использованию включена. Кредиты сверх %(count)s стоят 1¢ за 1 000: за этот месяц использовано "
-"%(cost)s."
+"Оплата по факту использования включена. Кредиты сверх включённых в ваш тариф %(included)s оплачиваются по "
+"%(cents)s¢ за каждый."
+
+msgid "Usage credits"
+msgstr "Кредиты за использование"
 
 #, python-format
 msgid "Use %(language)s"
@@ -9567,14 +11877,38 @@ msgstr "Использовать 12-часовой формат времени"
 msgid "Use 24-hour clock"
 msgstr "Использовать 24-часовой формат"
 
+msgid "Use as default"
+msgstr "Использовать по умолчанию"
+
+msgid "Use as default for Grid"
+msgstr "Использовать по умолчанию для сетки"
+
+msgid "Use as default for List"
+msgstr "Использовать по умолчанию для списка"
+
+msgid "Use as default for Magazine"
+msgstr "Использовать по умолчанию для журнала"
+
+msgid "Use as default for Split"
+msgstr "Использовать по умолчанию для разделения"
+
+msgid "Use as default for Stories"
+msgstr "Использовать по умолчанию для статей"
+
 msgid "Use only this voice"
 msgstr "Использовать только этот голос"
 
 msgid "Use prompt templates for inbox triage, topic research, and feed audits"
 msgstr "Используйте шаблоны запросов для сортировки входящих, изучения тем и проверки лент"
 
+msgid "Use the multi-pane desktop layout"
+msgstr ""
+
 msgid "Use the native browser context menu"
 msgstr "Использовать стандартное контекстное меню браузера"
+
+msgid "Use the stacked touch layout on narrow screens and portrait tablets"
+msgstr ""
 
 msgid "Use this URL template in browser extensions and feed readers to subscribe on NewsBlur."
 msgstr ""
@@ -9627,11 +11961,28 @@ msgid "Using default: stories will <b>never</b> be auto-marked as read"
 msgstr "По умолчанию статьи <b>никогда</b> не будут автоматически отмечаться как прочитанные"
 
 #, python-format
+msgid "Valid keymap: %(preset)s preset, %(count)s custom override(s)."
+msgstr "Допустимая раскладка клавиш: шаблон %(preset)s, пользовательских переопределений: %(count)s."
+
+msgid "Variant"
+msgstr "Вариант"
+
+#, python-format
 msgid "Variant %(number)s"
 msgstr "Вариант %(number)s"
 
-msgid "View keyboard shortcuts"
-msgstr "Посмотреть сочетания клавиш"
+msgid "Vertical divider"
+msgstr "Вертикальный разделитель"
+
+msgid "View"
+msgstr "Просмотр"
+
+msgid ""
+"View all keyboard shortcuts and configure spacebar scrolling. Upgrade to Premium to customize shortcuts, "
+"presets, and arrow scrolling."
+msgstr ""
+"Просмотрите все сочетания клавиш и настройте прокрутку пробелом. Перейдите на Premium, чтобы настраивать "
+"сочетания клавиш, наборы и прокрутку стрелками."
 
 msgid "View matching stories"
 msgstr "Показать подходящие статьи"
@@ -9642,8 +11993,25 @@ msgstr "Открыть на GitHub"
 msgid "View profile"
 msgstr "Посмотреть профиль"
 
+msgid "View publishing cadence and stats for the active feed"
+msgstr "Посмотреть график публикаций и статистику активной ленты"
+
 msgid "View settings"
 msgstr "Настройки просмотра"
+
+msgid "Viewing NewsBlur defaults · Press / to search"
+msgstr "Просмотр стандартных настроек NewsBlur · Нажмите / для поиска"
+
+msgid "Views & Layout"
+msgstr "Виды и макет"
+
+msgid "Vim"
+msgstr "Vim"
+
+msgid "Vim-inspired motions: hjkl, Ctrl+d/u scroll, gg/G top & bottom, dd mark read, yy yank link, gf jump to site."
+msgstr ""
+"Движения в стиле Vim: hjkl — прокрутка, Ctrl+d/u — прокрутка вниз/вверх, gg/G — начало/конец, dd — отметить"
+" прочитанным, yy — скопировать ссылку, gf — перейти к сайту."
 
 msgid "Visual"
 msgstr "Визуальный"
@@ -9732,6 +12100,9 @@ msgstr "Еженедельно"
 msgid "Weeknight vegetarian recipes with step-by-step photos"
 msgstr "Вегетарианские рецепты для будней с пошаговыми фотографиями"
 
+msgid "Weight"
+msgstr "Начертание"
+
 msgid "Welcome to NewsBlur"
 msgstr "Добро пожаловать в NewsBlur"
 
@@ -9740,6 +12111,9 @@ msgstr "Как работают «Нравится», «Не нравится» 
 
 msgid "What are the main arguments?"
 msgstr "Каковы основные аргументы?"
+
+msgid "What credits cost"
+msgstr "Стоимость кредитов"
 
 #, python-format
 msgid "What do you %(like)s and %(dislike)s about this site?"
@@ -9796,8 +12170,16 @@ msgstr ""
 msgid "When opening a site"
 msgstr "При открытии сайта"
 
-msgid "When reading a clustered story:"
-msgstr "При чтении сгруппированной статьи:"
+msgid "When reading a cluster"
+msgstr ""
+
+#, python-format
+msgid ""
+"When several of your sites publish the same story, it shows once with the other versions listed under it. "
+"Story clustering in the %(menu)s menu above your stories changes that."
+msgstr ""
+"Если несколько ваших сайтов публикуют одну и ту же статью, она отображается один раз, а остальные версии "
+"перечислены под ней. Группировка статей в меню %(menu)s над статьями меняет это поведение."
 
 msgid "When story content changes"
 msgstr "При изменении содержимого статьи"
@@ -9827,6 +12209,18 @@ msgstr "Почему следующее обновление происходи�
 msgid "Why so infrequently?"
 msgstr "Почему так редко?"
 
+msgid "Wide"
+msgstr "Широкий"
+
+msgid "Wide photo"
+msgstr "Широкая фотография"
+
+msgid "Wide split"
+msgstr "Широкое разделение"
+
+msgid "Widely Read / Trending"
+msgstr "Популярные статьи / в тренде"
+
 msgid "Widely Read Stories"
 msgstr "Популярные статьи"
 
@@ -9848,6 +12242,18 @@ msgstr "Заголовок окна"
 msgid "Windows &amp; Linux"
 msgstr "Windows &amp; Linux"
 
+msgid "Wire"
+msgstr "Провод"
+
+msgid "With favicons"
+msgstr "С фавиконами"
+
+msgid "With icons"
+msgstr "С иконками"
+
+msgid "With seam pill"
+msgstr "С разделительной полосой"
+
 msgid "With the keyboard"
 msgstr "С помощью клавиатуры"
 
@@ -9860,8 +12266,38 @@ msgstr "Работает на любом сайте"
 msgid "Works with social media profiles, job boards, product pages, and more"
 msgstr "Работает с профилями в соцсетях, досками вакансий, страницами продуктов и многим другим"
 
+msgid "Writing & Literature"
+msgstr "Письмо и литература"
+
 msgid "Writing style"
 msgstr "Стиль письма"
+
+msgid "X feeds"
+msgstr "Ленты X"
+
+msgid ""
+"X feeds need usage billing on any plan. Checking an account that has nothing new is free, and replies and "
+"retweets are left out."
+msgstr ""
+"Для лент X на любом тарифе нужна оплата по факту использования. Проверка аккаунта, в котором нет новых "
+"публикаций, бесплатна; ответы и репосты не учитываются."
+
+#, python-format
+msgid ""
+"X feeds use usage credits: %(post)s¢ a post, %(media)s¢ with photos or video, and %(quoted)s¢ more for a "
+"quoted post. Checks that find nothing new are free."
+msgstr ""
+"Ленты X используют кредиты на использование: %(post)s¢ за публикацию, %(media)s¢ за публикацию с фото или "
+"видео и ещё %(quoted)s¢ за публикацию с цитатой. Проверки, не обнаружившие новых публикаций, бесплатны."
+
+msgid "X feeds work on any plan, including Free, once usage billing is turned on."
+msgstr "Ленты X доступны на любом плане, включая Free, если включена оплата по факту использования."
+
+msgid "X post"
+msgstr "Публикация X"
+
+msgid "X post with photos or video"
+msgstr "Публикация X с фотографиями или видео"
 
 msgid "XPath patterns identify story blocks, headlines, links, and images."
 msgstr "Шаблоны XPath находят блоки статей, заголовки, ссылки и изображения."
@@ -10067,10 +12503,6 @@ msgid "You must be logged in to send a story over email."
 msgstr "Чтобы отправить статью по электронной почте, необходимо войти в систему."
 
 #, python-format
-msgid "You must have a %(link_start)spremium account%(link_end)s to change keyboard shortcuts."
-msgstr "Для изменения сочетаний клавиш нужна %(link_start)sпремиум-подписка%(link_end)s."
-
-#, python-format
 msgid "You must have a %(link_start)spremium account%(link_end)s to change privacy."
 msgstr "Для изменения настроек конфиденциальности нужна %(link_start)sпремиум-подписка%(link_end)s."
 
@@ -10080,8 +12512,16 @@ msgstr "Чтобы ответить на комментарий, нужно во
 msgid "You need to be logged in to share a story."
 msgstr "Чтобы поделиться статьёй, нужно войти в систему."
 
-msgid "You only pay for credits past your plan's."
-msgstr "Вы платите только за кредиты сверх лимита вашего тарифа."
+msgid "You only pay for credits past the ones that come with your plan."
+msgstr "Вы платите только за кредиты сверх включённых в ваш план."
+
+#, python-format
+msgid ""
+"You reached your %(limit)s monthly limit. Natural language classifiers and X feeds are paused until "
+"%(date)s."
+msgstr ""
+"Вы достигли месячного лимита в %(limit)s. Классификаторы естественного языка и ленты X приостановлены до "
+"%(date)s."
 
 #, python-format
 msgid "You subscribe to %(count)s new site"
@@ -10171,13 +12611,6 @@ msgstr ""
 "Вы достигли лимита сайтов (%(value_1)s). Отключите некоторые сайты или перейдите на другой тариф, чтобы "
 "добавить больше."
 
-#, python-format
-msgid "You've used %(used)s of your %(included)s credit this month."
-msgid_plural "You've used %(used)s of your %(included)s credits this month."
-msgstr[0] "В этом месяце вы использовали %(used)s из %(included)s кредита."
-msgstr[1] "В этом месяце вы использовали %(used)s из %(included)s кредитов."
-msgstr[2] "В этом месяце вы использовали %(used)s из %(included)s кредитов."
-
 msgid "You:"
 msgstr "Вы:"
 
@@ -10220,6 +12653,14 @@ msgid "Your archived stories remain accessible, but new stories follow the stand
 msgstr ""
 "Заархивированные статьи останутся доступными, но для новых статей будет действовать стандартный срок "
 "хранения."
+
+#, python-format
+msgid ""
+"Your card is charged when the total reaches %(immediate)s, or at the end of a month that reaches "
+"%(minimum)s. Smaller amounts wait."
+msgstr ""
+"Списание с карты происходит, когда сумма достигает %(immediate)s или в конце месяца, если к тому моменту "
+"она достигла %(minimum)s. Меньшие суммы остаются к оплате."
 
 msgctxt "a mark on a site the reader sent to a folder of their own choosing instead of the one the AI proposed"
 msgid "Your choice"
@@ -10270,18 +12711,15 @@ msgstr "Не удалось сохранить ваш последний выб�
 msgid "Your locked folders couldn't be saved. Please try again."
 msgstr "Не удалось сохранить заблокированные папки. Попробуйте ещё раз."
 
+msgid "Your mailboxes"
+msgstr ""
+
 msgid "Your name"
 msgstr "Ваше имя"
 
 #, python-format
 msgid "Your natural language classifiers are paused until %(date)s."
 msgstr "Классификаторы естественного языка приостановлены до %(date)s."
-
-#, python-format
-msgid "Your natural language classifiers reached your %(limit)s monthly limit and are paused until %(date)s."
-msgstr ""
-"Классификаторы естественного языка достигли вашего месячного лимита в %(limit)s и приостановлены до "
-"%(date)s."
 
 msgid "Your plan has no room for more sites, so these won't be added."
 msgstr "В вашем тарифе нет места для новых сайтов, поэтому эти сайты не будут добавлены."
@@ -10292,6 +12730,9 @@ msgid_plural "Your plan has room for %(count)s more sites."
 msgstr[0] "В вашем тарифе есть место ещё для %(count)s сайта."
 msgstr[1] "В вашем тарифе есть место ещё для %(count)s сайтов."
 msgstr[2] "В вашем тарифе есть место ещё для %(count)s сайтов."
+
+msgid "Your plan's credits are used first."
+msgstr "Сначала используются кредиты, включённые в ваш тариф."
 
 msgid "Your premium account is paid until:"
 msgstr "Ваш премиум-аккаунт оплачен до:"
@@ -10320,11 +12761,18 @@ msgstr "папка"
 msgid "a site you no longer follow"
 msgstr "сайт, на который вы больше не подписаны"
 
+#, python-format
+msgid "and %(more)s more"
+msgstr "и ещё %(more)s"
+
 msgid "and auto-follow them"
 msgstr "и подписываться на них автоматически"
 
 msgid "approved"
 msgstr "одобрено"
+
+msgid "archive"
+msgstr ""
 
 msgid "artificial intelligence"
 msgstr "искусственный интеллект"
@@ -10362,6 +12810,9 @@ msgstr "центральный банкинг"
 msgid "climate change"
 msgstr "изменение климата"
 
+msgid "configured by the server admin"
+msgstr ""
+
 msgid "connect"
 msgstr "подключить"
 
@@ -10397,6 +12848,9 @@ msgstr "например, %(example)s"
 #, python-format
 msgid "e.g., %(first)s or %(second)s"
 msgstr "например, %(first)s или %(second)s"
+
+msgid "e.g., The post * appeared first on *"
+msgstr "например, «Запись * впервые появилась на *»"
 
 msgid "edit"
 msgstr "изменить"
@@ -10462,6 +12916,17 @@ msgstr "только что"
 msgid "labor unions"
 msgstr "профсоюзы"
 
+#, python-format
+msgid "last checked %(time)s"
+msgstr ""
+
+#, python-format
+msgid "last checked %(time)s, %(count)s new"
+msgstr ""
+
+msgid "less than 1"
+msgstr "меньше 1"
+
 msgid "like"
 msgstr "нравится"
 
@@ -10478,6 +12943,9 @@ msgstr "машинное обучение"
 msgid "microplastics"
 msgstr "микропластик"
 
+msgid "never checked"
+msgstr ""
+
 msgid "nuclear fusion"
 msgstr "термоядерный синтез"
 
@@ -10486,6 +12954,9 @@ msgstr "с открытым исходным кодом"
 
 msgid "optional, appears above the story"
 msgstr "необязательно, отображается над статьёй"
+
+msgid "options"
+msgstr "параметры"
 
 #, python-format
 msgid "or subscribe with %(paypal_button)s"
@@ -10530,11 +13001,17 @@ msgstr "разделяйте несколько адресов запятыми"
 msgid "show hidden stories"
 msgstr "показывать скрытые статьи"
 
+msgid "site"
+msgstr "сайт"
+
 msgid "site-wide"
 msgstr "общие настройки"
 
 msgid "site-wide preference"
 msgstr "общая настройка"
+
+msgid "sites"
+msgstr "сайты"
 
 msgid "soil health"
 msgstr "здоровье почвы"
@@ -10545,11 +13022,26 @@ msgstr "исследование космоса"
 msgid "streaming wars"
 msgstr "войны стриминговых сервисов"
 
+msgid "sub"
+msgid_plural "subs"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgid "subscribed"
 msgstr "подписка оформлена"
 
 msgid "supply chain"
 msgstr "цепочка поставок"
+
+msgid "system default"
+msgstr ""
+
+msgid "then"
+msgstr "затем"
+
+msgid "this feed"
+msgstr "эта лента"
 
 msgid "this list"
 msgstr "этот список"
@@ -10598,6 +13090,13 @@ msgstr[2] "✓ %(count)s из %(total)s изображений соответс�
 
 msgid "✓ Found in story"
 msgstr "✓ Найдено в статье"
+
+#, python-format
+msgid "✓ Hides %(count)s passage in this story"
+msgid_plural "✓ Hides %(count)s passages in this story"
+msgstr[0] "✓ Скрывает %(count)s фрагмент в этой статье"
+msgstr[1] "✓ Скрывает %(count)s фрагмента в этой статье"
+msgstr[2] "✓ Скрывает %(count)s фрагментов в этой статье"
 
 msgid "✓ Image matches this classifier"
 msgstr "✓ Изображение соответствует этому классификатору"

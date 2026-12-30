@@ -76,6 +76,263 @@ final class Test_DiscoverStoryPreview: XCTestCase {
         XCTAssertEqual(popular.stories.first?.excerpt, "Actual article text.")
         XCTAssertEqual(trending.stories.first?.excerpt, "Actual article text.")
     }
+
+    func test_storyParsesTagsAndTimestampFromNumberStringOrDate() throws {
+        let numeric = try XCTUnwrap(DiscoverStory(dict: [
+            "story_hash": "42:num",
+            "story_timestamp": 1_750_000_123,
+            "story_tags": ["  Swift ", "", "   ", 99, "iOS"],
+        ]))
+        XCTAssertEqual(numeric.timestamp, 1_750_000_123)
+        XCTAssertEqual(numeric.tags, ["Swift", "iOS"])
+
+        let stringStamp = try XCTUnwrap(DiscoverStory(dict: [
+            "story_hash": "42:str",
+            "story_timestamp": " 1750000456 ",
+        ]))
+        XCTAssertEqual(stringStamp.timestamp, 1_750_000_456)
+
+        let fromDate = try XCTUnwrap(DiscoverStory(dict: [
+            "story_hash": "42:date",
+            "story_date": "2026-01-15 12:30:00",
+        ]))
+        XCTAssertEqual(fromDate.timestamp, 1_768_480_200)
+
+        let undated = try XCTUnwrap(DiscoverStory(dict: ["story_hash": "42:none"]))
+        XCTAssertEqual(undated.timestamp, 0)
+        XCTAssertEqual(undated.tags, [])
+    }
+
+    func test_feedColorBarParsingFallsBackWithoutTurningInvalidHexBlack() {
+        let colorOnly = StoryTitleRowConfiguration.feedColors(from: ["favicon_color": "#2E7D32"])
+        XCTAssertEqual(colorOnly.bar, WindowLightSheetPalette.uiColor(hex: 0x2E7D32))
+        XCTAssertEqual(colorOnly.topBorder, WindowLightSheetPalette.uiColor(hex: 0x2E7D32))
+
+        let both = StoryTitleRowConfiguration.feedColors(from: [
+            "favicon_fade": "AABBCC",
+            "favicon_color": "#112233",
+        ])
+        XCTAssertEqual(both.bar, WindowLightSheetPalette.uiColor(hex: 0xAABBCC))
+        XCTAssertEqual(both.topBorder, WindowLightSheetPalette.uiColor(hex: 0x112233))
+
+        let invalid = StoryTitleRowConfiguration.feedColors(from: [
+            "favicon_fade": "",
+            "favicon_color": "not-hex",
+        ])
+        XCTAssertEqual(invalid.bar, WindowLightSheetPalette.uiColor(hex: 0x707070))
+        XCTAssertEqual(invalid.topBorder, WindowLightSheetPalette.uiColor(hex: 0x505050))
+    }
+
+    @MainActor
+    func test_imageURLNormalizationUpgradesProtocolRelativeAndRejectsInvalidSchemes() {
+        XCTAssertEqual(
+            DiscoverStoryImageCache.normalizedImageURL(from: " //cdn.example.com/pic.jpg ")?.absoluteString,
+            "https://cdn.example.com/pic.jpg"
+        )
+        XCTAssertEqual(
+            DiscoverStoryImageCache.normalizedImageURL(from: "http://example.com/a.png")?.absoluteString,
+            "http://example.com/a.png"
+        )
+        XCTAssertNil(DiscoverStoryImageCache.normalizedImageURL(from: ""))
+        XCTAssertNil(DiscoverStoryImageCache.normalizedImageURL(from: "javascript:alert(1)"))
+        XCTAssertNil(DiscoverStoryImageCache.normalizedImageURL(from: "data:image/png;base64,abc"))
+        XCTAssertNil(DiscoverStoryImageCache.normalizedImageURL(from: "https://"))
+    }
+
+    @MainActor
+    func test_replacingARenderedStoryRowReleasesItsCell() {
+        weak var discardedCell: FeedDetailTableCell?
+        autoreleasepool {
+            let host = DiscoverStoryRowHostView(frame: CGRect(x: 0, y: 0, width: 340, height: 96))
+            host.cell.storyTitle = "A slower start with fruit and granola"
+            host.layoutIfNeeded()
+            _ = UIGraphicsImageRenderer(bounds: host.bounds).image { context in
+                host.layer.render(in: context.cgContext)
+            }
+            discardedCell = host.cell
+        }
+        XCTAssertNil(discardedCell)
+    }
+
+    @MainActor
+    func test_embeddedRowConfigurationMeasuresAllLayoutsAndRendersDirectImageAndSurface() throws {
+        let defaults = UserDefaults.standard
+        let keys = ["st_row", "story_list_preview_text_size", "story_list_preview_images_size", "st_time", "st_dot", "st_bar"]
+        let saved = Dictionary(uniqueKeysWithValues: keys.map { ($0, defaults.object(forKey: $0)) })
+        defer {
+            for (key, value) in saved {
+                if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
+            }
+        }
+
+        defaults.set("medium", forKey: "story_list_preview_text_size")
+        defaults.set("large_right", forKey: "story_list_preview_images_size")
+        defaults.set("on", forKey: "st_time")
+        defaults.set("on", forKey: "st_dot")
+        defaults.set("inset", forKey: "st_bar")
+
+        let cache = StoryTextLayoutCache()
+        func makeConfig(
+            excerpt: String = "Preview text describing the article in detail.",
+            timestamp: Int = 1_750_000_123,
+            tags: [String] = ["Design"],
+            textSizeOverride: FeedDetailTextSize? = nil,
+            expectsImage: Bool = true,
+            image: UIImage? = nil,
+            isLast: Bool = false
+        ) -> StoryTitleRowConfiguration {
+            StoryTitleRowConfiguration(
+                storyID: "42:story",
+                title: "A realistic headline inside a Discover feed card",
+                excerpt: excerpt,
+                authors: "\"Jane Reporter\"",
+                timestamp: timestamp,
+                tags: tags,
+                siteTitle: "Example Journal",
+                rawFeedDict: ["feed_title": "Example Journal", "favicon_color": "#336699"],
+                storyIndex: 1,
+                textSizeOverride: textSizeOverride,
+                expectsImage: expectsImage,
+                storyImage: image,
+                siteFavicon: nil,
+                isSelected: false,
+                isLast: isLast,
+                minHeight: textSizeOverride == .titleOnly ? 36 : 44,
+                appearanceRevision: 1,
+                layoutCache: cache
+            )
+        }
+
+        for option in ReaderAppearance.rowLayouts {
+            defaults.set(option.value, forKey: "st_row")
+            let height = makeConfig().measuredHeight(forWidth: 340)
+            XCTAssertTrue(height.isFinite && height >= 44, "Layout \(option.value) produced invalid height \(height)")
+        }
+
+        // Banner/timeline/front must drop image height when download fails (expectsImage = false).
+        for layout in ["banner", "timeline", "front"] {
+            defaults.set(layout, forKey: "st_row")
+            let withImage = makeConfig(expectsImage: true).measuredHeight(forWidth: 340)
+            let withoutImage = makeConfig(expectsImage: false).measuredHeight(forWidth: 340)
+            XCTAssertGreaterThan(withImage, withoutImage, "Layout \(layout) should shrink when expectsImage becomes false")
+        }
+
+        // Section layout adds kicker height when story tags are present in single-feed mode.
+        defaults.set("section", forKey: "st_row")
+        XCTAssertGreaterThan(
+            makeConfig(tags: ["Engineering"], expectsImage: false).measuredHeight(forWidth: 340),
+            makeConfig(tags: [], expectsImage: false).measuredHeight(forWidth: 340)
+        )
+
+        // Single-feed invariants: isRiverOrSocial = false, empty preview -> nil, no storyHash when !expectsImage.
+        defaults.set("standard", forKey: "st_row")
+        let host = DiscoverStoryRowHostView(frame: CGRect(x: 0, y: 0, width: 340, height: 96))
+        XCTAssertFalse(host.isUserInteractionEnabled)
+        XCTAssertFalse(host.cell.shouldDrag)
+        let headlineConfig = makeConfig(excerpt: "", timestamp: 0, tags: [], textSizeOverride: .titleOnly, expectsImage: false, isLast: true)
+        headlineConfig.apply(to: host.cell)
+        XCTAssertFalse(host.cell.isRiverOrSocial)
+        XCTAssertNil(host.cell.storyContent)
+        XCTAssertNil(host.cell.storyHash)
+        XCTAssertEqual(host.cell.storyDate, "")
+        XCTAssertEqual(host.cell.storyAuthor, "Jane Reporter")
+        XCTAssertTrue(host.cell.hidesRowSeparator)
+
+        // Direct cell.storyImage and custom rowBackgroundColor render without touching appDelegate cache.
+        let redSwatch = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { ctx in
+            UIColor(red: 0.9, green: 0.1, blue: 0.1, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 40, height: 40))
+        }
+        let imageConfig = makeConfig(expectsImage: true, image: redSwatch, isLast: true)
+        let renderSize = CGSize(width: 340, height: imageConfig.measuredHeight(forWidth: 340))
+        host.frame = CGRect(origin: .zero, size: renderSize)
+        imageConfig.apply(to: host.cell)
+        host.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let rendered = UIGraphicsImageRenderer(size: renderSize, format: format).image { ctx in
+            host.layer.render(in: ctx.cgContext)
+        }
+        let cg = try XCTUnwrap(rendered.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let bitmap = try XCTUnwrap(CGContext(
+            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        // Sample inside the trailing large_right thumbnail region (80pt wide, flush to trailing edge).
+        bitmap.draw(cg, in: CGRect(x: -(renderSize.width - 20), y: -(renderSize.height / 2), width: renderSize.width, height: renderSize.height))
+        XCTAssertGreaterThan(pixel[0], 180, "Expected red direct storyImage pixel in trailing thumbnail, got \(pixel)")
+        XCTAssertLessThan(pixel[1], 80)
+
+        // hidesRowSeparator suppresses Terminal's dashed bottom rule on the last card row.
+        defaults.set("terminal", forKey: "st_row")
+        func bottomRuleInk(isLast: Bool) throws -> Int {
+            let configuration = makeConfig(expectsImage: false, isLast: isLast)
+            let termHeight = configuration.measuredHeight(forWidth: 340)
+            let cell = FeedDetailTableCell(style: .default, reuseIdentifier: "TerminalRow")
+            cell.frame = CGRect(x: 0, y: 0, width: 340, height: termHeight)
+            let surface = UIColor.white
+            configuration.apply(to: cell)
+            cell.rowBackgroundColor = surface
+            cell.layoutIfNeeded()
+            let img = UIGraphicsImageRenderer(size: cell.bounds.size, format: format).image { ctx in
+                surface.setFill()
+                ctx.fill(cell.bounds)
+                cell.layer.render(in: ctx.cgContext)
+            }
+            let imageCG = try XCTUnwrap(img.cgImage)
+            var bytes = [UInt8](repeating: 0, count: 340 * 4)
+            let rowCtx = try XCTUnwrap(CGContext(
+                data: &bytes, width: 340, height: 1, bitsPerComponent: 8, bytesPerRow: 340 * 4,
+                space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            rowCtx.draw(imageCG, in: CGRect(x: 0, y: 0, width: 340, height: termHeight))
+            return (0..<340).filter { i in
+                let offset = i * 4
+                return bytes[offset] < 245 || bytes[offset + 1] < 245 || bytes[offset + 2] < 245
+            }.count
+        }
+        XCTAssertGreaterThan(try bottomRuleInk(isLast: false), 50, "Non-last Terminal row should draw dashed bottom rule")
+        XCTAssertEqual(try bottomRuleInk(isLast: true), 0, "Last Terminal row inside a card must hide its bottom rule")
+    }
+
+    @MainActor
+    func test_hostedDiscoverStoryTitleRowKeepsNonZeroHeightInsideButton() throws {
+        let feed = DiscoverPopularFeed(
+            feedId: "99",
+            feedDict: [
+                "feed_title": "Axios",
+                "feed_address": "https://api.axios.com/feed/",
+                "feed_link": "https://www.axios.com/",
+                "favicon_color": "3B6FB8",
+            ]
+        )
+        let story = try XCTUnwrap(DiscoverStory(dict: [
+            "story_hash": "99:abc",
+            "story_title": "Headline spanning inside a card button",
+            "story_content": "Preview sentence rendered by FeedDetailTableCell.",
+            "story_authors": "Jane Reporter",
+            "story_timestamp": 1_765_000_000,
+        ]))
+        let hosted = UIHostingController(
+            rootView: VStack(alignment: .leading, spacing: 0) {
+                Button(action: {}) {
+                    DiscoverStoryTitleRowView(
+                        feed: feed,
+                        story: story,
+                        index: 1,
+                        isSelected: false,
+                        isLast: true,
+                        appearanceRevision: 0
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        )
+        let fitted = hosted.sizeThatFits(in: CGSize(width: 358, height: UIView.layoutFittingExpandedSize.height))
+        XCTAssertGreaterThanOrEqual(fitted.height, 44, "Embedded FeedDetailTableCell row must not collapse to 0pt inside Button")
+    }
 }
 
 @MainActor
@@ -722,6 +979,7 @@ final class AddSiteViewModelTests: XCTestCase {
     private final class MockAppEnvironment: AddSiteViewModelAppEnvironment {
         var url: String?
         var dictFoldersArray: Any?
+        var allowsFeedLogin = true
 
         init(url: String?, folders: [String]) {
             self.url = url
@@ -808,6 +1066,108 @@ final class AddSiteViewModelTests: XCTestCase {
 
         await waitUntil { viewModel.addedSuccess && !viewModel.isAdding }
         XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func test_challengeRetriesSameURLWithBlankPasswordAndEscapedEmail() async throws {
+        let model = AddSiteViewModel(appEnvironment: MockAppEnvironment(url: "https://reader.example", folders: []),
+                                     session: makeSession())
+        let address = "https://publisher.example/feed?format=atom&tag=a+b"
+        model.searchText = address
+        model.selectedFolder = "A&B"
+        MockURLProtocol.requestHandler = { request in
+            let url = try XCTUnwrap(request.url)
+            XCTAssertEqual(url.absoluteString, "https://reader.example/reader/add_url")
+            let body = try XCTUnwrap(Self.requestBody(for: request))
+            let fields = Self.formFields(from: body)
+            XCTAssertEqual(fields["url"], address)
+            XCTAssertEqual(fields["folder"], "A&B")
+            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            if fields["feed_auth_type"] == nil {
+                return (response, Data(#"{"code":-1,"requires_feed_auth":true,"feed_auth_allowed":true}"#.utf8))
+            }
+            XCTAssertFalse(body.contains(0x2B)) // AddSiteViewModelTests.swift: form decoders treat a raw + as a space.
+            XCTAssertEqual(fields["feed_auth_username"], "reader+books@example.com")
+            XCTAssertEqual(fields["feed_auth_secret"], "")
+            return (response, Data(#"{"code":1,"feed":{"id":42,"is_authenticated_feed":true}}"#.utf8))
+        }
+        model.addSite()
+        await waitUntil { !model.isAdding }
+        XCTAssertNotNil(model.loginTarget)
+        XCTAssertFalse(model.addedSuccess)
+        model.addSite(login: FeedLogin(username: "reader+books@example.com"))
+        await waitUntil { !model.isAdding }
+        XCTAssertTrue(model.addedSuccess)
+    }
+
+    func test_updatePrivateLoginOmitsAddressAndRejectsIncompleteResponse() async throws {
+        let model = AddSiteViewModel(appEnvironment: MockAppEnvironment(url: "https://reader.example", folders: []),
+                                     session: makeSession())
+        model.loginTarget = try XCTUnwrap(FeedLoginTarget(feed: [
+            "id": 42, "feed_address": "privatefeed:opaque", "feed_link": "https://publisher.example",
+            "is_authenticated_feed": true
+        ]))
+        MockURLProtocol.requestHandler = { request in
+            let fields = Self.formFields(from: try XCTUnwrap(Self.requestBody(for: request)))
+            XCTAssertEqual(fields["feed_auth_feed_id"], "42")
+            XCTAssertEqual(fields["url"], "")
+            XCTAssertEqual(fields["feed_auth_header"], "X-Key")
+            XCTAssertEqual(fields["feed_auth_secret"], "a+b&c=d%")
+            XCTAssertNil(fields["feed_auth_username"])
+            let url = try XCTUnwrap(request.url)
+            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (response, Data(#"{"code":1}"#.utf8))
+        }
+        model.addSite(login: FeedLogin(method: .header, header: "X-Key", secret: "a+b&c=d%"))
+        await waitUntil { !model.isAdding }
+        XCTAssertFalse(model.addedSuccess)
+        XCTAssertNotNil(model.errorMessage)
+    }
+
+    func test_feedLoginRefusesCredentialsInURLAndInsecureDestinations() throws {
+        let environment = MockAppEnvironment(url: "https://reader.example", folders: [])
+        let model = AddSiteViewModel(appEnvironment: environment, session: makeSession())
+        model.searchText = "https://reader:password@example.org/feed?link=https://example.com/"
+        model.addSite()
+        XCTAssertFalse(model.isAdding)
+        XCTAssertNotNil(model.errorMessage)
+        XCTAssertNil(FeedLoginTarget(address: "http://publisher.example/feed"))
+        XCTAssertNil(FeedLoginTarget(address: "https://publisher.example/feed#fragment"))
+        let target = try XCTUnwrap(FeedLoginTarget(address: "https://publisher.example/feed"))
+        environment.url = "http://reader.example"
+        let insecure = AddSiteViewModel(appEnvironment: environment, session: makeSession())
+        insecure.loginTarget = target
+        insecure.addSite(login: FeedLogin(method: .bearer, secret: "token"))
+        XCTAssertFalse(insecure.isAdding)
+        XCTAssertNotNil(insecure.errorMessage)
+    }
+
+    func test_convertingSubscriptionUsesOriginalAddressAndReturnsNewID() async throws {
+        let environment = MockAppEnvironment(url: "https://reader.example", folders: [])
+        let model = AddSiteViewModel(appEnvironment: environment, session: makeSession())
+        let address = "https://publisher.example/feed?q=one&sort=two"
+        model.loginTarget = try XCTUnwrap(FeedLoginTarget(feed: ["id": "42", "feed_address": address]))
+        model.searchText = "https://other.example/"
+        let login = FeedLogin(method: .cookie, secret: "sid=123; token=ABC+")
+        environment.allowsFeedLogin = false
+        model.addSite(login: login)
+        XCTAssertFalse(model.isAdding)
+        XCTAssertNotNil(model.errorMessage)
+
+        environment.allowsFeedLogin = true
+        MockURLProtocol.requestHandler = { request in
+            let fields = Self.formFields(from: try XCTUnwrap(Self.requestBody(for: request)))
+            XCTAssertEqual(fields["feed_auth_feed_id"], "42")
+            XCTAssertEqual(fields["url"], address)
+            XCTAssertEqual(fields["feed_auth_secret"], "sid=123; token=ABC+")
+            XCTAssertFalse(request.value(forHTTPHeaderField: "Cookie")?.contains("sid=123") == true)
+            let url = try XCTUnwrap(request.url)
+            let response = try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+            return (response, Data(#"{"code":1,"new_feed_id":84}"#.utf8))
+        }
+        model.addSite(login: login)
+        await waitUntil { !model.isAdding }
+        XCTAssertTrue(model.addedSuccess)
+        XCTAssertEqual(model.updatedFeedID, 84)
     }
 
     func test_addSiteSurfacesServerErrors() async {

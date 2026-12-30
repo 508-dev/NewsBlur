@@ -358,7 +358,14 @@ NEWSBLUR.utils = {
             // this view transition. A newer fade ends the one before it early, so only the newest
             // fade takes the class off again.
             html.add('NB-theme-fading');
+            var width = window.innerWidth, height = window.innerHeight;
             var fade = document.startViewTransition(apply);
+            // reader_utils.js: resizing between snapshots can reject ready even
+            // though the theme change succeeds and finished still resolves.
+            fade.ready.catch(function (error) {
+                var resized = width != window.innerWidth || height != window.innerHeight;
+                if (!resized || !error || error.name != 'InvalidStateError') throw error;
+            });
             var done = function () {
                 if (self.theme_fade !== fade) return;
                 self.theme_fade = null;
@@ -559,6 +566,14 @@ NEWSBLUR.utils = {
             if (selected_folder_title == "trending:good_reads") {
                 $option.attr('selected', true);
             }
+
+            if (NEWSBLUR.Globals.is_staff || selected_folder_title == "trending:timeless_reads") {
+                var $option = $.make('option', { value: 'trending:timeless_reads' }, gettext("Timeless Reads"));
+                $options.append($option);
+                if (selected_folder_title == "trending:timeless_reads") {
+                    $option.attr('selected', true);
+                }
+            }
         }
 
         // Only show Top Level if not filtering, or if it contains filtered feeds
@@ -613,7 +628,7 @@ NEWSBLUR.utils = {
     },
 
     is_url_iframe_buster: function (url) {
-        // Also change in utils/page_importer.py.
+        // Also change in apps/rss_feeds/page_importer.py.
         var BROKEN_URLS = [
             'nytimes.com',
             'github.com',
@@ -626,9 +641,18 @@ NEWSBLUR.utils = {
             'gamespot.com',
             'royalroad.com'
         ];
-        return _.any(BROKEN_URLS, function (broken_url) {
+        if (_.any(BROKEN_URLS, function (broken_url) {
             return _.string.contains(url, broken_url);
-        });
+        })) return true;
+
+        if (!url) return false;
+        if (url.indexOf('://') === -1) url = 'https://' + url.replace(/^\/\//, '');
+        try {
+            var host = new URL(url).hostname.replace(/\.$/, '');
+            return host === 'teltarif.de' || host.endsWith('.teltarif.de');
+        } catch (e) {
+            return false;
+        }
     },
 
     calculate_update_interval: function (update_interval_minutes) {

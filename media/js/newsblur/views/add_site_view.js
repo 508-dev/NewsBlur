@@ -20,6 +20,7 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
         "click .NB-add-site-podcasts-tab .NB-add-site-search-clear": "clear_podcast_search",
         "click .NB-add-site-try-btn": "try_feed",
         "click .NB-add-site-subscribe-btn": "subscribe_to_feed",
+        "click .NB-add-open-usage-credits": "open_usage_credits",
         "click .NB-add-site-open-btn": "open_subscribed_feed",
         "click .NB-add-site-stats-btn": "open_feed_stats",
         "click .NB-add-site-webfeed-folder-add-icon": "toggle_webfeed_folder_input",
@@ -779,6 +780,16 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
                     $results.append(this.make_loading_indicator());
                 }
                 $content = $results;
+            }
+
+            // add_site_view.js: when the user pastes a URL that has no exact match in
+            // search results (such as a Reddit search URL), keep a direct Subscribe card
+            // at the top instead of burying it behind fallback hits.
+            if (this.is_url(this.search_query) && !this.has_exact_url_match(sorted_results, this.search_query)) {
+                $content = $.make('div', [
+                    this.render_url_subscribe_card(this.search_query),
+                    $content
+                ]);
             }
         }
 
@@ -4493,6 +4504,22 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
                /\.(com|org|net|io|co|me|tv|blog|news|rss|xml|feed)(\/.*)?\s*$/i.test(str);
     },
 
+    has_exact_url_match: function (results, url) {
+        var normalize = function (value) {
+            return (value || '').trim().toLowerCase()
+                .replace(/^https?:\/\//, '')
+                .replace(/^www\./, '')
+                .replace(/\/+$/, '')
+                .replace(/\/?(?:index)?\.(?:rss|xml)$/, '')
+                .replace(/\/+$/, '');
+        };
+        var target = normalize(url);
+        if (!target) return false;
+        return _.some(results, function (feed) {
+            return normalize(feed.feed_address) === target || normalize(feed.feed_link) === target;
+        });
+    },
+
     render_url_subscribe_card: function (url) {
         var normalized_url = url;
         if (!/^https?:\/\//i.test(url)) {
@@ -4503,23 +4530,27 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
 
         return $.make('div', { className: 'NB-add-site-url-subscribe' }, [
             $.make('div', { className: 'NB-add-site-url-card NB-add-site-card' }, [
-                $.make('div', { className: 'NB-add-site-card-header' }, [
-                    $.make('div', { className: 'NB-add-site-card-icon NB-add-site-url-icon' }, [
-                        $.make('img', { src: '/media/img/icons/nouns/add.svg' })
+                $.make('div', { className: 'NB-add-site-card-top' }, [
+                    $.make('div', { className: 'NB-add-site-card-header' }, [
+                        $.make('div', { className: 'NB-add-site-card-icon NB-add-site-url-icon' }, [
+                            $.make('img', { src: '/media/img/icons/nouns/add.svg' })
+                        ]),
+                        $.make('div', { className: 'NB-add-site-card-info' }, [
+                            $.make('div', { className: 'NB-add-site-card-title' }, interpolate(gettext("Subscribe to %(value_1)s"), {value_1: _.escape(domain)}, true)),
+                            $.make('div', { className: 'NB-add-site-card-meta' }, normalized_url)
+                        ])
                     ]),
-                    $.make('div', { className: 'NB-add-site-card-info' }, [
-                        $.make('div', { className: 'NB-add-site-card-title' }, interpolate(gettext("Subscribe to %(value_1)s"), {value_1: _.escape(domain)}, true)),
-                        $.make('div', { className: 'NB-add-site-card-meta' }, normalized_url)
-                    ])
+                    $.make('div', { className: 'NB-add-site-card-desc' },
+                        gettext('NewsBlur will automatically find the RSS feed for this site.'))
                 ]),
-                $.make('div', { className: 'NB-add-site-card-desc' },
-                    gettext('NewsBlur will automatically find the RSS feed for this site.')),
                 $.make('div', { className: 'NB-add-site-card-actions' }, [
-                    this.make_folder_selector(),
-                    $.make('div', {
-                        className: 'NB-add-site-card-subscribe NB-add-site-subscribe-btn',
-                        'data-feed-url': normalized_url
-                    }, gettext('Subscribe'))
+                    $.make('div', { className: 'NB-add-site-card-add-group' }, [
+                        this.make_folder_selector(),
+                        $.make('div', {
+                            className: 'NB-add-site-card-subscribe NB-add-site-subscribe-btn NB-modal-submit-button NB-modal-submit-green',
+                            'data-feed-url': normalized_url
+                        }, gettext('Subscribe'))
+                    ])
                 ])
             ])
         ]);
@@ -4931,10 +4962,11 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
             return;
         }
 
+        $card.find('.NB-add-site-card-error').remove();
         $btn.addClass('NB-loading').text(gettext('Adding...'));
 
         NEWSBLUR.assets.save_add_url(feed_url, folder, function (data) {
-            if (data.code > 0 || data.feed) {
+            if (data && (data.code > 0 || data.feed)) {
                 $card.addClass('NB-subscribed');
 
                 // Refresh feed list without opening the feed
@@ -4945,14 +4977,32 @@ NEWSBLUR.Views.AddSiteView = Backbone.View.extend({
                     .addClass('NB-add-site-open-btn NB-modal-submit-green')
                     .text(gettext('Open Site'))
                     .data('feed-id', data.feed ? data.feed.id : null);
+            } else if (data && (data.requires_usage_billing || data.x_billing_reason)) {
+                // add_site_view.js: Show an inline notice on the card with a Usage credits button
+                // instead of flashing a transient Error label when subscribing to an X feed fails
+                // due to usage billing.
+                $btn.removeClass('NB-loading').text(gettext('Add'));
+                var $error = $.make('div', { className: 'NB-add-site-card-error' });
+                $error.append(document.createTextNode(
+                    data.message || gettext('Turn on usage billing in Account > Usage credits to follow X accounts.')
+                ));
+                if (NEWSBLUR.AICredits) {
+                    $error.append(NEWSBLUR.AICredits.make_x_billing_action(data));
+                }
+                $card.append($error);
             } else {
                 $btn.removeClass('NB-loading').addClass('NB-error').text(gettext('Error'));
-                console.log('Subscribe error:', data.message);
+                console.log('Subscribe error:', data && data.message);
                 setTimeout(function () {
                     $btn.removeClass('NB-error').text(gettext('Add'));
                 }, 2000);
             }
         });
+    },
+
+    open_usage_credits: function (e) {
+        if (e) e.preventDefault();
+        NEWSBLUR.reader.open_account_modal({ tab: 'aicredits' });
     },
 
     open_subscribed_feed: function (e) {

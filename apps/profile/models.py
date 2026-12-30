@@ -25,7 +25,7 @@ from django.contrib.sites.models import Site
 from django.core.mail import EmailMultiAlternatives
 from django.db import IntegrityError, models, transaction
 from django.db.models import Avg, Count, Q, Sum
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 from django.db.utils import DatabaseError
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -166,8 +166,9 @@ class Profile(models.Model):
         )
 
     @property
-    def ai_credits_json(self):
-        """This month's AI credits for templates/base.html NEWSBLUR.Globals.ai_credits."""
+    def usage_credits_json(self):
+        """This month's usage credits in credits (cents), apps/analyzer/ai_credits.py state, for
+        templates/base.html NEWSBLUR.Globals.usage_credits."""
         from apps.analyzer import ai_credits
 
         return json.encode(ai_credits.state(self))
@@ -493,7 +494,9 @@ class Profile(models.Model):
             "trial_days_remaining": self.trial_days_remaining,
             "can_start_trial": self.can_start_trial,
             "premium_expire": int(self.premium_expire.strftime("%s")) if self.premium_expire else 0,
-            "preferences": json.decode(self.preferences),
+            "preferences": json.decode(self.preferences or "{}"),
+            # models.py: per-feed/folder layout and style overrides synced to iOS, macOS, and Android via /reader/feeds.
+            "view_settings": json.decode(self.view_settings or "{}"),
             "tutorial_finished": self.tutorial_finished,
             "hide_getting_started": self.hide_getting_started,
             "hide_trial_module": self.hide_trial_module,
@@ -501,11 +504,14 @@ class Profile(models.Model):
             "has_found_friends": self.has_found_friends,
             "has_trained_intelligence": self.has_trained_intelligence,
             "dashboard_date": self.dashboard_date,
-            # models.py: Whether AI filters run on this account and how much of this month's
-            # AI credits are left, for the iOS and Android apps, which read user_profile from
-            # /reader/feeds. The web reads them from templates/base.html NEWSBLUR.Globals.
+            # models.py: Whether natural language classifiers run on this account and how much
+            # of this month's usage credits are left, for the iOS and Android apps, which read
+            # user_profile from /reader/feeds. usage_credits counts credits in cents and
+            # ai_credits in millicents for builds that count 1,000 credits to the cent
+            # (apps/analyzer/ai_credits.py payloads). The web reads them from
+            # templates/base.html NEWSBLUR.Globals.
             "can_use_ai_classifiers": self.can_use_ai_classifiers,
-            "ai_credits": ai_credits.state(self),
+            **ai_credits.payloads(self),
             "is_usage_billing": bool(self.is_usage_billing),
             "is_self_hosted_ai": self.is_self_hosted_ai,
             "usage_billing_limit": float(self.usage_billing_limit) if self.usage_billing_limit else None,
@@ -726,6 +732,10 @@ class Profile(models.Model):
         logging.user(self.user, "Deleting %s Stripe IDs." % stripe_ids.count())
         stripe_ids.delete()
 
+        from apps.timeless.models import cleanup_timeless_user_data
+
+        cleanup_timeless_user_data(self.user.pk)
+
         logging.user(self.user, "Deleting user: %s" % self.user)
         self.user.delete()
 
@@ -786,7 +796,7 @@ class Profile(models.Model):
 
         return True
 
-    def activate_premium(self, never_expire=False):
+    def activate_premium(self, never_expire=False, record_acquisition=True):
         from apps.profile.tasks import EmailNewPremium
 
         logging.user(
@@ -883,6 +893,11 @@ class Profile(models.Model):
                 self.user,
                 "~BY~SK~FW~SBNEW PREMIUM ACCOUNT! WOOHOO!!! ~FR%s subscriptions~SN!" % (subs.count()),
             )
+
+        if record_acquisition:
+            from apps.static.acquisition import MUserAcquisition
+
+            MUserAcquisition.record_conversion(self.user.pk, tier="premium")
 
         return True
 
@@ -1119,6 +1134,10 @@ class Profile(models.Model):
                 % (subs.count()),
             )
 
+        from apps.static.acquisition import MUserAcquisition
+
+        MUserAcquisition.record_conversion(self.user.pk, tier=tier)
+
         return True
 
     def activate_pro(self, never_expire=False):
@@ -1215,6 +1234,10 @@ class Profile(models.Model):
                 "~BY~SK~FW~SBNEW PREMIUM ~BGPRO~BY ACCOUNT! WOOHOO!!! ~FR%s subscriptions~SN!"
                 % (subs.count()),
             )
+
+        from apps.static.acquisition import MUserAcquisition
+
+        MUserAcquisition.record_conversion(self.user.pk, tier="pro")
 
         return True
 
@@ -1762,7 +1785,9 @@ class Profile(models.Model):
             # Second pass: dedup by date (race condition duplicates on same day)
             seen_dates = set()
             for payment in sorted(
-                PaymentHistory.objects.filter(user=self.user, payment_provider=provider)
+                PaymentHistory.objects.filter(
+                    user=self.user, payment_provider=provider, plan_before_check__isnull=True
+                )
                 .exclude(refunded=True)
                 .order_by("payment_date"),
                 key=lambda payment: (payment.apple_expires_date is None, payment.payment_date),
@@ -1931,7 +1956,7 @@ class Profile(models.Model):
                 stripe_customer = stripe.Customer.retrieve(stripe_id)
                 # Each charge's invoice comes along, to leave out AI credit charges below.
                 stripe_payments = stripe.Charge.list(
-                    customer=stripe_customer.id, expand=["data.invoice"]
+                    customer=stripe_customer.id, limit=100, expand=["data.invoice"]
                 ).data
                 stripe_subscriptions = stripe.Subscription.list(customer=stripe_customer.id).data
 
@@ -2065,8 +2090,10 @@ class Profile(models.Model):
         return preferences.get(key, default)
 
     @staticmethod
-    def _google_play_service():
+    def _google_play_service(timeout=60):
+        import httplib2
         from google.oauth2 import service_account
+        from google_auth_httplib2 import AuthorizedHttp
         from googleapiclient.discovery import build
 
         if not settings.GOOGLE_PLAY_SERVICE_ACCOUNT_INFO:
@@ -2076,7 +2103,8 @@ class Profile(models.Model):
             settings.GOOGLE_PLAY_SERVICE_ACCOUNT_INFO,
             scopes=["https://www.googleapis.com/auth/androidpublisher"],
         )
-        return build("androidpublisher", "v3", credentials=credentials)
+        http = AuthorizedHttp(credentials, http=httplib2.Http(timeout=timeout))
+        return build("androidpublisher", "v3", http=http)
 
     def backfill_android_premium(self, dry_run=True, service=None):
         """Backfill missing Android subscription renewals for this user.
@@ -2254,7 +2282,9 @@ class Profile(models.Model):
     def resync_stripe_and_paypal_history(cls, start_days=365, end_days=0, skip=0):
         start_date = datetime.datetime.now() - datetime.timedelta(days=start_days)
         end_date = datetime.datetime.now() - datetime.timedelta(days=end_days)
-        payments = PaymentHistory.objects.filter(payment_date__gte=start_date, payment_date__lte=end_date)
+        payments = PaymentHistory.objects.filter(
+            payment_date__gte=start_date, payment_date__lte=end_date, user__isnull=False
+        )
         last_seen_date = None
         for p, payment in enumerate(payments):
             if p < skip:
@@ -2596,6 +2626,7 @@ class Profile(models.Model):
                 user=self.user,
                 payment_provider__in=store_providers,
                 payment_amount__gt=0,
+                plan_before_check__isnull=True,
             )
             .exclude(refunded=True)
             .order_by("-payment_date")
@@ -3040,17 +3071,19 @@ class Profile(models.Model):
             if same_txn:
                 return "same txn"
 
+        # A payment its store hasn't confirmed can't stand in the way of a real one
         recently_paid = PaymentHistory.objects.filter(
             user=self.user,
             payment_provider=payment_provider,
             payment_date__gte=now - datetime.timedelta(days=3),
+            plan_before_check__isnull=True,
         ).exists()
         if recently_paid:
             return "recent"
 
         return None
 
-    def activate_ios_premium(self, transaction_identifier=None, amount=36):
+    def activate_ios_premium(self, transaction_identifier=None, amount=36, payment_fields=None):
         with transaction.atomic():
             Profile.objects.select_for_update().filter(user=self.user).first()
 
@@ -3071,6 +3104,7 @@ class Profile(models.Model):
                 payment_amount=amount,
                 payment_provider="ios-subscription",
                 payment_identifier=transaction_identifier,
+                **(payment_fields or {}),
             )
 
         self.setup_premium_history()
@@ -3081,7 +3115,7 @@ class Profile(models.Model):
         logging.user(self.user, "~FG~BBNew iOS premium subscription: $%s~FW" % amount)
         return True
 
-    def activate_ios_archive(self, transaction_identifier=None, amount=99):
+    def activate_ios_archive(self, transaction_identifier=None, amount=99, payment_fields=None):
         with transaction.atomic():
             Profile.objects.select_for_update().filter(user=self.user).first()
 
@@ -3102,6 +3136,7 @@ class Profile(models.Model):
                 payment_amount=amount,
                 payment_provider="ios-archive-subscription",
                 payment_identifier=transaction_identifier,
+                **(payment_fields or {}),
             )
 
         self.setup_premium_history()
@@ -3113,7 +3148,7 @@ class Profile(models.Model):
         logging.user(self.user, "~FG~BBNew iOS archive subscription: $%s~FW" % amount)
         return True
 
-    def activate_ios_archive_extra(self, transaction_identifier=None, amount=159):
+    def activate_ios_archive_extra(self, transaction_identifier=None, amount=159, payment_fields=None):
         with transaction.atomic():
             Profile.objects.select_for_update().filter(user=self.user).first()
 
@@ -3134,6 +3169,7 @@ class Profile(models.Model):
                 payment_amount=amount,
                 payment_provider="ios-archive-extra-subscription",
                 payment_identifier=transaction_identifier,
+                **(payment_fields or {}),
             )
 
         self.setup_premium_history()
@@ -3142,7 +3178,7 @@ class Profile(models.Model):
         logging.user(self.user, "~FG~BBNew iOS archive extra subscription: $%s~FW" % amount)
         return True
 
-    def activate_ios_pro(self, transaction_identifier=None, amount=29):
+    def activate_ios_pro(self, transaction_identifier=None, amount=29, payment_fields=None):
         with transaction.atomic():
             Profile.objects.select_for_update().filter(user=self.user).first()
 
@@ -3164,6 +3200,7 @@ class Profile(models.Model):
                 payment_amount=amount,
                 payment_provider="ios-pro-subscription",
                 payment_identifier=transaction_identifier,
+                **(payment_fields or {}),
             )
 
         self.setup_premium_history()
@@ -3172,19 +3209,21 @@ class Profile(models.Model):
         logging.user(self.user, "~FG~BBNew iOS pro subscription: $%s~FW" % amount)
         return True
 
-    def activate_android_premium(self, order_id=None, product_id=None, amount=None):
-        payment_provider = "android-subscription"
-        payment_amount = 36 if amount is None else amount
-
+    @staticmethod
+    def android_payment(product_id):
+        """The payment provider and price that a Google Play product is recorded under."""
         if product_id and "premium.archive.extra" in product_id:
-            payment_provider = "android-archive-extra"
-            payment_amount = 159 if amount is None else amount
-        elif product_id and "premium.archive" in product_id:
-            payment_provider = "android-archive"
-            payment_amount = 99 if amount is None else amount
-        elif product_id and "premium.pro" in product_id:
-            payment_provider = "android-pro"
-            payment_amount = 299 if amount is None else amount
+            return "android-archive-extra", 159
+        if product_id and "premium.archive" in product_id:
+            return "android-archive", 99
+        if product_id and "premium.pro" in product_id:
+            return "android-pro", 299
+        return "android-subscription", 36
+
+    def activate_android_premium(self, order_id=None, product_id=None, amount=None, payment_fields=None):
+        payment_provider, payment_amount = self.android_payment(product_id)
+        if amount is not None:
+            payment_amount = amount
 
         with transaction.atomic():
             Profile.objects.select_for_update().filter(user=self.user).first()
@@ -3206,6 +3245,7 @@ class Profile(models.Model):
                 payment_amount=payment_amount,
                 payment_provider=payment_provider,
                 payment_identifier=order_id,
+                **(payment_fields or {}),
             )
 
         self.setup_premium_history()
@@ -3540,17 +3580,17 @@ class Profile(models.Model):
 
         credits = ai_credits.state(self)
         forecast = credits["forecast"] or {}
+        included = int(credits["included"])
+        forecast_credits = int(math.ceil(forecast.get("credits") or credits["used"]))
         data = dict(
             user=self.user,
             reason=reason,
-            included=credits["included"],
-            included_display=localized_number(credits["included"]),
+            included=included,
+            included_display=localized_number(included),
             resets_on=datetime.datetime.strptime(credits["resets_on"], "%Y-%m-%d"),
             monthly_limit="%.2f" % (credits["monthly_limit"] or 0),
-            forecast_credits=int(math.ceil(forecast.get("credits") or credits["used"])),
-            forecast_credits_display=localized_number(
-                int(math.ceil(forecast.get("credits") or credits["used"]))
-            ),
+            forecast_credits=forecast_credits,
+            forecast_credits_display=localized_number(forecast_credits),
             forecast_overage="%.2f" % forecast.get("overage_usd", 0),
         )
         text = render_to_string("mail/email_ai_credits_paused.txt", data)
@@ -3570,9 +3610,7 @@ class Profile(models.Model):
         msg.send()
 
         MSentEmail.record(receiver_user_id=self.user.pk, email_type="ai_credits_paused_%s" % reason)
-        logging.user(
-            self.user, "~BB~FM~SBSending credits paused email (%s): %s" % (reason, self.user.email)
-        )
+        logging.user(self.user, "~BB~FM~SBSending credits paused email (%s): %s" % (reason, self.user.email))
 
     @in_account_language
     def send_new_premium_email(self, force=False):
@@ -5794,13 +5832,21 @@ class PremiumPricingMigration(models.Model):
 
 
 class PaymentHistory(models.Model):
-    user = models.ForeignKey(User, related_name="payments", on_delete=models.CASCADE)
+    # A payment is a financial record, so it outlives the account that made it: deleting the user empties
+    # user, and keep_payments_of_deleted_user (apps/profile/models.py) notes who it was in deleted_user_id,
+    # the user_id of the account's MDeletedUser.
+    user = models.ForeignKey(User, related_name="payments", null=True, blank=True, on_delete=models.SET_NULL)
+    deleted_user_id = models.IntegerField(blank=True, null=True)
     payment_date = models.DateTimeField()
     payment_amount = models.IntegerField()
     payment_provider = models.CharField(max_length=32)
     payment_identifier = models.CharField(max_length=100, null=True)
     apple_original_transaction_id = models.CharField(max_length=100, blank=True, null=True, db_index=True)
     apple_expires_date = models.DateTimeField(blank=True, null=True)
+    # Set while Apple or Google hasn't confirmed a payment: the plan and expiration to go back to if it never
+    # does. recheck_payment (apps/profile/store_receipts.py) clears them or deletes the payment.
+    plan_before_check = models.CharField(max_length=16, blank=True, null=True)
+    expire_before_check = models.DateTimeField(blank=True, null=True)
     refunded = models.BooleanField(blank=True, null=True)
 
     def __str__(self):
@@ -5833,7 +5879,7 @@ class PaymentHistory(models.Model):
                     payment_date__gte=start_date, payment_date__lte=end_date
                 )
                 payments = payments.aggregate(
-                    avg=Avg("payment_amount"), sum=Sum("payment_amount"), count=Count("user")
+                    avg=Avg("payment_amount"), sum=Sum("payment_amount"), count=Count("id")
                 )
             output += "%s-%02d-%02d - %s-%02d-%02d:\t$%.2f\t$%-6s\t%-4s\n" % (
                 start_date.year,
@@ -5909,8 +5955,8 @@ class PaymentHistory(models.Model):
                 _, output = _counter(start_date, end_date, output, payments=payments)
             else:
                 count, output = _counter(start_date, end_date, output)
-                last_month_avg = count["avg"]
-                last_month_sum = count["sum"]
+                last_month_avg = count["avg"] or 0
+                last_month_sum = count["sum"] or 0
                 last_month_count = count["count"]
 
         output += "\nYTD Totals:\n"
@@ -5971,6 +6017,14 @@ class PaymentHistory(models.Model):
         print(output)
 
         return {"annual": annual, "output": output}
+
+
+def keep_payments_of_deleted_user(sender, instance, **kwargs):
+    """Runs however the user is deleted, just before apps/profile/models.py PaymentHistory.user is emptied."""
+    PaymentHistory.objects.filter(user=instance).update(deleted_user_id=instance.pk)
+
+
+pre_delete.connect(keep_payments_of_deleted_user, sender=User)
 
 
 class MGiftCode(mongo.Document):

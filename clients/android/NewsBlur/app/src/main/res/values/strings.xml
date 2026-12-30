@@ -104,15 +104,81 @@ people together to talk about the world.</string>
     <string name="title_rename_folder">Rename folder %s</string>
 
     <string name="all_stories_title">All Site Stories</string>
+    <string name="unread_stories_title">Unread Stories</string>
+    <string name="focus_stories_title">Focus Stories</string>
+    <plurals name="filter_site_count">
+        <item quantity="one">%1$s site</item>
+        <item quantity="other">%1$s sites</item>
+    </plurals>
     <string name="daily_briefing_title">Daily Briefing</string>
     <string name="infrequent_title">Infrequent Site Stories</string>
     <string name="widely_read_stories_title">Widely Read Stories</string>
     <string name="long_reads_title">Long Reads</string>
     <string name="good_reads_title">Good Reads</string>
+    <string name="timeless_reads_title">Timeless Reads</string>
+    <string name="staff_only_badge" translatable="false">Staff Only</string>
+    <string name="timeless_search_hint">Search timeless essays or themes…</string>
+    <string name="timeless_search_go">Go</string>
+    <string name="timeless_recent_searches">Recent searches</string>
+    <string name="timeless_recent_searches_clear">Clear</string>
+    <string name="timeless_custom_interest_hint">Add custom interest (e.g. urbanism, compilers)…</string>
+    <string name="timeless_more_like_this">More like this</string>
+    <string name="timeless_less_like_this">Less like this</string>
+    <string name="timeless_archive_gate">Semantic search, For You ranking &amp; topic steering require Premium Archive</string>
+    <string name="timeless_theme_ai">AI &amp; Machine Learning</string>
+    <string name="timeless_theme_computing">Computing &amp; Software</string>
+    <string name="timeless_theme_internet">Internet &amp; Digital Culture</string>
+    <string name="timeless_theme_philosophy">Philosophy &amp; Ideas</string>
+    <string name="timeless_theme_psychology">Psychology &amp; Mind</string>
+    <string name="timeless_theme_life">Life &amp; Relationships</string>
+    <string name="timeless_theme_religion">Religion &amp; Spirituality</string>
+    <string name="timeless_theme_society">Society &amp; Institutions</string>
+    <string name="timeless_theme_politics">Politics &amp; Law</string>
+    <string name="timeless_theme_economics">Economics &amp; Finance</string>
+    <string name="timeless_theme_education">Education &amp; Learning</string>
+    <string name="timeless_theme_business">Business &amp; Startups</string>
+    <string name="timeless_theme_math">Math &amp; Physics</string>
+    <string name="timeless_theme_space">Space &amp; Astronomy</string>
+    <string name="timeless_theme_biology">Biology &amp; Nature</string>
+    <string name="timeless_theme_climate">Climate &amp; Energy</string>
+    <string name="timeless_theme_health">Health &amp; Medicine</string>
+    <string name="timeless_theme_engineering">Engineering &amp; Hardware</string>
+    <string name="timeless_theme_food">Food &amp; Travel</string>
+    <string name="timeless_theme_cities">Cities &amp; Architecture</string>
+    <string name="timeless_theme_design">Design &amp; Craft</string>
+    <string name="timeless_theme_arts">Arts, Film &amp; Music</string>
+    <string name="timeless_theme_games">Games &amp; Sports</string>
+    <string name="timeless_theme_writing">Writing &amp; Literature</string>
+    <string name="timeless_theme_history">History &amp; Biography</string>
+    <string name="timeless_format_deep_dives">Deep Dives</string>
+    <string name="timeless_format_personal_essays">Personal Essays</string>
+    <string name="timeless_format_short_reads">Short Reads</string>
+    <string name="timeless_sort_for_you">For You</string>
+    <string name="timeless_sort_top">Top Saved</string>
+    <string name="timeless_sort_shuffle">Shuffle</string>
+    <string name="timeless_sort_unread">Unread</string>
+    <string name="timeless_time_all">Any</string>
+    <string name="timeless_time_short">&lt;5m</string>
+    <string name="timeless_time_medium">5–15m</string>
+    <string name="timeless_time_long">15m+</string>
+    <string name="timeless_tags_label">Tags</string>
+    <string name="timeless_tags_count_label">Tags (%1$d)</string>
+    <string name="timeless_drawer_hint_archive">Tap a topic to boost (+), tap again to mute (−)</string>
+    <string name="timeless_drawer_hint_filter">Tap tags to filter essays</string>
+    <string name="timeless_add_interest">Add</string>
+    <plurals name="timeless_min_read">
+        <item quantity="one">%1$d min read</item>
+        <item quantity="other">%1$d min read</item>
+    </plurals>
+    <plurals name="timeless_saves_count">
+        <item quantity="one">%1$d save</item>
+        <item quantity="other">%1$d saves</item>
+    </plurals>
     <string name="all_shared_stories_title">All Shared Stories</string>
     <string name="global_shared_stories_title">Global Shared Stories</string>
     <string name="read_stories_title">Read Stories</string>
     <string name="saved_stories_title">Saved Stories</string>
+    <string name="highlights_title">Highlights</string>
     <string name="saved_searches_title">Saved Searches</string>
     <string name="feed_list">Feed list</string>
     <string name="bottom_next_unread_site">Next unread site, %1$s</string>
@@ -231,10 +297,81 @@ people together to talk about the world.</string>
     <string name="menu_save_search">Save Search</string>
     <string name="menu_web_search">Web search</string>
     <string name="menu_highlight">Highlight</string>
+    <string name="menu_quote">Quote</string>
+    <string name="menu_send_to">Send to…</string>
+    <string name="menu_hide_text">Hide this text</string>
     <string name="list_style_list">List</string>
+    <string name="list_style_magazine">Magazine</string>
+    <string name="list_style_grid">Grid</string>
     <string name="list_style_grid_f">Grid (fine)</string>
     <string name="list_style_grid_m">Grid (medium)</string>
     <string name="list_style_grid_c">Grid (coarse)</string>
+    <!-- strings.xml: Grid and Magazine Style menu labels and presets (ReaderAppearance.kt, ReaderStyleSheet.kt). -->
+    <string name="reader_style_view">View</string>
+    <string name="reader_style_reset">Reset</string>
+    <string name="reader_style_list_styles">List styles</string>
+    <string name="reader_style_magazine_styles">Magazine styles</string>
+    <string name="reader_style_grid_styles">Grid styles</string>
+    <string name="reader_style_story_styles">Story styles</string>
+    <string name="reader_style_use_as_default">Use as default</string>
+    <string name="reader_style_use_as_default_list">Use as default for List</string>
+    <string name="reader_style_use_as_default_magazine">Use as default for Magazine</string>
+    <string name="reader_style_use_as_default_grid">Use as default for Grid</string>
+    <string name="reader_style_use_as_default_stories">Use as default for Stories</string>
+    <string name="reader_style_scope_all_feeds">All feeds (%1$s)</string>
+    <string name="reader_style_scope_all_list_views">All List views (%1$s)</string>
+    <string name="reader_style_scope_all_magazine_views">All Magazine views (%1$s)</string>
+    <string name="reader_style_scope_all_grid_views">All Grid views (%1$s)</string>
+    <string name="reader_style_scope_all_stories_views">All Stories (%1$s)</string>
+    <string name="reader_style_saves_per_folder">Saves per folder</string>
+    <string name="reader_style_saves_per_feed">Saves per feed</string>
+    <string name="reader_style_saves_per_view">Saves per view</string>
+    <string name="reader_style_scope_global_value">Global: %1$s</string>
+    <string name="reader_style_scope_revert_override">Revert to global default</string>
+    <string name="reader_style_group_grid">Grid</string>
+    <string name="reader_style_group_magazine">Magazine</string>
+    <string name="reader_style_group_card">Card</string>
+    <string name="reader_style_columns">Columns</string>
+    <string name="reader_style_card_height">Card height</string>
+    <string name="reader_style_tall">Tall</string>
+    <string name="reader_style_aspect">Image aspect</string>
+    <string name="reader_style_column_width">Column width</string>
+    <string name="reader_style_narrow">Narrow</string>
+    <string name="reader_style_wide">Wide</string>
+    <string name="reader_style_top">Top</string>
+    <string name="reader_style_left">Left</string>
+    <string name="reader_style_right">Right</string>
+    <string name="reader_style_alternating">Alternating</string>
+    <string name="reader_style_rail">Rail</string>
+    <string name="reader_style_rule">Rule</string>
+    <string name="reader_style_tag">Tag</string>
+    <string name="reader_style_folder_icons">Folder icons</string>
+    <string name="reader_style_site_icon">Site icon</string>
+    <string name="reader_style_site_name">Site name</string>
+    <string name="reader_style_by_author">By %1$s</string>
+    <string name="reader_style_grid_top_rail">Top Rail</string>
+    <string name="reader_style_grid_framed">Framed</string>
+    <string name="reader_style_grid_borderless">Borderless</string>
+    <string name="reader_style_grid_bento">Bento Tile</string>
+    <string name="reader_style_grid_folio">Folio</string>
+    <string name="reader_style_grid_poster">Poster Block</string>
+    <string name="reader_style_grid_glass">Split Glass</string>
+    <string name="reader_style_grid_gallery">Gallery Mat</string>
+    <string name="reader_style_mag_lead">Lead + Stream</string>
+    <string name="reader_style_mag_alternating">Alternating</string>
+    <string name="reader_style_mag_showcase">Showcase</string>
+    <string name="reader_style_mag_quiet">Quiet Essay</string>
+    <string name="reader_style_mag_digest">Digest Stack</string>
+    <string name="reader_style_mag_broadsheet">Broadsheet</string>
+    <string name="reader_style_mag_review">Literary Review</string>
+    <string name="reader_style_mag_sunday">Sunday Supplement</string>
+    <string name="reader_style_mag_index">Editorial Index</string>
+    <string name="reader_style_mag_masthead">Masthead</string>
+    <string name="reader_style_mag_tinted">Tinted Spread</string>
+    <string name="reader_style_mag_pullcard">Color Pull-Card</string>
+    <string name="reader_style_mag_cover">Cover Story</string>
+    <string name="reader_style_mag_mosaic">Flipboard Mosaic</string>
+    <string name="reader_style_mag_overlap">Overlapping Card</string>
     <string name="story_content_preview_none">Title only (none)</string>
     <string name="story_content_preview_small">2 lines (small)</string>
     <string name="story_content_preview_medium">4 lines (medium)</string>
@@ -270,6 +407,9 @@ people together to talk about the world.</string>
     <string name="story_show_changes">Show Story Changes</string>
     <string name="story_hide_changes">Hide Story Changes</string>
     <string name="story_changes_loading">Story Changes Loading …</string>
+    <!-- ReadingItemFragment.kt: the story header link that brings back text the reader's Hide Text patterns removed, and puts it away again. -->
+    <string name="story_show_hidden_text">Show hidden text</string>
+    <string name="story_hide_hidden_text">Hide text again</string>
     <string name="story_saved_timestamp">Saved %s</string>
     <string name="your_feeds_search_hint">Search your feeds</string>
     <string name="feed_list_clear_search">Clear search</string>
@@ -410,6 +550,7 @@ people together to talk about the world.</string>
     <string name="premium_subscribers_folder">The full River of News is a premium feature</string>
     <string name="premium_subscribers_allstories">Reading All Site Stories is a premium feature</string>
     <string name="premium_subscribers_saved_tag">Reading saved stories by tag is a premium feature</string>
+    <string name="premium_subscribers_highlights">Reading saved story highlights is a premium feature</string>
     <string name="premium_subscribers_search">Search is a premium feature</string>
     <string name="premium_subscribers">premium subscribers</string>
     <string name="premium_upgrade_button">Upgrade to Premium</string>
@@ -460,16 +601,19 @@ people together to talk about the world.</string>
     <string name="premium_custom_rss">Custom RSS feeds for saved stories</string>
     <string name="premium_text_view">Text view conveniently extracts the story</string>
     <string name="premium_discover_related">Discover related stories and sites</string>
-    <!-- SubscriptionActivity.kt: Premium's AI filter line. %1$s is the monthly AI credits Premium includes, 100. -->
+    <!-- SubscriptionActivity.kt: Premium's natural language classifier line. %1$s is the monthly credits Premium includes, such as 10, from the server. -->
     <plurals name="premium_ai_credits">
         <item quantity="one">Natural language text and image classifiers, with %1$s credit a month</item>
         <item quantity="other">Natural language text and image classifiers, with %1$s credits a month</item>
     </plurals>
-    <!-- SubscriptionActivity.kt: Premium Archive's and Premium Pro's AI filter line. %1$s is the monthly AI credits the plan includes, 10,000 or 100,000. -->
+    <!-- SubscriptionActivity.kt: Premium Archive's and Premium Pro's natural language classifier line. %1$s is the monthly credits the plan includes, such as 100 or 1,000, from the server. -->
     <plurals name="plan_ai_credits">
         <item quantity="one">%1$s credit a month for natural language classifiers</item>
         <item quantity="other">%1$s credits a month for natural language classifiers</item>
     </plurals>
+    <!-- SubscriptionActivity.kt: premium_ai_credits and plan_ai_credits before the app has heard each plan's credits from the server. -->
+    <string name="premium_ai_classifiers">Natural language text and image classifiers</string>
+    <string name="plan_ai_credits_more">More credits a month for natural language classifiers</string>
     <string name="premium_shiloh">You feed Lyric, NewsBlur\'s hungry hound, for 6 days</string>
 
     <string name="archive_everything_premium">Everything in the premium subscription, of course</string>
@@ -487,6 +631,21 @@ people together to talk about the world.</string>
     <string name="archive_train_folder">Apply training across a folder</string>
     <string name="archive_train_globally">Apply training globally</string>
     <string name="archive_web_feeds">Web Feeds from any website, even without RSS</string>
+    <string name="archive_feed_login">Subscribe to feeds that require a login</string>
+    <string name="feed_login">Feed login</string>
+    <string name="feed_login_basic">HTTP Basic</string>
+    <string name="feed_login_password">Password (optional)</string>
+    <string name="feed_login_bearer">Bearer token</string>
+    <string name="feed_login_cookie">Cookie</string>
+    <string name="feed_login_header">Custom header</string>
+    <string name="feed_login_header_name">Header name</string>
+    <string name="feed_login_header_value">Header value</string>
+    <string name="feed_login_save">Save login</string>
+    <string name="feed_login_update">Update login</string>
+    <string name="feed_login_private">This feed is private. Other readers can’t find it in search or subscribe to it.</string>
+    <string name="feed_login_upgrade">Feed login requires Premium Archive or Premium Pro.</string>
+    <string name="feed_login_insecure">Feed login requires an HTTPS connection to NewsBlur.</string>
+    <string name="feed_login_in_url">Remove the login from the URL and enter it under Feed login.</string>
     <string name="archive_daily_briefing">Daily briefing with your top stories and keywords</string>
     <string name="archive_cluster_stories">Cluster duplicate stories across all your feeds</string>
     <string name="archive_classifier_notifications">Notifications on trained intelligence classifiers</string>
@@ -575,9 +734,13 @@ people together to talk about the world.</string>
     <string name="settings_enable_row_long_reads_sum">Show the Long Reads folder</string>
     <string name="settings_enable_row_good_reads">Show Good Reads</string>
     <string name="settings_enable_row_good_reads_sum">Show the Good Reads folder</string>
+    <string name="settings_enable_row_timeless_reads">Show Timeless Reads</string>
+    <string name="settings_enable_row_timeless_reads_sum">Show the Timeless Reads folder</string>
 
     <string name="settings_cat_story_list">Story List</string>
     <string name="settings_cat_story_layout">Story Layout</string>
+    <string name="settings_customize_story_titles_style">Customize story titles in Style</string>
+    <string name="settings_customize_story_titles_style_sum">Text previews, image previews, image side, density, and row styles</string>
     <string name="settings_app_icon">App Icon</string>
     <string name="settings_app_icon_choose">Choose Icon</string>
     <string name="settings_app_icon_summary">12 color flavors with light and dark variants.</string>
@@ -867,6 +1030,7 @@ people together to talk about the world.</string>
     <string name="trainer_section_story_text">Story Text</string>
     <string name="trainer_section_texts">Text &amp; Phrases</string>
     <string name="trainer_section_story_url">Story URL</string>
+    <string name="trainer_section_hide_text">Hide Text</string>
     <string name="trainer_section_urls">URLs</string>
     <string name="trainer_section_publisher">Everything by This Publisher</string>
     <string name="trainer_choose_title_words">Choose one or more words from the title:</string>
@@ -882,6 +1046,8 @@ people together to talk about the world.</string>
     <string name="trainer_label_author_regex">Author Regex</string>
     <string name="trainer_label_text_regex">Text Regex</string>
     <string name="trainer_label_url_regex">URL Regex</string>
+    <string name="trainer_label_hide_text">Hide Text</string>
+    <string name="trainer_label_hide_text_regex">Hide Text Regex</string>
     <!-- TrainerPhraseInput.kt: the phrase box under each trainer section, from TrainerRegexInput.swift. -->
     <string name="trainer_exact_phrase">Exact phrase</string>
     <string name="trainer_regex">Regex</string>
@@ -902,6 +1068,17 @@ people together to talk about the world.</string>
     <string name="trainer_regex_invalid_pattern">Invalid pattern</string>
     <string name="trainer_regex_requires_pro">Regex requires Premium Pro</string>
     <string name="trainer_scope_no_folder">This site isn\'t in a folder</string>
+    <!-- TrainerHiddenTextSection.kt: the trainer's Hide Text section, which removes matching text from story bodies (apps/analyzer/hidden_text.py). -->
+    <string name="trainer_hide_text_explainer">Remove repeated text from story bodies without hiding the story. Use * to match any text within a paragraph.</string>
+    <string name="trainer_hide_text_hint">e.g., The post * appeared first on *</string>
+    <string name="trainer_hide_text_wildcard_only">Add some text besides *</string>
+    <string name="trainer_hide_text_no_match">Not found in story</string>
+    <!-- TrainerHiddenTextSection.kt: under the preview when an account without Premium Pro types a regex, which saves but the server doesn't apply. -->
+    <string name="trainer_hide_text_regex_pro_note">Regex patterns only apply with Premium Pro</string>
+    <plurals name="trainer_hide_text_matches">
+        <item quantity="one">✓ Hides %d passage in this story</item>
+        <item quantity="other">✓ Hides %d passages in this story</item>
+    </plurals>
     <!-- TrainerPhraseInput.kt: the regex help, from TrainerRegexInput.swift regexHelpContent. -->
     <string name="trainer_regex_help">Regex help</string>
     <string name="trainer_regex_help_title">Regex Patterns</string>
@@ -1552,140 +1729,175 @@ people together to talk about the world.</string>
     <string name="ai_scope_folder_named">All sites in %1$s</string>
     <string name="ai_scope_requires_archive">Requires Premium Archive</string>
 
-    <!-- util/AiCreditsText.kt: AI credits, which every paid plan includes each month to run AI text and image filters
-         (apps/analyzer/ai_credits.py). A credit is about one story through a text filter, and a cent buys 1,000 of them.
-         Credit amounts are whole numbers such as 12,340, dates a short month and day such as Dec 1, and dollar amounts
-         such as $0.62. -->
+    <!-- util/AiCreditsText.kt: usage credits, which natural language classifiers and X feeds spend (apps/analyzer/ai_credits.py).
+         A credit is worth a cent, and each paid plan includes some every month. Credit amounts are whole numbers such as 12,340,
+         dates a short month and day such as Dec 1, a credit's price a number of cents such as 1, and dollar amounts such as $4.44. -->
     <string name="ai_credits_title">Usage credits</string>
-    <!-- AiCreditsText.kt: usage billing total on a Free plan with no included credits. %1$s is credits used, such as 9,000. -->
-    <plurals name="ai_credits_used_only">
-        <item quantity="one">%1$s credit used</item>
-        <item quantity="other">%1$s credits used</item>
+    <!-- AiCreditsText.kt: a credit amount under one credit, in place of the number: at the start of a line, and in the middle of a sentence. -->
+    <string name="ai_credits_less_than_one">Less than 1</string>
+    <string name="ai_credits_less_than_one_in_sentence">less than 1</string>
+    <!-- AiCreditsText.kt: the plan whose credits the month includes, for ai_credits_explain_within and ai_credits_explain_past. -->
+    <string name="ai_credits_plan_premium">Premium</string>
+    <string name="ai_credits_plan_archive">Premium Archive</string>
+    <string name="ai_credits_plan_pro">Premium Pro</string>
+    <!-- activity/AiCreditsActivity.kt: the first section, the month's credits. -->
+    <string name="ai_credits_month_title">This month</string>
+    <string name="ai_credits_month_subtitle">Natural language classifiers and X feeds spend the same credits.</string>
+    <!-- AiCreditsText.kt: the month's figure without usage billing. %1$s is the credits used, such as 85, shown large, and %2$s the credits the plan includes, such as 100. The plural follows %2$s. -->
+    <plurals name="ai_credits_figure_plan">
+        <item quantity="one">%1$s of your plan’s %2$s credit used</item>
+        <item quantity="other">%1$s of your plan’s %2$s credits used</item>
     </plurals>
-    <!-- AiCreditsText.kt: the credit meter. %1$s is the credits used this month, such as 7,340, and %2$s the credits the plan includes, such as 10,000. The plural follows %2$s. -->
-    <plurals name="ai_credits_meter">
-        <item quantity="one">%1$s of %2$s credit used</item>
-        <item quantity="other">%1$s of %2$s credits used</item>
+    <!-- AiCreditsText.kt: the month's figure. %1$s is the credits used this month, such as 66, shown large. -->
+    <plurals name="ai_credits_figure_month">
+        <item quantity="one">%1$s credit this month</item>
+        <item quantity="other">%1$s credits this month</item>
     </plurals>
-    <!-- AiCreditsText.kt: the credit meter once more credits are used than the plan includes. %1$s is the credits used this month, such as 12,340, %2$s how many of those are past the plan's, such as 2,340, and %3$s the credits the plan includes, such as 10,000. The plural follows %3$s. -->
-    <plurals name="ai_credits_meter_past">
-        <item quantity="one">%1$s credits used, %2$s past your plan’s %3$s</item>
-        <item quantity="other">%1$s credits used, %2$s past your plan’s %3$s</item>
-    </plurals>
-    <!-- AiCreditsText.kt: beside the credit meter. %1$s is the 1st of next month, such as Dec 1. -->
+    <!-- AiCreditsText.kt: beside the month's figure. %1$s is the 1st of next month, such as Dec 1. -->
     <string name="ai_credits_resets">Resets %1$s</string>
-    <!-- AiCreditsText.kt: a free account that has or is typing an AI filter. %1$s, %2$s and %3$s are the monthly credits of Premium, Premium Archive and Premium Pro: 100, 10,000 and 100,000. -->
-    <string name="ai_credits_free">Natural language classifiers are saved but only run on Premium. Premium includes %1$s credits a month, Archive %2$s and Pro %3$s.</string>
-    <string name="ai_credits_upgrade">Upgrade</string>
-    <!-- AiCreditsText.kt: a tappable line under a Premium reader's credits, in the trainer and on the credits screen, that opens the upgrade screen. %1$s is the monthly credits Premium Archive includes, 10,000. The plural follows %1$s. -->
+    <!-- AiCreditsText.kt: under the figure, usage billing on a plan without credits. %1$s is a credit's price in cents, such as 1, and %2$s what the month's credits cost, such as $0.45. -->
+    <string name="ai_credits_explain_billed">Billed at %1$s¢ each: %2$s.</string>
+    <!-- AiCreditsText.kt: under the figure with usage billing. %1$s is the plan's credits, such as 100, and %2$s the plan, ai_credits_plan_archive for example. The plural follows %1$s. -->
+    <plurals name="ai_credits_explain_within">
+        <item quantity="one">All within the %1$s that come with %2$s. Nothing billed so far.</item>
+        <item quantity="other">All within the %1$s that come with %2$s. Nothing billed so far.</item>
+    </plurals>
+    <!-- AiCreditsText.kt: under the figure with usage billing. %1$s is the plan's credits, such as 100, %2$s the plan, %3$s the credits billed past them, such as 444, %4$s a credit's price in cents, such as 1, and %5$s what they cost, such as $4.44. The plural follows %3$s. -->
+    <plurals name="ai_credits_explain_past">
+        <item quantity="one">%1$s came with %2$s. The other %3$s is billed at %4$s¢ each: %5$s.</item>
+        <item quantity="other">%1$s came with %2$s. The other %3$s are billed at %4$s¢ each: %5$s.</item>
+    </plurals>
+    <!-- AiCreditsText.kt: under the meter with usage billing, the plan's part of it. %1$s is the plan's credits, such as 100. The plural follows %1$s. -->
+    <plurals name="ai_credits_meter_plan_all">
+        <item quantity="one">Plan: all %1$s used</item>
+        <item quantity="other">Plan: all %1$s used</item>
+    </plurals>
+    <!-- AiCreditsText.kt: %1$s is the credits used, such as 40, and %2$s the plan's, such as 100. -->
+    <string name="ai_credits_meter_plan_partial">Plan: %1$s of %2$s</string>
+    <!-- AiCreditsText.kt: under the meter without usage billing. %1$s is the 1st of next month, such as Dec 1. -->
+    <string name="ai_credits_meter_none_left">None left until %1$s</string>
+    <!-- AiCreditsText.kt: %1$s is the plan's credits left, such as 15, and %2$s the 1st of next month. The plural follows %1$s. -->
+    <plurals name="ai_credits_meter_left">
+        <item quantity="one">%1$s left until %2$s</item>
+        <item quantity="other">%1$s left until %2$s</item>
+    </plurals>
+    <!-- AiCreditsText.kt: under the meter with a monthly limit. %1$s is what's billed this month, such as $4.44, shown bold, and %2$s the limit, such as $20.00. -->
+    <string name="ai_credits_meter_of_limit">%1$s of your %2$s monthly limit</string>
+    <!-- AiCreditsText.kt: under the meter with usage billing and no limit. %1$s is what's billed this month, shown bold, %2$s what the month comes to at the reader's pace, and %3$s the 1st of next month. -->
+    <string name="ai_credits_meter_billed_pace">%1$s billed, about %2$s by %3$s at your pace</string>
+    <string name="ai_credits_meter_billed">%1$s billed</string>
+    <!-- AiCreditsText.kt: %1$s is the 1st of next month, such as Dec 1. -->
+    <string name="ai_credits_paused_until">Your natural language classifiers are paused until %1$s.</string>
+    <!-- AiCreditsText.kt: %1$s is the reader's monthly limit, such as $20.00, and %2$s the 1st of next month, such as Dec 1. -->
+    <string name="ai_credits_paused_limit">You reached your %1$s monthly limit. Natural language classifiers and X feeds are paused until %2$s.</string>
+    <!-- AiCreditsText.kt: %1$s is the reader's monthly limit, such as $20.00. -->
+    <string name="ai_credits_close_to_limit">You’re close to your %1$s monthly limit.</string>
+    <!-- AiCreditsText.kt: most of the plan's credits are used. %1$s is the day they run out at the last week's pace, such as Nov 27. -->
+    <string name="ai_credits_runs_out">At this pace your credits run out around %1$s.</string>
+    <!-- AiCreditsText.kt: %1$s is the credits the month comes to at the last week's pace, such as 80. -->
+    <plurals name="ai_credits_pace_month">
+        <item quantity="one">At this pace you’ll use about %1$s credit this month.</item>
+        <item quantity="other">At this pace you’ll use about %1$s credits this month.</item>
+    </plurals>
+    <string name="ai_credits_turn_on_billing">Turn on usage billing</string>
+    <!-- AiCreditsText.kt: beside ai_credits_turn_on_billing. %1$s is a credit's price in cents, such as 1. -->
+    <string name="ai_credits_turn_on_note">%1$s¢ a credit past your plan’s.</string>
+    <string name="ai_credits_keep_running">Keep classifiers running</string>
+    <!-- AiCreditsText.kt: beside ai_credits_keep_running. %1$s is a credit's price in cents, such as 1. -->
+    <string name="ai_credits_keep_running_note">Past your plan’s credits, classifiers keep running at %1$s¢ a credit.</string>
+    <!-- AiCreditsText.kt: %1$s is what usage billing would cost this month at the reader's pace, such as $0.62. -->
+    <string name="ai_credits_billing_forecast">About %1$s this month at your pace.</string>
+    <string name="ai_credits_change_limit">Change limit</string>
+    <!-- AiCreditsText.kt: a tappable line under a Premium reader's credits, in the trainer and on the credits screen, that opens the upgrade screen. %1$s is the monthly credits Premium Archive includes, such as 100. The plural follows %1$s. -->
     <plurals name="ai_credits_upgrade_archive">
         <item quantity="one">Upgrade to Premium Archive for %1$s credit a month.</item>
         <item quantity="other">Upgrade to Premium Archive for %1$s credits a month.</item>
     </plurals>
-    <!-- AiCreditsText.kt: %1$s is about how many credits one filter on this site uses a month, such as 1,400, from the stories it published last month. The plural follows %1$s. -->
+    <!-- fragment/AiClassifierSections.kt and SubscriptionActivity.kt: opens AiCreditsActivity.kt. -->
+    <string name="ai_credits_open">See credits</string>
+    <!-- AiCreditsText.kt: a free account, whose natural language classifiers save but don't run. -->
+    <string name="ai_credits_plan_only_premium">Natural language classifiers are saved but only run on Premium.</string>
+    <!-- AiCreditsText.kt: %1$s, %2$s and %3$s are the monthly credits of Premium, Premium Archive and Premium Pro, such as 10, 100 and 1,000. -->
+    <string name="ai_credits_plan_amounts">Premium includes %1$s credits a month, Premium Archive %2$s and Premium Pro %3$s.</string>
+    <string name="ai_credits_x_any_plan">X feeds work on any plan, including Free, once usage billing is turned on.</string>
+    <string name="ai_credits_upgrade">Upgrade</string>
+    <!-- AiCreditsText.kt: %1$s is about how many credits one classifier on this site uses a month, such as 14, from the stories it published last month. The plural follows %1$s. -->
     <plurals name="ai_credits_text_estimate">
-        <item quantity="one">A text classifier on this site uses about %1$s credit a month</item>
-        <item quantity="other">A text classifier on this site uses about %1$s credits a month</item>
+        <item quantity="one">A text classifier on this site uses about %1$s credit a month.</item>
+        <item quantity="other">A text classifier on this site uses about %1$s credits a month.</item>
     </plurals>
     <plurals name="ai_credits_image_estimate">
-        <item quantity="one">An image classifier on this site uses about %1$s credit a month</item>
-        <item quantity="other">An image classifier on this site uses about %1$s credits a month</item>
+        <item quantity="one">An image classifier on this site uses about %1$s credit a month.</item>
+        <item quantity="other">An image classifier on this site uses about %1$s credits a month.</item>
     </plurals>
-    <!-- AiCreditsText.kt: like ai_credits_text_estimate for a site that published almost nothing last month. -->
-    <string name="ai_credits_text_estimate_under_one">A text classifier on this site uses less than one credit a month</string>
-    <string name="ai_credits_image_estimate_under_one">An image classifier on this site uses less than one credit a month</string>
-    <!-- AiCreditsText.kt: most of the month's credits are used. %1$s is the day they run out at the last week's pace, such as Nov 27. -->
-    <string name="ai_credits_runs_out">At this pace your credits run out around %1$s.</string>
-    <!-- AiCreditsText.kt: %1$s is the 1st of next month, such as Dec 1, and %2$s the credits the plan includes, such as 10,000. The plural follows %2$s. -->
-    <plurals name="ai_credits_paused">
-        <item quantity="one">Your natural language classifiers are paused until %1$s. This month’s %2$s credit is used.</item>
-        <item quantity="other">Your natural language classifiers are paused until %1$s. This month’s %2$s credits are used.</item>
-    </plurals>
-    <!-- AiCreditsText.kt: %1$s is the reader's monthly limit, such as $5.00, and %2$s the 1st of next month, such as Dec 1. -->
-    <string name="ai_credits_paused_limit">Your usage credits reached your %1$s monthly limit. Natural language classifiers and X feeds are paused until %2$s.</string>
-    <!-- AiCreditsText.kt: %1$s is the credits the plan includes, such as 10,000, %2$s how many credits a cent buys, 1,000, and %3$s what credits past the plan's cost so far this month, such as $0.37. The plural follows %1$s. -->
-    <plurals name="ai_credits_billing_on_rate">
-        <item quantity="one">Usage billing is on. Credits past your %1$s cost 1¢ per %2$s: %3$s so far this month.</item>
-        <item quantity="other">Usage billing is on. Credits past your %1$s cost 1¢ per %2$s: %3$s so far this month.</item>
-    </plurals>
-    <!-- AiCreditsText.kt: usage billing on a plan without credits. %1$s is how many credits a cent buys, 1,000, and %2$s what credits cost so far this month, such as $0.37. -->
-    <string name="ai_credits_billing_on_rate_no_plan">Usage billing is on. Credits cost 1¢ per %1$s: %2$s so far this month.</string>
-    <!-- AiCreditsText.kt: %1$s is what usage billing hasn't charged yet, such as $0.37, %2$s the smallest charge, $1.00, and %3$s the amount charged right away, $10.00. -->
-    <string name="ai_credits_unbilled">%1$s is waiting to be charged: at the start of next month if it’s at least %2$s, or right away at %3$s.</string>
-    <string name="ai_credits_keep_running">Keep classifiers running</string>
-    <!-- AiCreditsText.kt: %1$s is how many credits a cent buys, 1,000. -->
-    <string name="ai_credits_billing_rate">Past your credits, classifiers keep running at 1¢ per %1$s credits.</string>
-    <!-- AiCreditsText.kt: %1$s is what usage billing would cost this month at the reader's pace, such as $0.62. -->
-    <string name="ai_credits_billing_forecast">About %1$s this month at your pace.</string>
-    <string name="ai_credits_turn_on_billing">Turn on usage billing</string>
-    <!-- AiCreditsText.kt: describes ai_credits_turn_on_billing. %1$s is how many credits a cent buys, 1,000, and %2$s what it would cost this month at the reader's pace, such as $0.62. -->
-    <string name="ai_credits_turn_on_rate">1¢ per %1$s credits past your plan’s, about %2$s this month</string>
-    <!-- AiCreditsText.kt: %1$s is how many credits a cent buys, 1,000. -->
-    <string name="ai_credits_turn_on_rate_no_forecast">1¢ per %1$s credits past your plan’s</string>
-    <!-- AiCreditsText.kt: under ai_credits_turn_on_billing. %1$s is the 1st of next month, such as Dec 1. -->
-    <string name="ai_credits_or_wait">or wait until %1$s</string>
-    <string name="ai_credits_manage_billing">Manage billing</string>
-    <string name="ai_credits_change_limit">Change limit</string>
-    <!-- AiClassifierSections.kt and SubscriptionActivity.kt: opens AiCreditsActivity.kt. -->
-    <string name="ai_credits_open">See credits</string>
-    <!-- AiCreditsActivity.kt: %1$s is the credits the plan includes, such as 10,000. The plural follows %1$s. -->
-    <plurals name="ai_credits_plan_includes">
-        <item quantity="one">Your plan includes %1$s credit a month. A credit is about one story through a text classifier; an image classifier uses about 10 credits a story. Credits reset on the 1st, and unused ones don’t carry over.</item>
-        <item quantity="other">Your plan includes %1$s credits a month. A credit is about one story through a text classifier; an image classifier uses about 10 credits a story. Credits reset on the 1st, and unused ones don’t carry over.</item>
-    </plurals>
-    <!-- AiCreditsActivity.kt: %1$s is the credits used by the end of the month at the last week's pace, such as 8,200, and %2$s the credits the plan includes, such as 10,000. The plural follows %2$s. -->
-    <plurals name="ai_credits_forecast_month">
-        <item quantity="one">At this pace you’ll use about %1$s of your %2$s credit this month.</item>
-        <item quantity="other">At this pace you’ll use about %1$s of your %2$s credits this month.</item>
-    </plurals>
-    <string name="ai_credits_unlimited">This server doesn’t count credits, so natural language classifiers and X feeds always run.</string>
+    <!-- AiCreditsText.kt: like ai_credits_text_estimate for a site that publishes too little to spend a whole credit. -->
+    <string name="ai_credits_text_estimate_under_one">A text classifier on this site uses less than one credit a month.</string>
+    <string name="ai_credits_image_estimate_under_one">An image classifier on this site uses less than one credit a month.</string>
+    <string name="ai_credits_unlimited">Natural language classifiers and X feeds run without credits on this server.</string>
     <string name="ai_credits_load_failed">Couldn’t load your credits. Pull down to try again.</string>
-    <!-- AiCreditsActivity.kt: breakdown of this month's shared credit pool between classifiers and X feeds. -->
-    <string name="ai_credits_breakdown_ai">Natural language classifiers</string>
+    <!-- AiCreditsActivity.kt: what the month's credits went to: X feeds, each X feed, then natural language classifiers. -->
     <string name="ai_credits_breakdown_x">X feeds</string>
+    <string name="ai_credits_breakdown_ai">Natural language classifiers</string>
+    <!-- AiCreditsText.kt: %1$s is a credit amount, such as 12. -->
     <plurals name="ai_credits_value_credits">
         <item quantity="one">%1$s credit</item>
         <item quantity="other">%1$s credits</item>
     </plurals>
-    <!-- AiCreditsActivity.kt: %1$s is credits used (such as 9,000), %2$s is USD cost (such as $0.09). -->
-    <string name="ai_credits_value_credits_usd">%1$s credits (%2$s)</string>
-    <!-- AiCreditsActivity.kt: per-feed X cost. %1$s is credits (9,000), %2$s is USD ($0.09). -->
-    <string name="ai_credits_feed_value">%1$s (%2$s)</string>
-    <plurals name="ai_credits_x_posts">
-        <item quantity="one">%1$s post</item>
-        <item quantity="other">%1$s posts</item>
-    </plurals>
-    <plurals name="ai_credits_x_lookups">
-        <item quantity="one">%1$s profile lookup</item>
-        <item quantity="other">%1$s profile lookups</item>
-    </plurals>
-    <!-- AiCreditsActivity.kt: transparent rate card showing what credits cost for classifiers and X feeds. -->
+    <!-- AiCreditsActivity.kt: the rate card, from the prices the server sends. -->
     <string name="ai_credits_rates_title">What credits cost</string>
-    <string name="ai_credits_rate_credit_label">Credit rate</string>
-    <string name="ai_credits_rate_credit_value">1,000 credits = $0.01</string>
+    <string name="ai_credits_rates_subtitle">Your plan’s credits are used first.</string>
+    <!-- AiCreditsText.kt: %1$s is a credit's price in cents, such as 1, %2$s how many credits make a dollar, such as 100, and %3$s one dollar, $1. -->
+    <string name="ai_credits_rate_equals">1 credit = %1$s¢, so %2$s credits = %3$s.</string>
+    <string name="ai_credits_rate_x_post_label">X post</string>
+    <string name="ai_credits_rate_x_media_label">X post with photos or video</string>
+    <string name="ai_credits_rate_x_quoted_label">Quoted post</string>
+    <!-- AiCreditsText.kt: what a quoted post adds to an X post. %1$s is a credit amount, such as 1. -->
+    <plurals name="ai_credits_rate_more">
+        <item quantity="one">%1$s more credit</item>
+        <item quantity="other">%1$s more credits</item>
+    </plurals>
     <string name="ai_credits_rate_text_label">Text classifier</string>
-    <string name="ai_credits_rate_text_value">~1.4 credits / story</string>
     <string name="ai_credits_rate_image_label">Image classifier</string>
-    <string name="ai_credits_rate_image_value">~10 credits / story</string>
-    <string name="ai_credits_rate_x_post_label">X post read</string>
-    <string name="ai_credits_rate_x_post_value">%1$s credits (%2$s)</string>
-    <string name="ai_credits_rate_x_lookup_label">X profile lookup</string>
-    <string name="ai_credits_rate_x_lookup_value">%1$s credits (%2$s) / 30 days</string>
-    <string name="ai_credits_rate_x_empty_label">Empty X check</string>
-    <string name="ai_credits_rate_x_empty_value">0 credits ($0.00)</string>
-    <string name="ai_credits_rates_note">X feeds require usage billing on any plan, have no per-account feed cap, and exclude replies and retweets by default. Plan credits reset on the 1st and are used first.</string>
-    <!-- AiCreditsActivity.kt: usage billing keeps classifiers running past the plan's credits and enables X feeds. -->
+    <!-- AiCreditsText.kt: what a classifier spends. %1$s is how many stories one credit covers, such as 50. The plural follows %1$s. -->
+    <plurals name="ai_credits_rate_stories">
+        <item quantity="one">1 credit per %1$s story</item>
+        <item quantity="other">1 credit per %1$s stories</item>
+    </plurals>
+    <string name="ai_credits_rates_x_note">X feeds need usage billing on any plan. Checking an account that has nothing new is free, and replies and retweets are left out.</string>
+    <!-- AiCreditsActivity.kt: usage billing keeps classifiers running past the plan's credits and pays for X feeds. -->
     <string name="usage_billing_title">Usage billing</string>
-    <!-- AiCreditsText.kt: %1$s is how many credits a cent buys, 1,000. -->
-    <string name="usage_billing_x_offer">Follow unlimited X accounts on any plan and keep natural language classifiers running past your plan’s credits at 1¢ per %1$s.</string>
-    <!-- AiCreditsActivity.kt: %1$s is the first immediate charge ($5.00), %2$s is subsequent immediate charge ($10.00), %3$s is the month-end minimum ($5.00). -->
-    <string name="usage_billing_terms">Your first charge runs right away at %1$s; subsequent charges run right away at %2$s. Any remaining balance of at least %3$s is charged at the start of next month; smaller amounts wait.</string>
+    <!-- AiCreditsActivity.kt: beside usage_billing_title, whether usage billing is on. -->
+    <string name="usage_billing_on">On</string>
+    <string name="usage_billing_off">Off</string>
+    <!-- AiCreditsText.kt: %1$s is the plan's credits, such as 100, and %2$s a credit's price in cents, such as 1. The plural follows %1$s. -->
+    <plurals name="usage_billing_on_rate">
+        <item quantity="one">Usage billing is on. Credits past your plan’s %1$s are billed at %2$s¢ each.</item>
+        <item quantity="other">Usage billing is on. Credits past your plan’s %1$s are billed at %2$s¢ each.</item>
+    </plurals>
+    <!-- AiCreditsText.kt: usage billing on a plan without credits. %1$s is a credit's price in cents, such as 1. -->
+    <string name="usage_billing_on_rate_no_plan">Usage billing is on. Credits are billed at %1$s¢ each.</string>
+    <!-- AiCreditsText.kt: %1$s is a charge this month, such as $10.00, and %2$s its date, such as Dec 4. -->
+    <string name="usage_billing_month_charge">%1$s was charged to your card on %2$s.</string>
+    <!-- AiCreditsText.kt: %1$s is what usage billing hasn't charged yet, such as $0.37, %2$s the amount charged right away, such as $10.00, and %3$s the smallest charge at the start of a month, such as $5.00. -->
+    <string name="usage_billing_waiting">%1$s is waiting to be charged: right away once it reaches %2$s, or at the start of next month if it’s at least %3$s.</string>
+    <!-- AiCreditsText.kt: %1$s is the amount charged right away, such as $5.00, and %2$s the smallest charge at the end of a month, such as $5.00. -->
+    <string name="usage_billing_cadence">Your card is charged when the total reaches %1$s, or at the end of a month that reaches %2$s. Smaller amounts wait.</string>
+    <!-- AiCreditsText.kt: with a monthly limit. %1$s is what the month comes to at the reader's pace, such as $7.20. -->
+    <string name="usage_billing_pace">At your pace, the month comes to about %1$s.</string>
     <string name="usage_billing_set_up">Set up usage billing</string>
+    <!-- AiCreditsText.kt: under usage_billing_set_up. %1$s is a credit's price in cents, such as 1. -->
+    <string name="usage_billing_offer">Follow X accounts on any plan, and keep natural language classifiers running past your plan’s credits, at %1$s¢ a credit.</string>
+    <string name="usage_billing_only_past">You only pay for credits past the ones that come with your plan.</string>
+    <string name="usage_billing_limit_any_time">Set a monthly limit, or turn usage billing off any time.</string>
     <!-- AiCreditsActivity.kt: opens Stripe's billing portal, where the card can be changed and invoices seen. -->
     <string name="usage_billing_manage">Update card on Stripe</string>
     <string name="usage_billing_cancel">Turn off usage billing</string>
-    <!-- AiCreditsActivity.kt: %1$s is the smallest charge, $5.00. -->
+    <!-- AiCreditsText.kt: under usage_billing_cancel. %1$s is the smallest charge, such as $5.00. -->
+    <string name="usage_billing_off_note">Turning this off pauses X feed updates and charges any unbilled balance of at least %1$s.</string>
+    <!-- AiCreditsActivity.kt: %1$s is the smallest charge, such as $5.00. -->
     <string name="usage_billing_cancel_confirm">Turn off usage billing? X feed updates stop, natural language classifiers pause once this month’s credits are used, and credits past your plan’s are charged now if they come to at least %1$s.</string>
+    <!-- AiCreditsActivity.kt: usage_billing_cancel_confirm from a server that doesn't send its smallest charge. -->
+    <string name="usage_billing_cancel_confirm_plain">Turn off usage billing? X feed updates stop, and natural language classifiers pause once this month’s credits are used.</string>
     <string name="usage_billing_cancel_keep">Keep it on</string>
     <string name="usage_billing_cancelled">Usage billing is off.</string>
     <string name="usage_billing_cancel_failed">Couldn’t turn off usage billing. Please try again.</string>
@@ -1693,24 +1905,20 @@ people together to talk about the world.</string>
     <string name="usage_billing_limit_hint">No limit</string>
     <string name="usage_billing_limit_help">Classifiers and X feeds pause when usage billing reaches it. Leave empty for no limit.</string>
     <string name="usage_billing_limit_save">Save limit</string>
-    <string name="usage_billing_limit_saved">Monthly limit saved</string>
-    <string name="usage_billing_limit_cleared">Monthly limit removed</string>
+    <!-- AiCreditsActivity.kt: %1$s is the saved monthly limit, such as $20.00. -->
+    <string name="usage_billing_limit_saved_amount">Saved. Classifiers and X feeds pause at %1$s a month.</string>
+    <string name="usage_billing_limit_saved_none">Saved. No monthly limit.</string>
     <string name="usage_billing_limit_failed">Couldn’t save the monthly limit. Please try again.</string>
     <!-- AiCreditsActivity.kt: %1$s is an example amount, such as 10.50 or 10,50, in the language's decimal separator. -->
     <string name="usage_billing_limit_invalid">Enter the limit in dollars, such as %1$s.</string>
     <!-- AiCreditsText.kt: %1$s is the reader's monthly limit, such as $5.00. -->
     <string name="usage_billing_limit_read_only">Monthly limit: %1$s</string>
     <string name="usage_billing_no_limit">No monthly limit</string>
-    <string name="usage_billing_history_title">Usage billing history</string>
-    <string name="usage_billing_no_invoices">No usage billing invoices yet.</string>
+    <string name="usage_billing_history_title">Usage billing charges</string>
+    <string name="usage_billing_no_invoices">No usage billing charges yet.</string>
     <!-- AiCreditsActivity.kt: an invoice Stripe hasn't charged yet. -->
     <string name="usage_billing_upcoming">Upcoming</string>
     <string name="usage_billing_invoice">Invoice</string>
-    <!-- AiCreditsActivity.kt: how many AI credits an invoice line bills. %1$s is a whole number, such as 1,200. -->
-    <plurals name="usage_billing_quantity">
-        <item quantity="one">%1$s credit</item>
-        <item quantity="other">%1$s credits</item>
-    </plurals>
     <string name="usage_billing_stripe_failed">Couldn’t reach Stripe. Please try again.</string>
     <string name="usage_billing_already_active">Usage billing is already set up.</string>
     <string name="usage_billing_activating">Turning on usage billing. This takes a few seconds once Stripe confirms your payment details.</string>
@@ -1944,7 +2152,50 @@ people together to talk about the world.</string>
     <string name="describe_source_index">NewsBlur index</string>
     <string name="describe_matched_query">Matched “%1$s”</string>
     <string name="describe_waiting_verdict">Waiting for a verdict…</string>
+    <!-- DescribeTab.kt: editorial prompt studio header, metadata, collapsible summary, and topic eyebrows. -->
+    <string name="describe_editorial_subtitle">Tell NewsBlur what you like to read and we’ll scout both our feed index and the open web.</string>
+    <string name="describe_composer_meta">Judged matches · ~1 min</string>
+    <string name="describe_step_progress">Step %1$d of %2$d</string>
+    <plurals name="describe_queries_summary">
+        <item quantity="one">%d query · Index + open web</item>
+        <item quantity="other">%d queries · Index + open web</item>
+    </plurals>
+    <string name="describe_show_steps">Show search steps</string>
+    <string name="describe_hide_steps">Hide search steps</string>
+    <string name="describe_topic_apps">iOS Apps</string>
+    <string name="describe_topic_cities">Cities &amp; Transit</string>
+    <string name="describe_topic_games">Indie Games</string>
+    <string name="describe_topic_recipes">Cooking</string>
+    <string name="describe_topic_research">Science</string>
+    <string name="describe_topic_houses">Old Houses</string>
+    <string name="describe_topic_film">Film Photo</string>
+    <string name="describe_topic_local">Local News</string>
+    <string name="describe_topic_books">Sci-Fi &amp; Books</string>
+    <string name="describe_topic_systems">Systems</string>
+    <string name="describe_topic_cycling">Cycling</string>
     <string name="add_site_describe_row">Find feeds about “%1$s”</string>
+    <!-- AddSiteSheet.kt: hero, trending bar, and Describe autocomplete subtitles in the Window Light add-site sheet. -->
+    <string name="add_site_describe_subtitle">Describe topics, get matching feeds</string>
+    <string name="add_site_web_feed_subtitle">Turn any webpage into a feed</string>
+    <string name="add_site_trending_subtitle">Browse trending feeds &amp; search</string>
+    <string name="add_site_describe_row_subtitle">Describe what you want to read and NewsBlur finds matching feeds</string>
+    <!-- Window Light (Variation C) sheet header and section titles: AskAiSheet.kt, IntelTrainerSections.kt, ListenNowPlayingSheet.kt, ShareDialogFragment.java. -->
+    <string name="ask_ai_section_summarize">Summarize</string>
+    <string name="ask_ai_section_understand">Understand</string>
+    <string name="trainer_title_story">Train Story</string>
+    <string name="trainer_title_site">Train Site</string>
+    <string name="listen_now_playing_title">Now Playing</string>
+    <string name="share_sheet_title">Share on NewsBlur</string>
+    <!-- ShareDialogFragment.java & ReadingItemFragment.kt: S10 non-blocking share composer and highlight actions. -->
+    <string name="share_quote_button">Quote</string>
+    <string name="share_quote_empty_hint">Select text in the story to quote</string>
+    <string name="share_remove_quote">Remove quote</string>
+    <string name="share_expand">Expand</string>
+    <string name="share_compact">Compact</string>
+    <string name="share_unshare_short">Unshare</string>
+    <string name="share_update_button">Update</string>
+    <string name="highlight_action_quote_in_share">Quote in Share</string>
+    <string name="highlight_action_remove">Remove Highlight</string>
     <!-- NewStoriesPill.kt: stories that arrived for the open story list while it was on screen. -->
     <plurals name="new_stories_pill">
         <item quantity="one">%d new story</item>
@@ -2516,7 +2767,7 @@ people together to talk about the world.</string>
         <item quantity="other">Get a proposed set of folders for your %1$s sites, then approve or reject each change.</item>
     </plurals>
     <string name="organize_prompt_cta">See a proposal</string>
-    <string name="organize_prompt_later">Maybe later</string>
+    <string name="organize_prompt_later">No thanks</string>
     <string name="organize_prompt_close">Close</string>
     <!-- ManualOrganizeTab.kt, ManualOrganizeControls.kt and ManualOrganizeList.kt: the Manually Organize tab of Organize Sites, worded as the web dialog's (reader_organizer.js). -->
     <string name="organize_manual_sort">Sort</string>

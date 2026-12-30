@@ -8,7 +8,13 @@ from django.db.models import Count
 from django.template.loader import render_to_string
 from django.utils.translation import gettext, gettext_lazy, ngettext
 
-from apps.profile.models import MGiftCode, MSentEmail, Profile, RNewUserQueue
+from apps.profile.models import (
+    MGiftCode,
+    MSentEmail,
+    PaymentHistory,
+    Profile,
+    RNewUserQueue,
+)
 from apps.reader.models import UserSubscription, UserSubscriptionFolders
 from apps.social.models import MActivity, MInteraction, MSocialServices
 from newsblur_web.celeryapp import app
@@ -34,9 +40,10 @@ def EmailAICreditsPaused(user_id, reason):
 
 
 @app.task(name="charge-ai-credit-overage")
-def ChargeAICreditOverage(user_id, minimum_credits=None):
+def ChargeAICreditOverage(user_id, minimum_millicents=None):
     """tasks.py: Charges a reader's unbilled usage credits once they reach the active immediate
-    threshold ($5 before the first paid invoice, $10 after), queued by apps/analyzer/ai_credits.py."""
+    threshold ($5 before the first paid invoice, $10 after), queued by apps/analyzer/ai_credits.py
+    with the threshold in millicents, thousandths of a cent."""
     from apps.analyzer import ai_credits
 
     try:
@@ -44,7 +51,7 @@ def ChargeAICreditOverage(user_id, minimum_credits=None):
     except Profile.DoesNotExist:
         return
     if ai_credits.has_usage_billing(profile):
-        threshold = max(int(minimum_credits or 0), ai_credits.immediate_charge_credits(profile))
+        threshold = max(int(minimum_millicents or 0), ai_credits.immediate_charge_millicents(profile))
         ai_credits.charge_unbilled(profile, threshold)
 
 
@@ -386,6 +393,16 @@ def EmailFeedLimitNotifications():
         logging.user(
             user, f"~BB~FM~SBSent feed limit notification: {feed_count:,} feeds, deadline: {deadline_date}"
         )
+
+
+@app.task(name="recheck-store-receipts")
+def RecheckStoreReceipts():
+    """Settle payments that turned on a plan while Apple or Google couldn't be asked, and test purchases."""
+    from apps.profile.store_receipts import recheck_payment
+
+    payments = PaymentHistory.objects.filter(plan_before_check__isnull=False, user__isnull=False)
+    for payment in payments.select_related("user"):
+        recheck_payment(payment)
 
 
 @app.task(name="refund-unredeemed-gifts")

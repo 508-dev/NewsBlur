@@ -10,7 +10,7 @@
   <link href="/feed-page-2.xml" rel="next" type="application/atom+xml" />
   
 
-  <updated>2026-12-08T21:42:35-05:00</updated>
+  <updated>2026-12-28T22:03:55-05:00</updated>
   <id>https://blog.newsblur.com/feed.xml</id>
   <title type="html">The NewsBlur Blog</title>
   
@@ -20,6 +20,327 @@ A new sound of an old instrument.
   
   
 
+  
+  <entry>
+    <title type="html">Subscribe to feeds that require a login</title>
+    <link href="https://blog.newsblur.com/2026/12/29/private-feeds-with-a-login/" rel="alternate" type="text/html" title="Subscribe to feeds that require a login" />
+    <published>2026-12-29T03:00:00-05:00</published>
+    <updated>2026-12-29T03:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2026/12/29/private-feeds-with-a-login</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2026/12/29/private-feeds-with-a-login/">
+      <![CDATA[<p>Click the RSS link on a site you pay for and there’s the full text of every story. Paste that same address into NewsBlur and the site sends back a login page. Your browser knows you’re signed in. NewsBlur has to fetch the feed on its own.</p>
+
+<p>So I’ve added <strong>Feed login</strong>. You can now subscribe to feeds that use HTTP Basic, a bearer token, a cookie or a custom header. NewsBlur signs in for you every time it checks for new stories.</p>
+
+<p><img src="/assets/private-feeds-basic.png" alt="Add site with the HTTP Basic login form open for a Standard Ebooks collection" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="signing-in-to-a-feed">Signing in to a feed</h3>
+
+<p>On the web, click the <strong>+</strong> at the bottom of the sidebar or press <code class="language-plaintext highlighter-rouge">a</code>. Paste the feed’s HTTPS address and click <strong>Feed login</strong>. If you click <strong>Add site</strong> first and the publisher asks you to sign in, the form opens automatically.</p>
+
+<p>For <strong>HTTP Basic</strong>, enter the username and password the publisher gave you. Some feeds only need an email address. A reader on the forum <a href="https://forum.newsblur.com/t/issue-with-website-with-multiple-feeds/14000">wanted to follow the Martian collection at Standard Ebooks</a>. For that one, enter your contributor email as the username and leave the password blank.</p>
+
+<p>If the publisher gives you a different way to sign in, choose it from the same menu.</p>
+
+<ul>
+  <li>For <strong>Bearer token</strong>, paste just the token. NewsBlur adds the <code class="language-plaintext highlighter-rouge">Bearer</code> prefix.</li>
+  <li>For <strong>Cookie</strong>, paste the name and value together, as in <code class="language-plaintext highlighter-rouge">session=abc123</code>.</li>
+  <li>For <strong>Custom header</strong>, enter the header name, like <code class="language-plaintext highlighter-rouge">X-API-Key</code>, in one field and the key in the other.</li>
+</ul>
+
+<p><img src="/assets/private-feeds-header.png" alt="Custom header selected with X-API-Key entered as the header name" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>Click <strong>Add site</strong> and NewsBlur tries your login before subscribing. Your copy of the feed is private, so other readers can’t find it in search or subscribe to it.</p>
+
+<h3 id="already-subscribed">Already subscribed?</h3>
+
+<p>Open the site’s menu and choose <strong>Site Settings → Feed login</strong>. You can sign in to a feed you already follow without losing your folder, custom title or notifications.</p>
+
+<p><img src="/assets/private-feeds-settings.png" alt="The Feed login tab in Site Settings with an Update login button" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>If your password changes or a token expires, come back here to update it. NewsBlur checks that the new login works before replacing the old one.</p>
+
+<h3 id="availability">Availability</h3>
+
+<p>Feed login is available on the web with <a href="https://newsblur.com/?next=premium">Premium Archive or Premium Pro</a>. Use the final HTTPS address of the feed, since NewsBlur won’t follow redirects when signing in. The login applies to the feed only. It doesn’t unlock articles in Text view.</p>
+
+<p>Did I miss a way to sign in? Let me know on the <a href="https://forum.newsblur.com">NewsBlur forum</a>. Just the name of the login method is enough.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    
+    <summary type="html">
+      <![CDATA[Click the RSS link on a site you pay for and there’s the full text of every story. Paste that same address into NewsBlur and the site sends back a login page. Your browser knows you’re signed in. NewsBlur has to fetch the feed on its own.
+]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">Restyle everything: feeds, story titles, and stories</title>
+    <link href="https://blog.newsblur.com/2026/12/25/restyle-everything-feeds-story-titles-and-stories/" rel="alternate" type="text/html" title="Restyle everything: feeds, story titles, and stories" />
+    <published>2026-12-25T12:00:00-05:00</published>
+    <updated>2026-12-25T12:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2026/12/25/restyle-everything-feeds-story-titles-and-stories</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2026/12/25/restyle-everything-feeds-story-titles-and-stories/">
+      <![CDATA[<p>NewsBlur has looked about the same for a long time. You could pick a font, a size, and a theme, and that was most of it. I’ve spent the fall redrawing the three places you spend your time in, the feed list, the story titles, and the story itself, and giving each one its own <strong>Style</strong> menu full of presets.</p>
+
+<p>Every picture below is the same handful of stories. Nothing changed between them but the style and the theme.</p>
+
+<h3 id="story-titles">Story titles</h3>
+
+<p>Sixteen ways to draw a row, from a compact line to a full photo. This is <strong>Card</strong>, in the Warm theme.</p>
+
+<p><img src="/assets/reader-redesign-story-titles-warm-card.png" alt="Four stories from Cookie and Kate and Kitchn in the Warm theme, each drawn as a rounded cream card with its title, preview text, site and time, and a thumbnail on the right" style="width: 62%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p><strong>Cover</strong>, in Dark, hands the whole row to the photo.</p>
+
+<p><img src="/assets/reader-redesign-story-titles-dark-cover.png" alt="The same stories in the Dark theme, each a full-width photo with the title, site, and time in white over the bottom of it" style="width: 62%;margin: 24px auto;display: block;" /></p>
+
+<p><strong>Dateline</strong>, in Gray, puts a timeline down the left side.</p>
+
+<p><img src="/assets/reader-redesign-story-titles-gray-dateline.png" alt="The same four stories in the Gray theme with a vertical timeline of times and colored site dots on the left, titles and previews in the middle, and thumbnails on the right" style="width: 62%;margin: 24px auto;display: block;" /></p>
+
+<h3 id="the-story">The story</h3>
+
+<p>Twenty headers for an open story. <strong>Cover</strong> puts the title over the story’s lead photo.</p>
+
+<p><img src="/assets/reader-redesign-story-header-dark-cover.png" alt="Peanut Butter Blossoms open in the Dark theme with the Cover header: the site name, title, author, date, reading time, and tags in white over the story's photo above dark serif body text" style="width: 90%;margin: 24px auto;display: block;" /></p>
+
+<p><strong>Section</strong>, in Warm, leads with the story’s first tag like a magazine section.</p>
+
+<p><img src="/assets/reader-redesign-story-header-warm-section.png" alt="The same story in the Warm theme with the Section header: a colored square and uppercase first tag above the serif headline, separated by a thin rule from the site, date, author, and underlined tags over a bold bottom rule" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p><strong>Dateline</strong>, in Light, stamps the date in a card beside the headline.</p>
+
+<p><img src="/assets/reader-redesign-story-header-light-dateline.png" alt="The same story in the Light theme with the Dateline header: a calendar date card to the left of the headline, site icon, time, author, and tags" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="the-feed-list">The feed list</h3>
+
+<p>Twelve layouts for your sites and folders. <strong>Cards</strong>, in Gray, gives each folder a card of its own, while <strong>Color dots</strong>, in Dark, trades each site’s icon for a dot in its color.</p>
+
+<div style="display: flex;flex-wrap: wrap;gap: 24px;justify-content: center;align-items: flex-start;margin: 24px auto;">
+  <img src="/assets/reader-redesign-feed-list-gray-cards.png" alt="The Cooking, Tech, and Writers folders in the Gray theme drawn as rounded cards with site icons and round unread counts" style="width: 286px;max-width: 100%;display: block;" />
+  <img src="/assets/reader-redesign-feed-list-dark-dots.png" alt="The same Cooking, Tech, and Writers folders in the Dark theme with a colored dot in front of each site and plain unread counts on the right" style="width: 286px;max-width: 100%;display: block;" />
+</div>
+
+<p>And <strong>Large</strong>, in Light, gives each site a tinted icon badge and its unread count underneath.</p>
+
+<p><img src="/assets/reader-redesign-feed-list-light-large.png" alt="The same Cooking, Tech, and Writers folders in the Light theme using the Large preset, with uppercase folder labels, tinted square icon badges, bold site names, and colored unread counts underneath each site" style="width: 44%;max-width: 286px;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="grid-and-magazine">Grid and Magazine</h3>
+
+<p>The Grid and Magazine views get sixteen presets apiece, and each view remembers its own. This is <strong>Framed</strong> in the Grid, in Dark.</p>
+
+<p><img src="/assets/reader-redesign-grid-dark-framed.png" alt="The Cooking folder in the Dark theme using the Framed Grid preset, showing three columns of framed story cards with photos, site icons, titles, and previews" style="width: 100%;margin: 24px auto;display: block;" /></p>
+
+<p><strong>Cover</strong>, in Light, fills each tile edge to edge with the photo.</p>
+
+<p><img src="/assets/reader-redesign-grid-light-cover.png" alt="The same Cooking folder in the Light theme using the Cover Grid preset, with tall edge-to-edge story photos, site pills at the top left, and white titles at the bottom" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>And <strong>Overlapping Card</strong> in Magazine, in Light.</p>
+
+<p><img src="/assets/reader-redesign-magazine-light-overlap.png" alt="The same Cooking folder in Magazine view in the Light theme using the Overlapping Card preset, with a centered lead photo, a green tag pill, and an overlapping white headline card" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="where-to-find-it">Where to find it</h3>
+
+<p>On the web there are three <strong>Style</strong> buttons: at the bottom of the feed list, at the top of the story titles, and in the bottom right corner, which also replaces the old five-button layout bar. Each opens the menu for its own area, with tabs across the top to jump to the other two and a <strong>View</strong> switcher to flip between Full, Split, List, Magazine, and Grid per feed or folder. Pick a preset and the reader changes behind the menu as you click.</p>
+
+<p><img src="/assets/reader-redesign-style-menu-light.png" alt="The Story titles Style popover in the Light theme anchored to the Grid Framed pill in the bottom right taskbar, showing the Feeds, Story titles, and Story tabs, the Full, Split, List, Magazine, and Grid switcher, a Saved for this folder pill, grouped presets, and Grid layout controls" style="width: 68%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>Every preset is just a starting point. Underneath them, every piece is customizable on its own: you can change the order, weight, size, color, and styling of titles, bylines, previews, and counts, or hide entire parts altogether.</p>
+
+<p>In the iPhone, iPad, Mac, and Android apps, Style is in the toolbar of the feed list, the story list, and the story. On a phone it opens as a half sheet, so you can watch the list change above it.</p>
+
+<p>We went in a bunch of different directions with these presets, from classic print layouts to photo covers and quiet lists. I’d love to hear which ones you settle on, and what other directions you’d like to see.</p>
+
+<h3 id="a-new-logo">A new logo</h3>
+
+<p>Along with the new styles, NewsBlur has a new mark: an eight-ray sun paired with the original Erbar lettering from NewsBlur’s wordmark. It shows up across the web site, favicon, blog, and browser extensions, with light and dark app icons across iPhone, iPad, Mac, and Android.</p>
+
+<p><img src="/assets/reader-redesign-window-light.png" alt="The new NewsBlur folded eight-ray sun logo, wordmark, and app icon shown side by side on light and dark backgrounds" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="availability">Availability</h3>
+
+<p>Style and the new logo are live on the web now and come to the iPhone, iPad, Mac, and Android apps in their next update. If a preset looks wrong in your theme, tell me which one on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    <category term="ios" />
+    
+    <category term="android" />
+    
+    <category term="macos" />
+    
+    
+    <summary type="html">
+      <![CDATA[NewsBlur has looked about the same for a long time. You could pick a font, a size, and a theme, and that was most of it. I’ve spent the fall redrawing the three places you spend your time in, the feed list, the story titles, and the story itself, and...]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">Customize your keyboard shortcuts, or bring them from Google Reader</title>
+    <link href="https://blog.newsblur.com/2026/12/15/customize-your-keyboard-shortcuts/" rel="alternate" type="text/html" title="Customize your keyboard shortcuts, or bring them from Google Reader" />
+    <published>2026-12-15T03:00:00-05:00</published>
+    <updated>2026-12-15T03:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2026/12/15/customize-your-keyboard-shortcuts</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2026/12/15/customize-your-keyboard-shortcuts/">
+      <![CDATA[<p>NewsBlur has always been built for the keyboard. Press <code class="language-plaintext highlighter-rouge">?</code> and you get the list of every shortcut. But it was only ever a list. If <code class="language-plaintext highlighter-rouge">s</code> wasn’t where your fingers expected saving to be, or the thing you do fifty times a day had no key at all, there was nothing you could do about it. And plenty of you still have Google Reader’s keys in your hands, all these years later.</p>
+
+<p>Now every shortcut on the web can be changed. Click a key to replace it, give an action a second or third key, or pick a whole set of keys from the reader you came from.</p>
+
+<p><img src="/assets/keyboard-shortcuts-dialog.png" alt="The Keyboard shortcuts dialog on the NewsBlur preset. Shortcuts are listed in two columns under Reading &amp; Moving and Story Actions, each with its keys on the right, and several new actions have an Assign key button" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="changing-a-key">Changing a key</h3>
+
+<p>Click any key and press the one you want instead. Click the <code class="language-plaintext highlighter-rouge">+</code> beside an action to give it another key, and the <code class="language-plaintext highlighter-rouge">×</code> on a key to take it away. Modifiers work, so <code class="language-plaintext highlighter-rouge">Shift</code>, <code class="language-plaintext highlighter-rouge">Ctrl</code>, <code class="language-plaintext highlighter-rouge">Option</code> and <code class="language-plaintext highlighter-rouge">Cmd</code> combinations are all fair game.</p>
+
+<p>If the key you press already does something, NewsBlur tells you what, and you choose whether to move it or try another.</p>
+
+<p><img src="/assets/keyboard-shortcuts-conflict.png" alt="Adding a key to Save / unsave story. The f key was pressed, and a notice under the row reads f is already assigned to Full screen, with buttons to Reassign to Save / unsave story or Try another key" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>Every change is saved to your account as you make it, so your keys follow you to any browser you sign in on. Each change can be undone right after you make it, each action can go back to its preset, and a <strong>Customized</strong> tab shows only the ones you’ve changed.</p>
+
+<h3 id="two-keys-in-a-row">Two keys in a row</h3>
+
+<p>A shortcut can also be two keys pressed one after the other, like <code class="language-plaintext highlighter-rouge">g</code> then <code class="language-plaintext highlighter-rouge">s</code>. Switch the recorder to <strong>2-key sequence</strong> and press them in order.</p>
+
+<p><img src="/assets/keyboard-shortcuts-sequence.png" alt="Recording a 2-key sequence for Save / unsave story. The z key has been pressed and the recorder reads Now press 2nd key" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>When you press the first key of a sequence while reading, a small panel shows every key that can come next, so there’s nothing to memorize.</p>
+
+<p><img src="/assets/keyboard-shortcuts-chord-hud.png" alt="The panel that appears after pressing g on the Google Reader preset, listing the second keys: h for Dashboard, a for Open Everything, s for Saved Stories, and eight more" style="width: 50%;margin: 24px auto;display: block;" /></p>
+
+<h3 id="presets">Presets</h3>
+
+<p>The <strong>Preset</strong> button at the top of the dialog swaps the whole set of keys at once.</p>
+
+<p><img src="/assets/keyboard-shortcuts-presets.png" alt="The Preset menu open over the dialog, listing NewsBlur, Google Reader, Feedly, Inoreader, and Vim, each with a few of its keys and a one line description" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<ul>
+  <li><strong>NewsBlur</strong> is the default, with the keys you already know.</li>
+  <li><strong>Google Reader</strong> brings back <code class="language-plaintext highlighter-rouge">g</code> then <code class="language-plaintext highlighter-rouge">a</code> for everything, <code class="language-plaintext highlighter-rouge">g</code> then <code class="language-plaintext highlighter-rouge">s</code> for saved stories, <code class="language-plaintext highlighter-rouge">g</code> then <code class="language-plaintext highlighter-rouge">h</code> for the dashboard, and <code class="language-plaintext highlighter-rouge">u</code> for the sidebar.</li>
+  <li><strong>Feedly</strong> and <strong>Inoreader</strong> follow those readers’ keys as closely as NewsBlur’s features allow.</li>
+  <li><strong>Vim</strong> has <code class="language-plaintext highlighter-rouge">gg</code> and <code class="language-plaintext highlighter-rouge">G</code> for the first and last story, <code class="language-plaintext highlighter-rouge">Ctrl+d</code> and <code class="language-plaintext highlighter-rouge">Ctrl+u</code> to scroll, <code class="language-plaintext highlighter-rouge">dd</code> to mark a story read, and <code class="language-plaintext highlighter-rouge">yy</code> to copy its link.</li>
+</ul>
+
+<p>A preset is a starting point. Change any key afterward, and if you switch presets later, NewsBlur asks whether to keep the keys you changed.</p>
+
+<h3 id="35-new-things-to-put-on-a-key">35 new things to put on a key</h3>
+
+<p>While every shortcut was being moved into one place, I went looking for things that should have had one. There are now 78 actions, and 35 of them are new. Some come with a key on the NewsBlur preset:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">1</code>, <code class="language-plaintext highlighter-rouge">2</code>, <code class="language-plaintext highlighter-rouge">3</code> and <code class="language-plaintext highlighter-rouge">4</code> switch to the Original, Feed, Text and Story views</li>
+  <li><code class="language-plaintext highlighter-rouge">[</code> and <code class="language-plaintext highlighter-rouge">]</code> go to the previous and next folder</li>
+  <li><code class="language-plaintext highlighter-rouge">w</code> opens the story in the Text view</li>
+  <li><code class="language-plaintext highlighter-rouge">d</code> cycles through the themes</li>
+  <li><code class="language-plaintext highlighter-rouge">,</code> opens Preferences</li>
+  <li><code class="language-plaintext highlighter-rouge">Shift+C</code> copies the story’s link</li>
+</ul>
+
+<p>The rest are marked <strong>New</strong> and wait for you to give them a key: jump to the first or last story, scroll within a story, copy a story’s text, print it, switch straight to a layout, or open Saved Stories, Read Stories, or Infrequent Site Stories.</p>
+
+<h3 id="arrow-keys-and-the-space-bar">Arrow keys and the space bar</h3>
+
+<p>What the arrow keys and the space bar do used to be set in Preferences. Those settings now live in the dialog’s <strong>Scrolling</strong> tab, next to everything else about the keyboard.</p>
+
+<p><img src="/assets/keyboard-shortcuts-scrolling.png" alt="The Scrolling tab of the Keyboard shortcuts dialog, with drawn cards for what the left and right arrows, the up and down arrows, and the space bar do, and a slider for scroll distance" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<h3 id="where-to-find-it">Where to find it</h3>
+
+<p>Press <code class="language-plaintext highlighter-rouge">?</code> anywhere in the reader. The dialog is also under <strong>Keyboard</strong> in the manage menu (the gear in the bottom left), and on the Keyboard tab of Preferences.</p>
+
+<div style="display: flex;gap: 16px;justify-content: center;align-items: flex-start;margin: 24px auto;">
+  <img src="/assets/keyboard-shortcuts-manage-menu.png" alt="The manage menu with Keyboard listed under Features &amp; Tips" style="width: 26%;border: 1px solid rgba(0,0,0,0.1);margin: 0;" />
+  <img src="/assets/keyboard-shortcuts-preferences.png" alt="The Keyboard tab of Preferences, showing the active preset, what the arrow keys and space bar are set to, and an Open keyboard shortcuts button" style="width: 68%;border: 1px solid rgba(0,0,0,0.1);margin: 0;" />
+</div>
+
+<p>To move your keys somewhere else or keep a copy, <strong>Import / Export</strong> at the bottom of the dialog gives you the whole keymap as JSON.</p>
+
+<h3 id="availability">Availability</h3>
+
+<p>Anyone can open the dialog and read the list. Changing keys, switching presets, and the Scrolling settings are part of <a href="https://newsblur.com/?next=premium">NewsBlur Premium</a>, along with Premium Archive and Premium Pro.</p>
+
+<p>Customizable shortcuts are live on the web now. If a preset is missing a key you remember from another reader, or there’s something you do all day that still can’t be put on a key, let me know on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    
+    <summary type="html">
+      <![CDATA[NewsBlur has always been built for the keyboard. Press ? and you get the list of every shortcut. But it was only ever a list. If s wasn’t where your fingers expected saving to be, or the thing you do fifty times a day had no key at all, there...]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">Remove repeated text from your feeds without hiding the stories</title>
+    <link href="https://blog.newsblur.com/2026/12/13/remove-repeated-text-from-your-feeds-without-hiding-the-stories/" rel="alternate" type="text/html" title="Remove repeated text from your feeds without hiding the stories" />
+    <published>2026-12-13T12:00:00-05:00</published>
+    <updated>2026-12-13T12:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2026/12/13/remove-repeated-text-from-your-feeds-without-hiding-the-stories</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2026/12/13/remove-repeated-text-from-your-feeds-without-hiding-the-stories/">
+      <![CDATA[<p>Every MacRumors story ends the same way: “This article, [title] first appeared on MacRumors.com” and a link to discuss it in their forums. Someone on the forum <a href="https://forum.newsblur.com/t/hide-certain-text-pattern-from-post-body/13982">asked for a way to hide that text</a> without hiding the stories, so the Intelligence Trainer now has a Hide Text section.</p>
+
+<p>Select “Discuss this article in our forums” right in the story and choose <strong>Hide this text</strong>. The trainer opens with those words filled in. You can edit the pattern and see what it removes before you save.</p>
+
+<p><img src="/assets/hide-text-selection.webp" alt="The MacRumors footer selected in the web reader with Hide this text next to Highlight and Train" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>You can also type a pattern directly into the trainer. For the line that includes the story title, replace the title with <code class="language-plaintext highlighter-rouge">*</code> so the same pattern works on every story. The wildcard stops at the end of the paragraph or a line break.</p>
+
+<p><img src="/assets/hide-text-trainer.webp" alt="The Hide Text section of the trainer with This article, &quot;*&quot; first appeared on MacRumors.com typed in, a Hides 1 passage in this story badge, the matching MacRumors line highlighted in pink, and two saved patterns as dark pills" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+
+<p>Like other classifiers, a pattern can apply to one site, a folder, or every site. A few worth setting up:</p>
+
+<ul>
+  <li><code class="language-plaintext highlighter-rouge">This article, "*" first appeared on MacRumors.com</code> and <code class="language-plaintext highlighter-rouge">Discuss this article in our forums</code> on MacRumors.</li>
+  <li><code class="language-plaintext highlighter-rouge">The post * appeared first on *</code> on all your sites, since WordPress adds it to thousands of blogs.</li>
+  <li><code class="language-plaintext highlighter-rouge">View this email in your browser</code> on your newsletters folder.</li>
+  <li><code class="language-plaintext highlighter-rouge">^Sponsored by .*$</code> as a regex, which removes a paragraph only when it starts with “Sponsored by”. Regex patterns need Premium Pro.</li>
+</ul>
+
+<p>Hide Text never hides a story or changes its score. When a story has text hidden, a “Show hidden text” link sits next to the date, and clicking it brings the text back in pink.</p>
+
+<p><img src="/assets/hide-text-story-hidden.webp" alt="The top and end of a MacRumors story about the Disney+ app, with Show hidden text next to the date and the story ending at Related Forum: iPhone" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto 12px;display: block;" /></p>
+
+<p><img src="/assets/hide-text-story-revealed.webp" alt="The same story after clicking the link: the header says Hide text again and both MacRumors footer lines are back, highlighted in pink" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 12px auto 24px;display: block;" /></p>
+
+<p>Hidden text stays out of the Text view and Listen too. Hide Text is available now on the web with Premium Archive and Premium Pro. Set up a pattern on the web and it works on your iPhone, iPad, Mac, and Android devices the next time they fetch stories. The next app updates add “Hide this text” to the selection menu, the trainer section, and the “Show hidden text” link.</p>
+
+<p>Thanks to AvocadoToast for the idea. If there’s boilerplate a pattern can’t catch, let me know on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    <category term="ios" />
+    
+    <category term="android" />
+    
+    <category term="macos" />
+    
+    
+    <summary type="html">
+      <![CDATA[Every MacRumors story ends the same way: “This article, [title] first appeared on MacRumors.com” and a link to discuss it in their forums. Someone on the forum asked for a way to hide that text without hiding the stories, so the Intelligence Trainer now has a Hide Text section.
+]]>
+    </summary>
+    
+  </entry>
   
   <entry>
     <title type="html">X (Twitter) feeds are back on NewsBlur with usage-based billing</title>
@@ -41,23 +362,24 @@ A new sound of an old instrument.
   <li>Open <strong>Add Site</strong> (<strong>+</strong> at the bottom of the sidebar) and paste any public profile address, like <code class="language-plaintext highlighter-rouge">https://x.com/newsblur</code>. Old <code class="language-plaintext highlighter-rouge">twitter.com/username</code> links work too and reuse existing feeds.</li>
 </ol>
 
-<p><img src="/assets/x-feeds-add-site-hint.png" alt="The Add Site popup with https://x.com/newsblur entered in the box, showing the credit cost per post and per 30-day profile lookup along with a link to turn on usage billing" style="width: 70%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+<p><img src="/assets/x-feeds-add-site-hint.png" alt="The Add Site popup with https://x.com/newsblur entered in the box, showing what an X post costs along with a link to turn on usage billing" style="width: 70%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
 
 <p>If you still have older X feeds sitting paused in your sidebar, NewsBlur won’t start charging for them on its own. Refresh one manually or re-add it once usage billing is on to wake it back up.</p>
 
 <h3 id="what-it-costs">What it costs</h3>
 
-<p>Each X post delivered costs 750 credits ($0.0075), which is just under a penny per post, or about 133 posts per dollar. Credits are billed at 1¢ per 1,000 ($1 per 100,000) in the same monthly pool and Stripe invoice as natural language classifiers. Paid plans spend their included monthly credits first (100 on Premium, 10,000 on Premium Archive, and 100,000 on Premium Pro), though usage billing must be on to add or fetch X feeds.</p>
+<p>Each X post delivered costs 1 credit, and a credit is 1¢, so 100 credits is $1. A post with photos or video costs 2 credits, and a quoted post adds 1 more. Credits come from the same monthly pool and Stripe invoice as natural language classifiers. Paid plans spend their included monthly credits first (10 on Premium, 100 on Premium Archive, and 1,000 on Premium Pro), though usage billing must be on to add or fetch X feeds.</p>
 
 <ul>
-  <li><strong>X post:</strong> 750 credits ($0.0075), just under a penny per post delivered.</li>
-  <li><strong>X profile lookup:</strong> 1,500 credits ($0.015), run once when you add an account and cached for 30 days to pick up its name, bio, and avatar.</li>
-  <li><strong>Empty check:</strong> 0 credits ($0.00) when an account has no new posts.</li>
+  <li><strong>X post:</strong> 1 credit (1¢) per post delivered.</li>
+  <li><strong>X post with photos or video:</strong> 2 credits.</li>
+  <li><strong>Quoted post:</strong> 1 more credit when a post quotes another post.</li>
+  <li><strong>Profile lookups and empty checks:</strong> free.</li>
 </ul>
 
 <p>Your first card charge runs right away once unbilled usage hits $5. After that, charges run right away at $10. At the end of the month, any remaining balance of at least $5 is billed, and anything smaller rolls over to a later month.</p>
 
-<p><img src="/assets/x-feeds-usage-credits.png" alt="The Usage credits tab in Account on the web, showing the month's credit bar, the split between natural language classifiers and X feeds with per-feed totals, the rate card, and usage billing controls with a $10 monthly limit" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
+<p><img src="/assets/x-feeds-usage-credits.png" alt="The Usage credits tab in Account on the web, showing the month's credits, the split between natural language classifiers and X feeds with per-feed totals, the rate card, and usage billing controls with a $10 monthly limit" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
 
 <h3 id="how-x-feeds-are-fetched">How X feeds are fetched</h3>
 
@@ -584,15 +906,26 @@ A new sound of an old instrument.
   </entry>
   
   <entry>
-    <title type="html">Reddit feeds are back on NewsBlur</title>
-    <link href="https://blog.newsblur.com/2026/11/21/reddit-feeds-are-back/" rel="alternate" type="text/html" title="Reddit feeds are back on NewsBlur" />
+    <title type="html">Reddit RSS feeds are back on NewsBlur</title>
+    <link href="https://blog.newsblur.com/2026/11/21/reddit-feeds-are-back/" rel="alternate" type="text/html" title="Reddit RSS feeds are back on NewsBlur" />
     <published>2026-11-21T14:18:05-05:00</published>
     <updated>2026-11-21T14:18:05-05:00</updated>
     <id>https://blog.newsblur.com/2026/11/21/reddit-feeds-are-back</id>
     <content type="html" xml:base="https://blog.newsblur.com/2026/11/21/reddit-feeds-are-back/">
-      <![CDATA[<p>In the middle of October, Reddit started refusing NewsBlur’s requests for subreddit feeds, and by early November every Reddit feed in NewsBlur had stopped updating. It <a href="https://forum.newsblur.com/t/13890">came up on the forum</a> right away. Reddit is also retiring its RSS feeds.</p>
+      <![CDATA[<p>In the middle of October, Reddit started refusing NewsBlur’s requests for subreddit feeds with 403 and 429 errors and “You’ve been blocked by network security” responses. By early November, every Reddit RSS feed in NewsBlur had stopped updating. It <a href="https://forum.newsblur.com/t/13890">came up on the forum</a> right away, alongside news that Reddit is retiring its public RSS feeds.</p>
 
-<p>Since November 10, NewsBlur gets Reddit posts from <a href="https://redlisten.com">RedListen</a>, a service that serves Reddit’s own listings. Subreddit, user, multireddit, comment, and search feeds all update again, and you don’t need to change anything.</p>
+<p>Since November 10, Reddit feeds are working again on NewsBlur. NewsBlur now gets Reddit posts from <a href="https://redlisten.com">RedListen</a>, a service that serves Reddit’s own listings. Subreddit, user, multireddit, comment, and search feeds all update again, and existing subscribers don’t need to change anything.</p>
+
+<h3 id="how-to-follow-a-subreddit-in-newsblur">How to follow a subreddit in NewsBlur</h3>
+
+<p>If you are looking for a way to keep reading Reddit in an RSS reader after Reddit’s network security blocks and RSS shutdown, open <strong>Add Site</strong> (<strong>+</strong> at the bottom of the sidebar) on <a href="https://www.newsblur.com/">NewsBlur</a> and paste any public Reddit URL:</p>
+
+<ul>
+  <li>A subreddit like <code class="language-plaintext highlighter-rouge">https://www.reddit.com/r/programming</code></li>
+  <li>A user profile, multireddit, comment thread, or Reddit search URL</li>
+</ul>
+
+<p>NewsBlur turns it into a feed automatically, and it works on every NewsBlur plan including Free.</p>
 
 <h3 id="whats-different">What’s different</h3>
 
@@ -620,8 +953,7 @@ A new sound of an old instrument.
     
     
     <summary type="html">
-      <![CDATA[In the middle of October, Reddit started refusing NewsBlur’s requests for subreddit feeds, and by early November every Reddit feed in NewsBlur had stopped updating. It came up on the forum right away. Reddit is also retiring its RSS feeds.
-]]>
+      <![CDATA[In the middle of October, Reddit started refusing NewsBlur’s requests for subreddit feeds with 403 and 429 errors and “You’ve been blocked by network security” responses. By early November, every Reddit RSS feed in NewsBlur had stopped updating. It came up on the forum right away, alongside news that Reddit...]]>
     </summary>
     
   </entry>
@@ -1819,204 +2151,6 @@ A new sound of an old instrument.
     <summary type="html">
       <![CDATA[I’m announcing two new global feeds: a redesigned Global Shared Stories and a new feed called Good Reads.
 ]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Custom app icons for iOS, Mac, and Android</title>
-    <link href="https://blog.newsblur.com/2026/05/15/custom-app-icons/" rel="alternate" type="text/html" title="Custom app icons for iOS, Mac, and Android" />
-    <published>2026-05-15T00:00:00-04:00</published>
-    <updated>2026-05-15T00:00:00-04:00</updated>
-    <id>https://blog.newsblur.com/2026/05/15/custom-app-icons</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2026/05/15/custom-app-icons/">
-      <![CDATA[<p>Someone on the forum posted <a href="https://forum.newsblur.com/t/a-long-ish-list-of-ideas-and-bugs/13674/11">a long-ish list of ideas</a>, and one of them was small enough that I built it the same week: let people change the NewsBlur app icon. Your home screen is yours, and an app you open dozens of times a day should look the way you want it to. So premium subscribers can now choose a custom app icon on iOS, Mac, and Android.</p>
-
-<p>There are 12 color flavors: Sunrise Gold, Ember Orange, Coral Rose, Ruby Red, Plum Berry, Lavender Iris, Atlantic Blue, Arctic Cyan, Teal Mint, Meadow Sage, Slate Gray, and Sepia Cocoa. Every flavor comes in a light and a dark variant, so there are 24 icons to pick from. Match a bright home screen, match a dark one, or just pick the color you like best.</p>
-
-<p><img src="/assets/app-icons-preferences.png" style="width: 50%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>To change yours, open Preferences and find the App Icon section, then tap Choose Icon. The chooser shows a live preview of every flavor, and the new icon takes effect right away.</p>
-
-<div style="display: flex; gap: 12px; justify-content: center; margin: 24px auto;">
-<img src="/assets/app-icons-ios.png" style="width: 42%;border: 1px solid rgba(0,0,0,0.1);" />
-<img src="/assets/app-icons-android.png" style="width: 42%;border: 1px solid rgba(0,0,0,0.1);" />
-</div>
-
-<p>Custom app icons are available now on the latest iOS, Mac, and Android apps for any premium subscriber. If you have an idea for a flavor that’s missing, or anything else, let me know on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
-]]>
-    </content>
-    
-    
-    
-    <category term="ios" />
-    
-    <category term="android" />
-    
-    
-    <summary type="html">
-      <![CDATA[Someone on the forum posted a long-ish list of ideas, and one of them was small enough that I built it the same week: let people change the NewsBlur app icon. Your home screen is yours, and an app you open dozens of times a day should look the way...]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Introducing Premium Pro: high-frequency fetching for instant notifications</title>
-    <link href="https://blog.newsblur.com/2026/04/06/premium-pro/" rel="alternate" type="text/html" title="Introducing Premium Pro: high-frequency fetching for instant notifications" />
-    <published>2026-04-06T00:00:00-04:00</published>
-    <updated>2026-04-06T00:00:00-04:00</updated>
-    <id>https://blog.newsblur.com/2026/04/06/premium-pro</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2026/04/06/premium-pro/">
-      <![CDATA[<p>Some of you don’t just read the news. You monitor it. You’re tracking competitors, watching for security disclosures, following regulatory changes, or covering a beat where being 30 minutes late means you missed the story. NewsBlur has always been a great reader, but for people who need it to be a monitoring tool, I wanted to build something that takes feed fetching and filtering seriously.</p>
-
-<p>Premium Pro is the new top tier. It includes everything in <a href="https://newsblur.com/pricing/archive">Premium Archive</a> and adds two things that matter when speed is the priority: high-frequency fetching and a 10,000 site limit. And when you pair that with Premium Archive features like classifier-driven notifications, Pro becomes a real-time monitoring system.</p>
-
-<h3 id="every-feed-fetched-every-5-minutes">Every feed fetched every 5 minutes</h3>
-
-<p>This is the headline feature. When you’re on Pro, every single feed in your account is checked every 5 minutes. This isn’t based on how often the feed publishes or how popular it is. It’s every feed, every time, regardless.</p>
-
-<!-- SCREENSHOT: Feed statistics showing 5-minute fetch interval -->
-<p><img src="/assets/pro-fetch-frequency.png" style="width: 90%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>For context, most RSS readers check feeds every hour or two. Even NewsBlur’s Premium tier updates feeds up to 5x more often than standard, but Pro goes further. If a CVE drops, a competitor publishes a press release, or a regulatory filing appears, you’ll see it in minutes, not hours.</p>
-
-<h3 id="notifications-that-actually-keep-up">Notifications that actually keep up</h3>
-
-<p>Fast fetching only matters if you find out about new stories quickly. NewsBlur has a full notification system that pairs perfectly with Pro’s 5-minute polling. You can enable notifications per feed and choose whether to be notified about all unread stories or only Focus stories that match your intelligence training.</p>
-
-<p>Notifications go to every platform at once: iOS push notifications, Android push notifications, browser notifications on the web, Mac notifications, and email. Set up a few critical feeds with notifications enabled and you have a real-time alerting pipeline built on RSS.</p>
-
-<!-- SCREENSHOT: iOS push notifications from NewsBlur -->
-<p><img src="/assets/pro-notifications-all-platforms.png" style="width: 50%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<h3 id="classifier-driven-notifications-supercharged-by-pro">Classifier-driven notifications, supercharged by Pro</h3>
-
-<p>Premium Archive recently added the ability to attach notifications directly to individual classifiers. Train a tag, author, title keyword, or phrase, and turn on notifications for that specific classifier. Track a specific author across a folder of feeds. Watch for a tag like “layoffs” or “acquisition” across your entire account. Get pinged the moment a story about a competitor shows up anywhere in your subscriptions. Classifier notifications work at every scope: per-feed, per-folder, or global across all your feeds.</p>
-
-<p>These classifiers now come in three flavors. Standard classifiers match exact tags, authors, and keywords. Regex classifiers let you write patterns like <code class="language-plaintext highlighter-rouge">\bCVE-\d{4}-\d+\b</code> to catch any CVE identifier, or <code class="language-plaintext highlighter-rouge">iPhone|iPad|MacBook</code> to track multiple products in a single classifier. And natural language classifiers let you describe what you’re looking for in plain English, like “stories about startup funding rounds over $50M” or “any mention of regulatory action against tech companies.” All three types can have notifications attached.</p>
-
-<!-- SCREENSHOT: Classifier tag with Notify on Match popover -->
-<p><img src="/assets/pro-classifier-notification.png" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>On their own, classifier notifications are already useful. But on Pro, where every feed is checked every 5 minutes, they become something else entirely. Create a natural language classifier for exactly the kind of story you’re watching for, attach a notification, and within minutes of that story appearing in any of your feeds, you have a push notification on your phone. That’s the difference between knowing about something the same day and knowing about it the same hour. If you’re already using classifier notifications on Premium Archive, Pro is what makes them fast enough for real monitoring.</p>
-
-<h3 id="follow-up-to-10000-sites">Follow up to 10,000 sites</h3>
-
-<p>Pro raises the feed limit to 10,000. Premium supports 1,024 sites, Premium Archive supports 4,096, and Pro takes it to 10,000. If you need comprehensive coverage across industries, beats, competitors, or research domains, this is the ceiling you’ve been looking for.</p>
-
-<h3 id="everything-in-archive-included">Everything in Archive, included</h3>
-
-<p>Pro includes the full <a href="https://newsblur.com/pricing/archive">Premium Archive</a> feature set. That means every story archived and searchable forever, Ask AI for answering questions about stories, full-text content training, global and folder-scoped intelligence training, per-feed auto-mark-read timers, and more. Pro adds speed and precision on top of that foundation.</p>
-
-<p>You also get priority support, so when you need help, you’re at the front of the line.</p>
-
-<h3 id="pricing">Pricing</h3>
-
-<p>Premium Pro is $29/month. It’s monthly rather than yearly because the high-frequency fetching infrastructure costs more to operate. You’re paying for dedicated polling of up to 10,000 feeds every 5 minutes. If your work depends on being the first to know, Pro pays for itself.</p>
-
-<p>You can upgrade from the <a href="https://newsblur.com/?next=premium">Premium page</a> on the web. If you have feedback or ideas for Pro, I’d love to hear them on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[Some of you don’t just read the news. You monitor it. You’re tracking competitors, watching for security disclosures, following regulatory changes, or covering a beat where being 30 minutes late means you missed the story. NewsBlur has always been a great reader, but for people who need it to be...]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Widely Read Stories and Long Reads: surfacing stories worth your time</title>
-    <link href="https://blog.newsblur.com/2026/04/05/widely-read-stories-and-long-reads/" rel="alternate" type="text/html" title="Widely Read Stories and Long Reads: surfacing stories worth your time" />
-    <published>2026-04-05T00:00:00-04:00</published>
-    <updated>2026-04-05T00:00:00-04:00</updated>
-    <id>https://blog.newsblur.com/2026/04/05/widely-read-stories-and-long-reads</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2026/04/05/widely-read-stories-and-long-reads/">
-      <![CDATA[<p>There are two questions I keep coming back to when I open my reader: what are other people reading right now, and what’s worth setting aside time for? Not what’s trending on social media or what an algorithm thinks will get clicks. What are actual readers spending their time on?</p>
-
-<p>Two new feeds in the sidebar answer those questions: <strong>Widely Read Stories</strong> and <strong>Long Reads</strong>. Both are ranked by actual reading time rather than clicks or social shares.</p>
-
-<h3 id="widely-read-stories">Widely Read Stories</h3>
-
-<p>This feed collects stories that three or more NewsBlur readers have spent meaningful time with over the past week. “Meaningful time” means at least 3 seconds of actual reading, so quick scrolls and accidental opens don’t count. The list is refreshed every hour and stories are sorted by publish date, so you see the latest widely read articles first.</p>
-
-<p><img src="/assets/widely-read-stories.png" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>Think of it as a window into what the NewsBlur community is reading right now. It’s not an algorithm trying to maximize engagement. It’s just the stories that real people are spending their time on.</p>
-
-<h3 id="long-reads">Long Reads</h3>
-
-<p>The Long Reads feed takes a different angle. Instead of counting readers, it ranks stories by average time spent per reader. A story that five people each read for four minutes ranks higher than a story that fifty people glanced at for thirty seconds. This naturally surfaces longer, deeper articles that reward sustained attention.</p>
-
-<p><img src="/assets/long-reads.png" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<h3 id="your-classifiers-apply-here-too">Your classifiers apply here too</h3>
-
-<p>These aren’t just raw lists of stories. When you open Widely Read Stories or Long Reads, your trained classifiers run against every story. Tags, authors, titles, and text classifiers all apply, so stories from feeds you’ve trained show up with the same green and red intelligence scoring you see everywhere else in NewsBlur. If you’ve trained a tag as interesting or an author as disliked, those scores carry through into the trending feeds.</p>
-
-<p><img src="/assets/widely-read-classifiers.png" style="width: 80%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<h3 id="dashboard-support">Dashboard support</h3>
-
-<p>Both feeds are available as dashboard river options. Open your dashboard settings, pick “Widely Read Stories” or “Long Reads” from the river dropdown, and the feed appears as a panel alongside your other dashboard rivers.</p>
-
-<p><img src="/assets/widely-read-dashboard.png" style="width: 100%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<h3 id="availability">Availability</h3>
-
-<p>Widely Read Stories and Long Reads are available now on the web. Look for them in the sidebar below Global Shared Stories. If you have feedback or ideas, please share them on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[There are two questions I keep coming back to when I open my reader: what are other people reading right now, and what’s worth setting aside time for? Not what’s trending on social media or what an algorithm thinks will get clicks. What are actual readers spending their time on?...]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Quote and share highlighted text from any story</title>
-    <link href="https://blog.newsblur.com/2026/04/03/quote-and-share/" rel="alternate" type="text/html" title="Quote and share highlighted text from any story" />
-    <published>2026-04-03T00:00:00-04:00</published>
-    <updated>2026-04-03T00:00:00-04:00</updated>
-    <id>https://blog.newsblur.com/2026/04/03/quote-and-share</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2026/04/03/quote-and-share/">
-      <![CDATA[<p>When you share a story on NewsBlur, sometimes the whole article isn’t the point. You want to call out a specific paragraph, a key finding, a sentence that made you think. Until now, you’d have to manually copy-paste text into the comment box and add your own formatting. Now you can select any text in a story, click Quote, and it drops into the share dialog as a styled blockquote, ready for you to add your own commentary underneath.</p>
-
-<h3 id="how-it-works">How it works</h3>
-
-<p>Select text in any story and a popover appears with the usual options: Highlight, Train, and Search. There’s now a new option: <strong>Quote</strong>. Click it, and the share dialog opens with your selected text rendered as a blockquote above the comment field.</p>
-
-<p><img src="/assets/quote-selection-popover.png" style="width: 80%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>Add your own comment below the quote, or just share the quote by itself. The share button updates to say “Share with comment” when there’s a quote or comment present. If you change your mind, click the × on the blockquote to remove it.</p>
-
-<p><img src="/assets/quote-share-dialog.png" style="width: 80%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>Once shared, the blockquote renders with a left border and italic styling in the comment thread, so other readers can see exactly what caught your eye before reading your take on it.</p>
-
-<p><img src="/assets/quote-shared-comment.png" style="width: 80%;border: 1px solid rgba(0,0,0,0.1);margin: 24px auto;display: block;" /></p>
-
-<p>The quote feature works anywhere text selection is available: the story detail view, highlighted text, and search results. It’s available now on the web. If you have feedback or ideas, please share them on the <a href="https://forum.newsblur.com">NewsBlur forum</a>.</p>
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[When you share a story on NewsBlur, sometimes the whole article isn’t the point. You want to call out a specific paragraph, a key finding, a sentence that made you think. Until now, you’d have to manually copy-paste text into the comment box and add your own formatting. Now you...]]>
     </summary>
     
   </entry>

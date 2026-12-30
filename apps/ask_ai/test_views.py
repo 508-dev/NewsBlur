@@ -135,6 +135,11 @@ class Test_TranscribeAudio(SimpleTestCase):
 
 class Test_AskAIModelCompatibility(SimpleTestCase):
     def setUp(self):
+        # test_views.py: these tests are about model resolution, so the stand-in story skips the
+        # subscription check apps/ask_ai/views.py runs before queueing.
+        can_read = patch("apps.ask_ai.views.FeedCredential.can_read_story", return_value=True)
+        can_read.start()
+        self.addCleanup(can_read.stop)
         self.factory = RequestFactory()
         self.user = SimpleNamespace(pk=1, is_anonymous=False, is_authenticated=True)
         self.local = {

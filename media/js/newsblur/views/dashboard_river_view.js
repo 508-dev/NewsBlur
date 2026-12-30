@@ -62,7 +62,7 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
             </h5>\
             \
             <div class="NB-view-river">\
-                <div class="NB-module-item <% if (single_column) { %>NB-story-pane-south<% } else { %>NB-story-pane-west<% } %>">\
+                <div class="NB-module-item NB-st-scope <% if (single_column) { %>NB-story-pane-south<% } else { %>NB-story-pane-west<% } %>">\
                     <div class="NB-story-titles"></div>\
                 </div>\
             </div>\
@@ -79,6 +79,9 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
         this.render_columns();
 
         this.$stories = this.$(".NB-module-item .NB-story-titles");
+        if (NEWSBLUR.Appearance && NEWSBLUR.Appearance.apply_dashboard_river) {
+            NEWSBLUR.Appearance.apply_dashboard_river(this);
+        }
 
         // console.log(['dashboard stories view', this.$stories, this.options, this.$stories.el]);
 
@@ -117,26 +120,56 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
         var feed_id = this.model.get('river_id');
         var read_filter = NEWSBLUR.assets.view_setting(feed_id, "read_filter");
         var order = NEWSBLUR.assets.view_setting(feed_id, "order");
+        var date_filter = NEWSBLUR.assets.dashboard_date_filter ?
+            NEWSBLUR.assets.dashboard_date_filter(feed_id) :
+            { label: '' };
         // dashboard_river_view.js maps view setting identifiers to display labels; the identifiers stay untranslated.
         var read_filter_labels = { all: gettext("All"), unread: gettext("Unread") };
         var order_labels = { newest: gettext("Newest"), oldest: gettext("Oldest") };
         var $options = $(_.template('<div class="NB-feedbar-options-container">\
-            <span class="NB-feedbar-options" role="button">\
+            <span class="NB-feedbar-options <% if (date_label) { %>NB-has-date-filter<% } %>" role="button">\
                 <div class="NB-icon"></div>\
                 <%- read_filter_label %>\
                 &middot;\
                 <%- order_label %>\
+                <% if (date_label) { %>\
+                    &middot;\
+                    <span class="NB-feedbar-options-date"><%- date_label %></span>\
+                <% } %>\
             </span>\
         </div>', {
             read_filter_label: read_filter_labels[read_filter] || read_filter,
-            order_label: order_labels[order] || order
+            order_label: order_labels[order] || order,
+            date_label: date_filter.label || ''
         }));
 
         this.$(".NB-module-river-settings").html($options);
     },
 
+    is_starred_river: function (river_id) {
+        return NEWSBLUR.assets.is_starred_river_id(river_id || this.model.get('river_id'));
+    },
+
+    // dashboard_river_view.js: Curated/virtual rivers (Global, Read, Trending, Timeless) are not
+    // backed by a user folder's feed list, so they must not fall back to All Site Stories or accept
+    // realtime RSS story inserts.
+    is_curated_river: function (river_id) {
+        river_id = river_id || this.model.get('river_id');
+        var target_river_id = NEWSBLUR.assets.dashboard_target_river_id
+            ? NEWSBLUR.assets.dashboard_target_river_id(river_id)
+            : river_id;
+        return target_river_id == "river:global" ||
+            target_river_id == "river:read" ||
+            _.string.startsWith(target_river_id, 'trending:') ||
+            _.string.startsWith(target_river_id, 'timeless:');
+    },
+
     feeds: function (include_read) {
         var river_id = this.model.get('river_id');
+
+        if (this.is_starred_river(river_id)) {
+            return [];
+        }
 
         if (_.string.startsWith(river_id, 'feed:')) {
             return [parseInt(river_id.replace('feed:', ''), 10)];
@@ -214,6 +247,9 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
     // ==========
 
     redraw: function () {
+        if (NEWSBLUR.Appearance && NEWSBLUR.Appearance.apply_dashboard_river) {
+            NEWSBLUR.Appearance.apply_dashboard_river(this);
+        }
         this.story_titles.render({ immediate: true });
     },
 
@@ -246,24 +282,34 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
             this.options.query = feed.get('query');
         }
 
+        var river_id = this.model.get('river_id');
+        var date_filter = NEWSBLUR.assets.dashboard_date_filter ?
+            NEWSBLUR.assets.dashboard_date_filter(river_id) :
+            { resolved_start: '', resolved_end: '' };
         options = _.extend({
             global_feed: this.options.global_feed,
             infrequent: this.options.infrequent,
             trending_type: this.options.trending_type,
             query: this.options.query,
+            date_filter_start: date_filter.resolved_start || null,
+            date_filter_end: date_filter.resolved_end || null
         }, options || {});
         if (options.feed_selector) return;
 
-        var feeds = this.feeds();
-        if (!feeds.length) return;
+        // dashboard_river_view.js: Resolve search:<target>:<query> river IDs before checking
+        // curated rivers so saved Timeless/trending searches still load for readers with no RSS subs.
+        var is_starred_river = this.is_starred_river(river_id);
+        var is_curated_river = this.is_curated_river(river_id);
+        var has_date_filter = !!(options.date_filter_start || options.date_filter_end);
+        // dashboard_river_view.js: Include feeds without recent unreads when a date range filter is active.
+        var feeds = (is_starred_river || is_curated_river) ? [] : this.feeds(has_date_filter);
+        if (!is_starred_river && !is_curated_river && !feeds.length) return;
         if (!this.$stories.length) return;
-        if (this.model.get('river_id') == "river:global") feeds = [];
-        if (_.string.startsWith(this.model.get('river_id'), 'trending:')) feeds = [];
 
-        // console.log(['dashboard river load_stories', this.model.get('river_id'), this.page, feeds, options, this.$stories.length]);
+        // console.log(['dashboard river load_stories', river_id, this.page, feeds, options, this.$stories.length]);
         this.page = 1;
         this.story_titles.show_loading();
-        NEWSBLUR.assets.fetch_dashboard_stories(this.model.get('river_id'), feeds, this.page, this.options.dashboard_stories, options,
+        NEWSBLUR.assets.fetch_dashboard_stories(river_id, feeds, this.page, this.options.dashboard_stories, options,
             _.bind(this.post_load_stories, this), NEWSBLUR.app.taskbar_info.show_stories_error);
 
         this.setup_dashboard_refresh();
@@ -277,11 +323,18 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
     },
 
     fill_out: function (options) {
+        var river_id = this.model.get('river_id');
+        var date_filter = NEWSBLUR.assets.dashboard_date_filter ?
+            NEWSBLUR.assets.dashboard_date_filter(river_id) :
+            { resolved_start: '', resolved_end: '' };
         options = _.extend({
             global_feed: this.options.global_feed,
             infrequent: this.options.infrequent,
-            query: this.options.query
+            query: this.options.query,
+            date_filter_start: date_filter.resolved_start || null,
+            date_filter_end: date_filter.resolved_end || null
         }, options || {});
+        var has_date_filter = !!(options.date_filter_start || options.date_filter_end);
 
         if (this.options.dashboard_stories.length == 0) {
             this.show_end_line();
@@ -295,45 +348,58 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
             this.complete_fill();
             return;
         }
-        var dashboard_count = parseInt(NEWSBLUR.assets.view_setting(this.model.get('river_id'), 'dashboard_count'), 10);
-        // console.log(['dashboard_count', this.model.get('river_id'), visible, dashboard_count, options.new_stories == 0]);
+        var is_starred_river = this.is_starred_river(river_id);
+        var dashboard_count = parseInt(NEWSBLUR.assets.view_setting(river_id, 'dashboard_count'), 10);
+        // console.log(['dashboard_count', river_id, visible, dashboard_count, options.new_stories == 0]);
         if (visible >= dashboard_count) {
             this.complete_fill();
             return;
         }
 
-        var counts = NEWSBLUR.assets.folders.unread_counts();
-        var unread_view = NEWSBLUR.assets.preference('unread_view');
-        if (unread_view >= 1) {
-            // console.log(['counts', counts['ps'], visible, this.page]);
-            if (counts['ps'] <= visible) {
-                this.show_end_line();
-                return;
-            }
-            if (this.page > 60) {
-                this.complete_fill();
-                return;
-            }
-        } else {
-            if (counts['nt'] <= visible) {
-                this.show_end_line();
-                return;
-            }
+        if (is_starred_river || has_date_filter) {
+            // dashboard_river_view.js: saved/highlights and date-filtered modules paginate independently of unread feed counts.
             if (this.page > 20) {
                 this.complete_fill();
                 return;
             }
+        } else {
+            var counts = NEWSBLUR.assets.folders.unread_counts();
+            var unread_view = NEWSBLUR.assets.preference('unread_view');
+            if (unread_view >= 1) {
+                // console.log(['counts', counts['ps'], visible, this.page]);
+                if (counts['ps'] <= visible) {
+                    this.show_end_line();
+                    return;
+                }
+                if (this.page > 60) {
+                    this.complete_fill();
+                    return;
+                }
+            } else {
+                if (counts['nt'] <= visible) {
+                    this.show_end_line();
+                    return;
+                }
+                if (this.page > 20) {
+                    this.complete_fill();
+                    return;
+                }
+            }
         }
 
         if (options.new_stories == 0) {
-            this.complete_fill();
+            if (is_starred_river || has_date_filter) {
+                this.show_end_line();
+            } else {
+                this.complete_fill();
+            }
             return;
         }
 
-        var feeds = this.feeds();
+        var feeds = is_starred_river ? [] : this.feeds(has_date_filter);
         this.page += 1;
         this.story_titles.show_loading();
-        NEWSBLUR.assets.fetch_dashboard_stories(this.model.get('river_id'), feeds, this.page, this.options.dashboard_stories, options,
+        NEWSBLUR.assets.fetch_dashboard_stories(river_id, feeds, this.page, this.options.dashboard_stories, options,
             _.bind(this.post_load_stories, this), NEWSBLUR.app.taskbar_info.show_stories_error);
     },
 
@@ -352,10 +418,17 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
 
     open_story: function (story) {
         var river_id = this.model.get('river_id');
+        var date_filter = NEWSBLUR.assets.dashboard_date_filter ?
+            NEWSBLUR.assets.dashboard_date_filter(river_id) :
+            { resolved_start: '', resolved_end: '' };
         var options = {
             dashboard_transfer: this.options.dashboard_stories,
             story_id: story && story.id
         };
+        if (date_filter.resolved_start || date_filter.resolved_end) {
+            options.date_filter_start = date_filter.resolved_start || null;
+            options.date_filter_end = date_filter.resolved_end || null;
+        }
         console.log(['Opening dashboard story', story, this.options]);
 
         if (this.options.query) {
@@ -375,6 +448,12 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
             NEWSBLUR.reader.open_river_blurblogs_stories(_.extend({
                 global: true
             }, options));
+        } else if (river_id == 'trending:timeless_reads' || _.string.startsWith(river_id, 'timeless:')) {
+            // dashboard_river_view.js: Route Timeless Reads dashboard stories to open_timeless_stories before trending:.
+            var timeless_theme = _.string.startsWith(river_id, 'timeless:') ? river_id.replace('timeless:', '') : '';
+            NEWSBLUR.reader.open_timeless_stories(_.extend({
+                theme: timeless_theme
+            }, options));
         } else if (_.string.startsWith(river_id, 'trending:')) {
             NEWSBLUR.reader.open_trending_stories(_.extend({
                 trending_type: river_id.replace('trending:', '')
@@ -388,6 +467,26 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
             }
         } else if (river_id == "river:read") {
             NEWSBLUR.reader.open_read_stories(options);
+        } else if (river_id == "starred-highlights") {
+            NEWSBLUR.reader.open_starred_stories(_.extend({
+                highlights: true,
+                model: NEWSBLUR.assets.starred_feeds.get('starred-highlights')
+            }, options));
+        } else if (river_id == "starred") {
+            NEWSBLUR.reader.open_starred_stories(options);
+        } else if (_.string.startsWith(river_id, "starred:")) {
+            var starred_model = NEWSBLUR.assets.get_feed(river_id);
+            if (starred_model && starred_model.get('is_highlights')) {
+                NEWSBLUR.reader.open_starred_stories(_.extend({
+                    highlights: true,
+                    model: starred_model
+                }, options));
+            } else {
+                NEWSBLUR.reader.open_starred_stories(_.extend({
+                    tag: starred_model ? starred_model.tag_slug() : river_id.replace('starred:', ''),
+                    model: starred_model
+                }, options));
+            }
         } else if (_.string.startsWith(river_id, "social:")) {
             NEWSBLUR.reader.open_social_stories(river_id, options);
         } else if (_.string.startsWith(river_id, 'feed:')) {
@@ -402,11 +501,37 @@ NEWSBLUR.Views.DashboardRiver = Backbone.View.extend({
 
     complete_fill: function () {
         // console.log(['complete_fill', this.model.get('river_id')])
+        var river_id = this.model.get('river_id');
+        if (this.is_starred_river(river_id) || this.is_curated_river(river_id)) {
+            return;
+        }
         var feeds = this.feeds();
-        NEWSBLUR.assets.complete_river(this.model.get('river_id'), feeds, this.page);
+        NEWSBLUR.assets.complete_river(river_id, feeds, this.page);
     },
 
     new_story: function (story_hash, timestamp) {
+        var river_id = this.model.get('river_id');
+        // dashboard_river_view.js: Starred, curated (Timeless/Trending/Global/Read), and saved-search
+        // modules do not accept ordinary realtime RSS inserts from All Site Stories.
+        if (this.is_starred_river(river_id) || this.is_curated_river(river_id) || _.string.startsWith(river_id, 'search:')) {
+            return;
+        }
+        var date_filter = NEWSBLUR.assets.dashboard_date_filter ?
+            NEWSBLUR.assets.dashboard_date_filter(river_id) :
+            { resolved_start: '', resolved_end: '' };
+        var numeric_timestamp = parseInt(timestamp, 10);
+        if (date_filter.resolved_end) {
+            var end_ts = Date.parse(date_filter.resolved_end + 'T23:59:59Z') / 1000;
+            if (!isNaN(end_ts) && numeric_timestamp > end_ts) {
+                return;
+            }
+        }
+        if (date_filter.resolved_start) {
+            var start_ts = Date.parse(date_filter.resolved_start + 'T00:00:00Z') / 1000;
+            if (!isNaN(start_ts) && numeric_timestamp < start_ts) {
+                return;
+            }
+        }
         var current_timestamp = Math.floor(Date.now() / 1000);
         if (timestamp > (current_timestamp + 60 * 60)) {
             console.log(['New story newer than current time + 1 hour',

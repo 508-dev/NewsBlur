@@ -21,12 +21,36 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
     runner: function () {
         var self = this;
         this.options.onOpen = _.bind(function () {
+            if (self.options.tab) {
+                self.switch_tab(self.options.tab);
+            }
             this.resize_modal();
+            if (self.options.tab) {
+                self.switch_tab(self.options.tab);
+            }
             if (self.options.scroll_to === 'briefing') {
                 _.defer(function () {
                     var $target = self.$modal.find('.NB-preference-briefing-enabled');
                     if ($target.length) {
                         $target[0].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                });
+            } else if (self.options.scroll_to === 'layout') {
+                _.defer(function () {
+                    var $target = self.$modal.find('.NB-preference-layout');
+                    if ($target.length) {
+                        $target[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                });
+            } else if (self.options.scroll_to === 'days_of_unread') {
+                _.defer(function () {
+                    var $target = self.$modal.find('.NB-preference-daysofunread');
+                    if ($target.length) {
+                        $target[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        $target.addClass('NB-highlighted');
+                        _.delay(function () {
+                            $target.removeClass('NB-highlighted');
+                        }, 2000);
                     }
                 });
             }
@@ -183,10 +207,8 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         return this.make_tab('general', [
             this.make_group(gettext('Appearance'), [
                 this.make_row('NB-preference-appearance', gettext('Theme'), null, this.make_theme_chooser()),
-                this.make_row('NB-preference-density', gettext('Spacing'), gettext('Rows in the sidebar and the story list'), this.make_cards('density', [
-                    { value: 'compact', caption: gettext('Compact'), art: 'density-compact', tip: gettext('Compact spacing: more dense') },
-                    { value: 'comfortable', caption: gettext('Comfortable'), art: 'density-comfortable', tip: gettext('Comfortable spacing: less dense') }
-                ])),
+                this.make_row('NB-preference-style-link-general', gettext('Spacing & fonts'), gettext('Density, fonts, and row styles live in the Style menu'),
+                    $.make('a', { className: 'NB-pref-action NB-splash-link NB-link-open-style', 'data-area': 'feeds', href: '#' }, gettext('Customize in Style →'))),
                 // reader_preferences.js: Motion is two stored preferences, animations and reduce_motion.
                 // None turns animations off, Reduced keeps them with reduce_motion on, Full is neither.
                 this.make_row('NB-preference-motion', gettext('Motion'), gettext('How panes and stories move'), [
@@ -257,13 +279,14 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                     ]),
                     $.make('div', { className: 'NB-pref-detail' }, this.make_autoopen_folders())
                 ]),
-                this.make_row('NB-preference-showglobalsharedstories', gettext('Special Folders'), gettext('Built-in story lists in the sidebar'), this.make_chips([
+                this.make_row('NB-preference-showglobalsharedstories', gettext('Special Folders'), gettext('Built-in story lists in the sidebar'), this.make_chips(_.compact([
                     { id: 'NB-preference-showglobalsharedstories-1', name: 'show_global_shared_stories', label: gettext('Global Shared Stories') },
                     { id: 'NB-preference-showinfrequentsitestories-1', name: 'show_infrequent_site_stories', label: gettext('Infrequent Site Stories') },
                     { id: 'NB-preference-showwidelyreadstories-1', name: 'show_widely_read_stories', label: gettext('Widely Read Stories') },
                     { id: 'NB-preference-showlongreads-1', name: 'show_long_reads', label: gettext('Long Reads') },
-                    { id: 'NB-preference-showgoodreads-1', name: 'show_good_reads', label: gettext('Good Reads') }
-                ])),
+                    { id: 'NB-preference-showgoodreads-1', name: 'show_good_reads', label: gettext('Good Reads') },
+                    NEWSBLUR.Globals.is_staff ? { id: 'NB-preference-showtimelessreads-1', name: 'show_timeless_reads', label: gettext('Timeless Reads') } : null
+                ]))),
                 this.make_row('NB-preference-briefing-enabled', gettext('Daily Briefing'), gettext('AI-curated summary of your top stories'), this.make_cards('briefing_enabled', [
                     { value: 'true', caption: gettext('On'), art: 'briefing-on', tip: gettext('Enable daily briefings') },
                     { value: 'false', caption: gettext('Off'), art: 'briefing-off', tip: gettext('Turn off automatic briefing generation') }
@@ -277,6 +300,10 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                     { value: 'grid', caption: gettext('Grid'), art: 'layout-grid', tip: gettext('Stories as cards in a grid') },
                     { value: 'magazine', caption: gettext('Magazine'), art: 'layout-magazine', tip: gettext('Roomy rows with a picture and a preview') }
                 ]), this.make_override_links('layout', gettext('You can override this on a per-site basis.'))),
+                this.make_row('NB-preference-mobile-layout', gettext('Small screens'), gettext('Layout on phones and tablets'), this.make_cards('mobile_layout', [
+                    { value: 'auto', caption: gettext('Mobile layout'), art: 'layout-list', tip: gettext('Use the stacked touch layout on narrow screens and portrait tablets') },
+                    { value: 'desktop', caption: gettext('Desktop layout'), art: 'layout-split', tip: gettext('Always use the multi-pane desktop layout, including 3-pane Split view') }
+                ])),
                 // reader_preferences.js: order and read filter are not form fields. change_view_setting
                 // moves NB-active between these cards and serialize_preferences reads it back.
                 this.make_row('NB-preference-view-setting', gettext('Default story order'), null, [
@@ -299,17 +326,8 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                         ])
                     ])
                 ]),
-                this.make_row('NB-preference-showcontentpreview', gettext('Story content preview'), null, this.make_cards('show_content_preview', [
-                    { value: 1, caption: gettext('Title and preview'), art: 'preview-on', tip: gettext('Show a preview of the story') },
-                    { value: 0, caption: gettext('Title only'), art: 'preview-off', tip: gettext('Don\'t show a preview, only show the story title') }
-                ])),
-                this.make_row('NB-preference-showimagepreview', gettext('Image preview'), null, this.make_cards('image_preview', [
-                    { value: 'small-left', caption: gettext('Small, left'), art: 'image-small-left', tip: gettext('Small image thumbnail on the left') },
-                    { value: 'small-right', caption: gettext('Small, right'), art: 'image-small-right', tip: gettext('Small image thumbnail on the right') },
-                    { value: 'large-left', caption: gettext('Large, left'), art: 'image-large-left', tip: gettext('Large image thumbnail on the left') },
-                    { value: 'large-right', caption: gettext('Large, right'), art: 'image-large-right', tip: gettext('Large image thumbnail on the right') },
-                    { value: 'none', caption: gettext('None'), art: 'image-none', tip: gettext('Don\'t show a thumbnail') }
-                ])),
+                this.make_row('NB-preference-style-link-titles', gettext('Previews & style'), gettext('Text previews, image previews, image side, and row styles live in the Style menu'),
+                    $.make('a', { className: 'NB-pref-action NB-splash-link NB-link-open-style', 'data-area': 'titles', href: '#' }, gettext('Customize story titles in Style →'))),
                 this.make_row('NB-preference-realtimenewstories', gettext('New stories'), gettext('Show new stories as they arrive'), this.make_cards('realtime_new_stories', [
                     { value: 'true', caption: gettext('In a pill'), art: 'pill-on', tip: gettext('Offer them in an "N new stories" pill') },
                     { value: 'false', caption: gettext('On reload'), art: 'pill-off', tip: gettext('Only show them when the list reloads') }
@@ -474,52 +492,76 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
     },
 
     make_keyboard_tab: function () {
-        var make_keys = function (keys) {
-            return _.map(keys, function (key) {
-                return $.make('div', { className: 'NB-keyboard-shortcut-key' }, [key]);
-            });
+        var ks = NEWSBLUR.KeyboardShortcuts;
+        var preset_name = ks ? ks.get_preset().name() : gettext('NewsBlur');
+        var modified_count = ks ? ks.get_modified_action_ids().length : 0;
+        var preset_summary = modified_count > 0
+            ? interpolate(gettext('%(preset)s (%(count)s customized)'), {
+                preset: preset_name,
+                count: modified_count
+            }, true)
+            : preset_name;
+
+        var horiz = NEWSBLUR.assets.preference('keyboard_horizontalarrows') || 'view';
+        var vert = NEWSBLUR.assets.preference('keyboard_verticalarrows') || 'story';
+        var arrow_px = parseInt(NEWSBLUR.assets.preference('arrow_scroll_spacing'), 10) || 100;
+        var space_act = NEWSBLUR.assets.preference('space_bar_action') || 'next_unread';
+        var space_pct = parseInt(NEWSBLUR.assets.preference('space_scroll_spacing'), 10) || 40;
+
+        var horiz_label = horiz == 'site' ? gettext('Next site') : gettext('Switch views');
+        var vert_label = vert == 'scroll'
+            ? interpolate(gettext('Scroll %(pixels)spx'), { pixels: arrow_px }, true)
+            : gettext('Next story');
+        var space_labels = {
+            'next_unread': gettext('Next unread at the end'),
+            'next_unread_50': gettext('Next unread halfway'),
+            'scroll_only': gettext('Scroll only')
         };
+        var space_summary = (space_labels[space_act] || space_labels['next_unread']) + ' \u00B7 ' + space_pct + '%';
 
         return this.make_tab('keyboard', [
-            (!NEWSBLUR.Globals.is_premium && $.make('div', { className: 'NB-preferences-notpremium' },
-                interpolate(_.escape(gettext('You must have a %(link_start)spremium account%(link_end)s to change keyboard shortcuts.')), {
-                    link_start: '<span class="NB-splash-link NB-premium-link">',
-                    link_end: '</span>'
-                }, true))),
-            this.make_group(gettext('Arrow keys'), [
-                this.make_row('NB-preference-keyboard-horizontalarrows', make_keys(['&#x2190;', '&#x2192;']), null, this.make_cards('keyboard_horizontalarrows', [
-                    { value: 'view', caption: gettext('Switch views'), art: 'keys-views', tip: gettext('Switch between views (original, feed, text, story)') },
-                    { value: 'site', caption: gettext('Next site'), art: 'keys-sites', tip: gettext('Open the next site/folder') }
-                ], !NEWSBLUR.Globals.is_premium)),
-                this.make_row('NB-preference-keyboard-verticalarrows', make_keys(['&#x2193;', '&#x2191;']), null, [
-                    this.make_cards('keyboard_verticalarrows', [
-                        { value: 'story', caption: gettext('Next story'), art: 'keys-stories', tip: gettext('Navigate between stories') },
-                        { value: 'scroll', caption: gettext('Scroll the story'), art: 'keys-scroll', tip: gettext('Scroll the story by the distance set below') }
-                    ], !NEWSBLUR.Globals.is_premium),
-                    // reader_preferences.js: slide_arrow_scroll_spacing_slider fills the
-                    // text on both sides of the slider from one translated sentence.
-                    $.make('label', { className: 'NB-pref-detail NB-pref-slider-line', 'for': 'NB-preference-keyboard_verticalarrows-1' }, [
-                        $.make('span', { className: 'NB-preference-slider-before' }),
-                        $.make('span', { className: 'NB-tangle-arrowscrollspacing-control NB-preference-slider', 'data-var': 'arrow' }),
-                        $.make('span', { className: 'NB-preference-slider-after NB-tangle-arrowscrollspacing' }),
-                        $.make('input', { name: 'arrow_scroll_spacing', value: NEWSBLUR.Preferences.arrow_scroll_spacing, type: 'hidden' })
-                    ])
-                ])
-            ]),
-            this.make_group(gettext('Space bar'), [
-                this.make_row('NB-preference-keyboard-spacebar', make_keys(['space']), null, [
-                    this.make_cards('space_bar_action', [
-                        { value: 'next_unread', caption: gettext('Next unread at the end'), art: 'space-bottom', tip: gettext('Open next unread story when bottom of story is visible') },
-                        { value: 'next_unread_50', caption: gettext('Next unread halfway'), art: 'space-half', tip: gettext('Open next unread story when story is half-way up') },
-                        { value: 'scroll_only', caption: gettext('Scroll only'), art: 'space-scroll', tip: gettext('Only page down in story, do not open next unread story') }
+            this.make_group(gettext('Keyboard shortcuts & scrolling'), [
+                $.make('div', { className: 'NB-preference NB-pref-ks-hub' }, [
+                    $.make('div', { className: 'NB-pref-ks-hub-top' }, [
+                        $.make('div', { className: 'NB-pref-ks-hub-icon', 'aria-hidden': 'true' }),
+                        $.make('div', { className: 'NB-pref-ks-hub-copy' }, [
+                            $.make('div', { className: 'NB-pref-ks-hub-title' },
+                                gettext('All keyboard settings live in the Keyboard Shortcuts dialog')),
+                            $.make('div', { className: 'NB-pref-ks-hub-desc' },
+                                NEWSBLUR.Globals.is_premium
+                                    ? gettext('Rebind any shortcut, switch between presets (NewsBlur, Google Reader, Feedly, Inoreader, Vim), and configure arrow key and spacebar scrolling in one place.')
+                                    : gettext('View all keyboard shortcuts and configure spacebar scrolling. Upgrade to Premium to customize shortcuts, presets, and arrow scrolling.'))
+                        ])
                     ]),
-                    // reader_preferences.js: slide_space_scroll_spacing_slider fills the
-                    // text on both sides of the slider from one translated sentence.
-                    $.make('div', { className: 'NB-pref-detail NB-pref-slider-line' }, [
-                        $.make('span', { className: 'NB-preference-slider-before' }),
-                        $.make('span', { className: 'NB-tangle-spacescrollspacing-control NB-preference-slider', 'data-var': 'space' }),
-                        $.make('span', { className: 'NB-preference-slider-after NB-tangle-spacescrollspacing' }),
-                        $.make('input', { name: 'space_scroll_spacing', value: NEWSBLUR.Preferences.space_scroll_spacing, type: 'hidden' })
+                    $.make('div', { className: 'NB-pref-ks-hub-summary' }, [
+                        $.make('div', { className: 'NB-pref-ks-hub-stat' }, [
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-label' }, gettext('Active preset')),
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-val' }, preset_summary)
+                        ]),
+                        $.make('div', { className: 'NB-pref-ks-hub-stat' }, [
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-label' }, gettext('Arrow keys')),
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-val' }, '\u2190\u2192 ' + horiz_label + ' \u00B7 \u2193\u2191 ' + vert_label)
+                        ]),
+                        $.make('div', { className: 'NB-pref-ks-hub-stat' }, [
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-label' }, gettext('Space bar')),
+                            $.make('span', { className: 'NB-pref-ks-hub-stat-val' }, space_summary)
+                        ])
+                    ]),
+                    $.make('div', { className: 'NB-pref-ks-hub-actions' }, [
+                        $.make('button', {
+                            type: 'button',
+                            className: 'NB-pref-ks-customizer-btn'
+                        }, [
+                            $.make('span', gettext('Open keyboard shortcuts')),
+                            $.make('span', { className: 'NB-pref-ks-customizer-arrow', 'aria-hidden': 'true' }, '\u2192')
+                        ]),
+                        $.make('button', {
+                            type: 'button',
+                            className: 'NB-pref-ks-scrolling-btn'
+                        }, [
+                            $.make('span', gettext('Arrow & spacebar scrolling')),
+                            $.make('span', { className: 'NB-pref-ks-customizer-arrow', 'aria-hidden': 'true' }, '\u2192')
+                        ])
                     ])
                 ])
             ])
@@ -801,6 +843,13 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                 return false;
             }
         });
+        var mobile_layout_pref = NEWSBLUR.Preferences.mobile_layout || 'auto';
+        $('input[name=mobile_layout]', $modal).each(function () {
+            if ($(this).val() == mobile_layout_pref) {
+                $(this).prop('checked', true);
+                return false;
+            }
+        });
         $('input[name=default_view]', $modal).each(function () {
             if ($(this).val() == NEWSBLUR.Preferences.default_view) {
                 $(this).prop('checked', true);
@@ -867,6 +916,12 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                 return false;
             }
         });
+        $('input[name=show_timeless_reads]', $modal).each(function () {
+            if (NEWSBLUR.Preferences.show_timeless_reads) {
+                $(this).prop('checked', true);
+                return false;
+            }
+        });
         $('input[name=youtube_captions]', $modal).each(function () {
             if (NEWSBLUR.Preferences.youtube_captions) {
                 $(this).prop('checked', true);
@@ -899,24 +954,6 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         });
         $('input[name=realtime_new_stories]', $modal).each(function () {
             if ($(this).val() == "" + (NEWSBLUR.Preferences.realtime_new_stories !== false)) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=density]', $modal).each(function () {
-            if ($(this).val() == "" + NEWSBLUR.Preferences.density) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=show_content_preview]', $modal).each(function () {
-            if ($(this).val() == NEWSBLUR.Preferences.show_content_preview) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=image_preview]', $modal).each(function () {
-            if ($(this).val() == NEWSBLUR.Preferences.image_preview) {
                 $(this).prop('checked', true);
                 return false;
             }
@@ -1008,7 +1045,10 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         this.update_story_sideoption_sticky_preference();
         _.each(["email", "save", "train", "share", "related", "ask_ai", "listen"], function (sideoption) {
             var sideoption_name = "show_sideoption_" + sideoption;
-            $('input#NB-preference-story-sideoption-' + sideoption, $modal).prop('checked', NEWSBLUR.Preferences[sideoption_name]);
+            var checked = sideoption == 'listen' ?
+                NEWSBLUR.Preferences[sideoption_name] !== false :
+                !!NEWSBLUR.Preferences[sideoption_name];
+            $('input#NB-preference-story-sideoption-' + sideoption, $modal).prop('checked', checked);
         });
         $('input[name=highlights]', $modal).each(function () {
             if ($(this).val() == "" + NEWSBLUR.Preferences.highlights) {
@@ -1016,26 +1056,6 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
                 return false;
             }
         });
-        $('input[name=keyboard_verticalarrows]', $modal).each(function () {
-            if ($(this).val() == NEWSBLUR.Preferences.keyboard_verticalarrows) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=keyboard_horizontalarrows]', $modal).each(function () {
-            if ($(this).val() == NEWSBLUR.Preferences.keyboard_horizontalarrows) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=space_bar_action]', $modal).each(function () {
-            if ($(this).val() == NEWSBLUR.Preferences.space_bar_action) {
-                $(this).prop('checked', true);
-                return false;
-            }
-        });
-        $('input[name=arrow_scroll_spacing]', $modal).val(NEWSBLUR.Preferences.arrow_scroll_spacing);
-        $('input[name=space_scroll_spacing]', $modal).val(NEWSBLUR.Preferences.space_scroll_spacing);
 
         var order = NEWSBLUR.Preferences['default_order'];
         var read_filter = NEWSBLUR.Preferences['default_read_filter'];
@@ -1061,27 +1081,7 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
             value: NEWSBLUR.Preferences.read_story_delay > 0 ? NEWSBLUR.Preferences.read_story_delay : 1,
             slide: _.bind(this.slide_read_story_delay_slider, this)
         });
-        $(".NB-tangle-arrowscrollspacing-control", $modal).slider({
-            range: 'min',
-            min: 20,
-            max: 500,
-            step: 20,
-            value: NEWSBLUR.Preferences.arrow_scroll_spacing,
-            slide: _.bind(this.slide_arrow_scroll_spacing_slider, this),
-            disabled: !NEWSBLUR.Globals.is_premium
-        });
-        $(".NB-tangle-spacescrollspacing-control", $modal).slider({
-            range: 'min',
-            min: 10,
-            max: 100,
-            step: 10,
-            value: NEWSBLUR.Preferences.space_scroll_spacing,
-            slide: _.bind(this.slide_space_scroll_spacing_slider, this),
-            disabled: !NEWSBLUR.Globals.is_premium
-        });
         this.slide_read_story_delay_slider();
-        this.slide_arrow_scroll_spacing_slider();
-        this.slide_space_scroll_spacing_slider();
 
         // reader_preferences.js: Select clustering preferences
         var clustering_enabled = NEWSBLUR.Preferences.story_clustering;
@@ -1292,35 +1292,6 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         }
     },
 
-    slide_arrow_scroll_spacing_slider: function (e, ui) {
-        var value = (ui && ui.value) || NEWSBLUR.Preferences.arrow_scroll_spacing;
-        if (!NEWSBLUR.Globals.is_premium) {
-            value = NEWSBLUR.Preferences.arrow_scroll_spacing;
-        }
-        this.set_slider_sentence($(".NB-tangle-arrowscrollspacing-control", this.$modal),
-            gettext("Scroll up/down in story by %(slider)s %(pixels)spx."), {pixels: value});
-        $("input[name=arrow_scroll_spacing]", this.$modal).val(value);
-        if (NEWSBLUR.Preferences.keyboard_verticalarrows == 'scroll' || ui) {
-            $('input[name=keyboard_verticalarrows][value=scroll]', this.$modal).prop('checked', true);
-            if (ui) {
-                this.enable_save();
-            }
-        }
-    },
-
-    slide_space_scroll_spacing_slider: function (e, ui) {
-        var value = (ui && ui.value) || NEWSBLUR.Preferences.space_scroll_spacing;
-        if (!NEWSBLUR.Globals.is_premium) {
-            value = NEWSBLUR.Preferences.space_scroll_spacing;
-        }
-        this.set_slider_sentence($(".NB-tangle-spacescrollspacing-control", this.$modal),
-            gettext("Page down by %(slider)s %(percent)s of the screen"), {percent: value + "%"});
-        $("input[name=space_scroll_spacing]", this.$modal).val(value);
-        if (ui) {
-            this.enable_save();
-        }
-    },
-
     serialize_preferences: function () {
         var preferences = {};
 
@@ -1389,6 +1360,12 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         this.set_status('saving');
         this.saving = true;
 
+        // reader_preferences.js: story titles follow the feed list's font, size and spacing until
+        // they have their own (views/appearance_popover.js pin_inherited).
+        _.each(['feed_size', 'density', 'feed_font'], function (pref) {
+            if (pref in changed && NEWSBLUR.Appearance) NEWSBLUR.Appearance.pin_inherited(pref);
+        });
+
         this.model.save_preferences(changed, function (data) {
             self.saving = false;
             // reader_preferences.js: common/assetmodel.js make_request answers a request that failed
@@ -1435,8 +1412,11 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
             NEWSBLUR.app.feed_list.make_social_feeds();
         }
         if (_.any(['show_global_shared_stories', 'show_infrequent_site_stories', 'show_widely_read_stories',
-                   'show_long_reads', 'show_good_reads', 'briefing_enabled'], function (name) { return name in changed; })) {
+                   'show_long_reads', 'show_good_reads', 'show_timeless_reads', 'briefing_enabled'], function (name) { return name in changed; })) {
             NEWSBLUR.app.feed_list.toggle_filter_feeds();
+        }
+        if ('mobile_layout' in changed && NEWSBLUR.app.mobile) {
+            NEWSBLUR.app.mobile.check_mode(true);
         }
         if ('ssl' in changed) {
             NEWSBLUR.reader.check_and_load_ssl();
@@ -1447,6 +1427,18 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         if (changed['realtime_new_stories'] === false) {
             // reader_preferences.js: turning the pill off drops the stories it was holding.
             NEWSBLUR.reader.clear_realtime_new_stories();
+        }
+        if (_.any(['default_order', 'default_read_filter', 'story_clustering'], function (name) { return name in changed; })) {
+            if (NEWSBLUR.reader.active_feed && NEWSBLUR.reader.reload_feed) {
+                NEWSBLUR.reader.reload_feed();
+            }
+        }
+        if (_.any(Object.keys(changed), function (name) { return name.indexOf('show_sideoption_') === 0 || name.indexOf('story_share_') === 0; })) {
+            $('.NB-feed-story').each(function () {
+                if (this.nb_story_detail_view && this.nb_story_detail_view.refresh_sideoptions) {
+                    this.nb_story_detail_view.refresh_sideoptions();
+                }
+            });
         }
     },
 
@@ -1509,11 +1501,33 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
         $('.NB-preference-story-sideoption-sticky', this.$modal).toggle(placement == 'right');
     },
 
+    close_and_open_style: function (area) {
+        this.close(function () {
+            if (!NEWSBLUR.Appearance) return;
+            var $feeds_trigger = $('.NB-appearance-trigger-feeds').filter(':visible').first();
+            var fallback = $feeds_trigger.length ? {
+                anchor: function () { return $('.NB-appearance-trigger-feeds').filter(':visible').first(); },
+                placement: '-bottom',
+                offset: { top: $feeds_trigger.outerHeight(), left: 0 },
+                overlay_top: true,
+                overlay_bottom: false
+            } : null;
+            NEWSBLUR.Appearance.open_area(area || 'titles', fallback);
+        });
+    },
+
     clear_overrides: function (type) {
         var $sublabel = $('.NB-clear-overrides-' + type, this.$modal);
         $sublabel.text(gettext('Resetting...')).removeClass('NB-splash-link');
         NEWSBLUR.assets.clear_view_settings(type, _.bind(function (data) {
             $sublabel.text(interpolate(ngettext("Cleared %(count)s override.", "Cleared %(count)s overrides.", data.removed), {count: data.removed}, true));
+            if (type == 'layout' && NEWSBLUR.reader.apply_story_styling) {
+                NEWSBLUR.reader.apply_story_styling(true);
+            } else if (type == 'order' && NEWSBLUR.reader.active_feed && NEWSBLUR.reader.reload_feed) {
+                NEWSBLUR.reader.reload_feed();
+            } else if (type == 'view' && NEWSBLUR.reader.active_feed && NEWSBLUR.reader.switch_to_correct_view) {
+                NEWSBLUR.reader.switch_to_correct_view();
+            }
         }, this));
     },
 
@@ -1547,6 +1561,10 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
             e.preventDefault();
 
             self.save_preferences();
+        });
+        $.targetIs(e, { tagSelector: '.NB-link-open-style' }, function ($t, $p) {
+            e.preventDefault();
+            self.close_and_open_style($t.attr('data-area'));
         });
         $.targetIs(e, { tagSelector: '.NB-link-account-email-settings' }, function ($t, $p) {
             e.preventDefault();
@@ -1608,6 +1626,18 @@ _.extend(NEWSBLUR.ReaderPreferences.prototype, {
             e.preventDefault();
             NEWSBLUR.reader.switch_auto_theme($t.data('theme'));
             self.update_theme_chooser();
+        });
+        $.targetIs(e, { tagSelector: '.NB-pref-ks-customizer-btn' }, function () {
+            e.preventDefault();
+            $.modal.close(function () {
+                NEWSBLUR.reader.open_keyboard_shortcuts_modal();
+            });
+        });
+        $.targetIs(e, { tagSelector: '.NB-pref-ks-scrolling-btn' }, function () {
+            e.preventDefault();
+            $.modal.close(function () {
+                NEWSBLUR.reader.open_keyboard_shortcuts_modal({ tab: 'scrolling' });
+            });
         });
     },
 

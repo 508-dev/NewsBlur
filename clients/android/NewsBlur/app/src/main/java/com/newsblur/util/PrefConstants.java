@@ -32,8 +32,11 @@ public class PrefConstants {
     public static final String IS_ARCHIVE_EXTRA = "is_archive_extra";
     public static final String IS_PRO = "is_pro";
     public static final String IS_STAFF = "is_staff";
-    // This month's AI credits from /reader/feeds user_profile, as JSON, see util/AiCreditsStatus.kt.
-    public static final String AI_CREDITS = "ai_credits";
+    // This month's usage credits as the server last sent them, /reader/feeds user_profile or a credit
+    // endpoint's usage_credits and ai_credits keys, as JSON (network/domain/AiCredits.kt CreditsEnvelope).
+    public static final String USAGE_CREDITS = "usage_credits";
+    // PrefConstants.java: where builds before usage_credits kept the older ai_credits payload alone.
+    public static final String LEGACY_AI_CREDITS = "ai_credits";
     // don't update key value for backward compat
 	public static final String SUBSCRIPTION_EXPIRE = "premium_expire";
 
@@ -56,12 +59,17 @@ public class PrefConstants {
     public static final String ALL_SHARED_STORIES_FOLDER_NAME = "all_shared_stories";
     public static final String GLOBAL_SHARED_STORIES_FOLDER_NAME = "global_shared_stories";
     public static final String INFREQUENT_FOLDER_NAME = "infrequent_stories";
+    public static final String DAILY_BRIEFING_FOLDER_NAME = "daily_briefing";
     public static final String WIDELY_READ_STORIES_FOLDER_NAME = "widely_read_stories";
     public static final String LONG_READS_FOLDER_NAME = "long_reads";
     public static final String GOOD_READS_FOLDER_NAME = "good_reads";
+    public static final String TIMELESS_READS_FOLDER_NAME = "timeless_reads";
 
     public static final String DEFAULT_STORY_ORDER = "default_story_order";
     public static final String DEFAULT_READ_FILTER = "default_read_filter";
+    // PrefConstants.java: synced per-feed/folder view_settings map and global default StoryListStyle (PrefsRepo.kt).
+    public static final String PREFERENCE_VIEW_SETTINGS_JSON = "view_settings_json";
+    public static final String PREFERENCE_DEFAULT_STORY_LIST_STYLE = "default_story_list_style";
     
     public static final String SHOW_PUBLIC_COMMENTS = "show_public_comments";
 
@@ -83,6 +91,7 @@ public class PrefConstants {
     public static final String STORY_LIST_SPLIT_RATIO = "story_list_split_ratio";
     public static final String FEED_LIST_WIDTH_RATIO = "feed_list_width_ratio";
     public static final String STORY_MARK_READ_BEHAVIOR = "pref_story_mark_read_behavior";
+    public static final String TIMELESS_STORY_MARK_READ_BEHAVIOR = "pref_timeless_story_mark_read_behavior";
     public static final String STORY_CLUSTERING = "story_clustering";
     public static final String CLUSTER_MODE = "cluster_mode";
     public static final String CLUSTER_MARK_READ = "cluster_mark_read";
@@ -114,6 +123,7 @@ public class PrefConstants {
     public static final String ENABLE_ROW_WIDELY_READ_STORIES = "enable_row_widely_read_stories";
     public static final String ENABLE_ROW_LONG_READS = "enable_row_long_reads";
     public static final String ENABLE_ROW_GOOD_READS = "enable_row_good_reads";
+    public static final String ENABLE_ROW_TIMELESS_READS = "enable_row_timeless_reads";
 
     public static final String FEED_LIST_ORDER_ALPHABETICAL = "feed_list_order_alphabetical";
     public static final String FEED_LIST_ORDER_MOST_USED_AT_TOP = "feed_list_order_most_used_at_top";

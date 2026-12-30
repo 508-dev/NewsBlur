@@ -1,14 +1,11 @@
 import datetime
 import http.client
 import re
-import time
 import traceback
-import urllib.error
 import urllib.parse
 import zlib
 from socket import error as SocketError
 
-import feedparser
 import requests
 from django.conf import settings
 from django.contrib.sites.models import Site
@@ -24,6 +21,7 @@ from apps.rss_feeds.text_importer import is_blocked_response, redact_proxy_error
 from apps.statistics.rscrapingbee import RScrapingBee
 from utils import log as logging
 from utils.feed_functions import TimeoutError, timelimit
+from utils.kasaro import KASARO_SKIP_STATUSES, fetch_kasaro, scrapingbee_origin_status
 from utils.twitter_fetcher import is_x_host
 from utils.url_safety import UnsafeUrlError, safe_requests_get, validate_public_url
 
@@ -50,6 +48,21 @@ BROKEN_PAGE_URLS = [
     "espn.com",
     "royalroad.com",
 ]
+
+
+def is_page_disabled(url):
+    lower_url = url.lower()
+    if any(s in lower_url for s in BROKEN_PAGE_URLS) or is_x_host(url):
+        return True
+
+    # Match publisher opt-outs by hostname, as in reader_utils.js. Other sites may link to them.
+    if "://" not in url and not url.startswith("//"):
+        url = "//" + url
+    try:
+        host = (urllib.parse.urlsplit(url).hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    return host == "teltarif.de" or host.endswith(".teltarif.de")
 
 
 class PageImporter(object):
@@ -89,95 +102,45 @@ class PageImporter(object):
             self.save_no_page(reason="No feed link")
             return
 
-        if feed_link.startswith("www"):
-            self.feed.feed_link = "http://" + feed_link
+        if feed_link.lower().startswith("www."):
+            feed_link = self.feed.feed_link = "http://" + feed_link
+        if not feed_link.lower().startswith(("http://", "https://")):
+            self.save_no_page(reason="Broken page")
+            return
+        if is_page_disabled(feed_link):
+            self.save_no_page(reason="Banned")
+            return
+
         try:
-            if any(feed_link.startswith(s) for s in BROKEN_PAGES):
-                self.save_no_page(reason="Broken page")
-                return
-            elif any(s in feed_link.lower() for s in BROKEN_PAGE_URLS) or is_x_host(feed_link):
-                self.save_no_page(reason="Banned")
-                return
-            elif feed_link.startswith("http"):
-                if urllib_fallback:
-                    response = safe_requests_get(feed_link, headers=self.headers, timeout=10)
-                    time.sleep(0.01)  # Grrr, GIL.
-                    data = self._decode_response(response)
-                else:
-                    try:
-                        response = safe_requests_get(feed_link, headers=self.headers, timeout=10)
-                        if getattr(response, "connection", None):
-                            response.connection.close()
-                    except requests.exceptions.TooManyRedirects:
-                        response = safe_requests_get(feed_link, timeout=10)
-                    except (
-                        UnsafeUrlError,
-                        AttributeError,
-                        SocketError,
-                        OpenSSLError,
-                        PyAsn1Error,
-                        TypeError,
-                        requests.adapters.ReadTimeout,
-                    ) as e:
-                        logging.debug(
-                            "   ***> [%-30s] Page fetch failed using requests: %s"
-                            % (self.feed.log_title[:30], e)
-                        )
-                        self.save_no_page(reason="Page fetch failed")
-                        return
-                    encoding = response.encoding
-                    content = response.content
-
-                    # When servers don't specify charset in Content-Type header, requests
-                    # defaults to ISO-8859-1 per RFC 2616, but most modern sites use UTF-8.
-                    # Check if the HTML declares UTF-8 charset and use that instead.
-                    if encoding and encoding.lower() in ("iso-8859-1", "latin-1", "latin1"):
-                        content_start = content[:1024].lower()
-                        if (
-                            content.startswith(b"\xef\xbb\xbf")  # UTF-8 BOM
-                            or b'charset="utf-8"' in content_start
-                            or b"charset='utf-8'" in content_start
-                            or b"charset=utf-8" in content_start
-                        ):
-                            encoding = "utf-8"
-
-                    try:
-                        data = content.decode(encoding or "utf-8")
-                    except (UnicodeDecodeError, LookupError):
-                        data = content.decode("utf-8", errors="replace")
-            else:
-                try:
-                    data = open(feed_link, "r").read()
-                except IOError:
-                    self.feed.feed_link = "http://" + feed_link
-                    return self.fetch_page(urllib_fallback=True)
-            if data:
-                html = self.rewrite_page(data)
-                if html:
-                    self.save_page(html)
-                else:
-                    self.save_no_page(reason="No HTML found")
-                    return
-            else:
+            try:
+                response = safe_requests_get(feed_link, headers=self.headers, timeout=10)
+            except requests.exceptions.TooManyRedirects:
+                response = safe_requests_get(feed_link, timeout=10)
+            if getattr(response, "connection", None):
+                response.connection.close()
+            data = self._decode_response(response)
+            if not data:
                 self.save_no_page(reason="No data found")
                 return
+            html = self.rewrite_page(data)
+            if not html:
+                self.save_no_page(reason="No HTML found")
+                return
+            self.save_page(html)
         except (
+            UnsafeUrlError,
+            AttributeError,
+            SocketError,
+            OpenSSLError,
+            PyAsn1Error,
+            TypeError,
             ValueError,
-            urllib.error.URLError,
             http.client.BadStatusLine,
             http.client.InvalidURL,
-            requests.exceptions.ConnectionError,
-            UnsafeUrlError,
         ) as e:
             logging.debug("   ***> [%-30s] Page fetch failed: %s" % (self.feed.log_title[:30], e))
-            self.feed.save_page_history(401, "Bad URL", e)
-            try:
-                validate_public_url(self.feed.feed_address)
-                fp = feedparser.parse(self.feed.feed_address)
-            except (UnsafeUrlError, urllib.error.HTTPError, urllib.error.URLError) as e:
-                return html
-            feed_link = fp.feed.get("link", "")
-            self.feed.save()
+            self.save_no_page(reason="Page fetch failed")
+            return
         except http.client.IncompleteRead as e:
             logging.debug("   ***> [%-30s] Page fetch failed: %s" % (self.feed.log_title[:30], e))
             self.feed.save_page_history(500, "IncompleteRead", e)
@@ -185,8 +148,10 @@ class PageImporter(object):
             logging.debug(
                 "   ***> [%-30s] Page fetch failed using requests: %s" % (self.feed.log_title[:30], e)
             )
-            # mail_feed_error_to_admin(self.feed, e, local_vars=locals())
-            return self.fetch_page(urllib_fallback=True, requests_exception=e)
+            if not urllib_fallback:
+                return self.fetch_page(urllib_fallback=True, requests_exception=e)
+            self.save_no_page(reason="Page fetch failed")
+            return
         except Exception as e:
             logging.debug("[%d] ! -------------------------" % (self.feed.id,))
             tb = traceback.format_exc()
@@ -224,7 +189,7 @@ class PageImporter(object):
             return
         if any(story_permalink.startswith(s) for s in BROKEN_PAGES):
             return
-        if any(s in story_permalink.lower() for s in BROKEN_PAGE_URLS) or is_x_host(story_permalink):
+        if is_page_disabled(story_permalink):
             return
         if not story_permalink.startswith("http"):
             return
@@ -267,7 +232,7 @@ class PageImporter(object):
                 "~SN~FYOriginal story ~FRblocked~FY (%s), retrying with ScrapingBee: %s"
                 % (response.status_code, story_permalink),
             )
-            data = self._fetch_story_with_scrapingbee(story_permalink)
+            data = self._fetch_blocked_story(story_permalink, response.status_code)
         else:
             data = self._decode_response(response)
 
@@ -309,8 +274,8 @@ class PageImporter(object):
         Story view and Text view agree on what a block looks like."""
         return is_blocked_response(response)
 
-    def _fetch_story_with_scrapingbee(self, url):
-        """Fetch a story page using ScrapingBee residential proxy."""
+    def _fetch_blocked_story(self, url, direct_status):
+        """Use the same backup as the feed when the primary proxy is also blocked."""
         api_key = getattr(settings, "SCRAPINGBEE_API_KEY", None)
         if not api_key:
             logging.user(self.request, "~SN~FRScrapingBee API key not configured")
@@ -331,12 +296,14 @@ class PageImporter(object):
         try:
             response = requests.get("https://app.scrapingbee.com/api/v1", params=params, timeout=15)
             RScrapingBee.record_response("original_story", response, url=url)
-            if response.status_code == 200 and response.content:
+            if response.status_code == 200 and response.content and not is_blocked_response(response):
                 logging.user(
                     self.request,
                     "~SN~FGScrapingBee original story fetch succeeded: ~SB%s bytes" % len(response.content),
                 )
                 return smart_str(response.content)
+            if scrapingbee_origin_status(response) in KASARO_SKIP_STATUSES:
+                return None
             logging.user(
                 self.request,
                 "~SN~FRScrapingBee original story fetch failed: status %s" % response.status_code,
@@ -349,7 +316,10 @@ class PageImporter(object):
                 self.request,
                 "~SN~FRScrapingBee original story fetch error: %s" % redact_proxy_error(e, api_key),
             )
-        return None
+        if direct_status in KASARO_SKIP_STATUSES:
+            return None
+        backup = fetch_kasaro(url, source="original_story", feed=self.feed)
+        return self._decode_response(backup) if backup is not None else None
 
     def save_story(self, html):
         self.story.original_page_z = zlib.compress(smart_bytes(html))

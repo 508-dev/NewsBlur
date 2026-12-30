@@ -153,6 +153,17 @@ scrape_configs:
       scheme: https
       tls_config:
         insecure_skip_verify: true
+    - job_name: 'kasaro_usage'
+      scrape_interval: 1m
+      static_configs:
+        - targets: ['haproxy']
+      authorization:
+        type: OAuthMetrics
+        credentials: local-oauth-metrics
+      metrics_path: /monitor/kasaro-usage
+      scheme: https
+      tls_config:
+        insecure_skip_verify: true
     - job_name: 'scrapingbee_usage'
       static_configs:
         - targets: ['haproxy']
@@ -271,6 +282,15 @@ scrape_configs:
       static_configs:
         - targets: ['haproxy']
       metrics_path: /monitor/languages
+      scheme: https
+      tls_config:
+        insecure_skip_verify: true
+    - job_name: 'seo_funnel'
+      scrape_interval: 5m
+      scrape_timeout: 30s
+      static_configs:
+        - targets: ['haproxy']
+      metrics_path: /monitor/seo-funnel
       scheme: https
       tls_config:
         insecure_skip_verify: true

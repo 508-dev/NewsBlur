@@ -33,6 +33,7 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
     // script keeps its punctuation and truncates at its own end (see reader_rtl.css).
     render: function (options) {
         var $view;
+        this.remove_private_feed_notice();
         this.options = _.extend({}, this.options, options);
         this.showing_fake_folder = NEWSBLUR.reader.flags['river_view'] &&
             NEWSBLUR.reader.active_folder &&
@@ -49,7 +50,7 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
                         </span>\
                     </div>\
                     <div class="NB-folder-icon">\
-                        <img class="feed_favicon" src="<%= $.favicon("starred") %>">\
+                        <img class="feed_favicon" src="<%= $.favicon(NEWSBLUR.reader.flags["starred_highlights"] ? "starred-highlights" : "starred") %>">\
                     </div>\
                     <div class="NB-feedlist-manage-icon" role="button"></div>\
                     <span class="folder_title_text" dir="auto"><%= folder_title %></span>\
@@ -133,7 +134,7 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
                         <%= $.favicon_html(folder_id) %>\
                     </div>\
                     <div class="NB-feedlist-manage-icon" role="button"></div>\
-                    <span class="folder_title_text" dir="auto"><%= folder_title %></span>\
+                    <span class="folder_title_text" dir="auto"><%- folder_title %></span>\
                 </div>\
             ', {
                 folder_title: NEWSBLUR.reader.feed_title(),
@@ -197,18 +198,6 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
                 show_settings: show_settings,
                 setting_label: this.setting_label
             }));
-        } else if (NEWSBLUR.reader.flags['briefing_admin_view']) {
-            $view = $(_.template('\
-                <div class="NB-folder NB-no-hover NB-briefing-folder">\
-                    <div class="NB-folder-icon">\
-                        <img class="feed_favicon" src="<%= MEDIA_URL %>img/icons/nouns/briefing.svg">\
-                    </div>\
-                    <span class="folder_title_text" dir="auto"><%= folder_title %></span>\
-                </div>\
-            ', {
-                folder_title: gettext('Briefing Admin'),
-                MEDIA_URL: NEWSBLUR.Globals.MEDIA_URL
-            }));
         } else {
             this.view = new NEWSBLUR.Views.FeedTitleView({
                 model: NEWSBLUR.assets.get_feed(this.options.feed_id),
@@ -216,6 +205,10 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
             }).render();
             $view = this.view.$el;
             this.search_view = this.view.search_view;
+            if (this.view.model && this.view.model.get('is_authenticated_feed')) {
+                this.$private_feed_notice = NEWSBLUR.FeedLogin.privacy_notice();
+                NEWSBLUR.reader.$s.$story_titles.children('.NB-story-titles').before(this.$private_feed_notice);
+            }
         }
 
         this.$el.html($view);
@@ -233,6 +226,9 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
         // views/mobile_layout_view.js: the phone nav bar's mark read follows this header's controls.
         if (NEWSBLUR.app.mobile) NEWSBLUR.app.mobile.update_titles_actions();
 
+        this.ensure_appearance_trigger();
+        this.watch_appearance_trigger();
+
         return this;
     },
 
@@ -248,7 +244,38 @@ NEWSBLUR.Views.StoryTitlesHeader = Backbone.View.extend({
         return labels[value] || value;
     },
 
+    // story_titles_header_view.js: the button that opens the Story titles appearance menu
+    // (views/appearance_popover.js) sits beside the options button. The title in this header is
+    // drawn by its own view (views/feed_title_view.js or views/folder_view.js), which redraws
+    // itself when counts change and takes the button with it, so it is put back whenever this
+    // header's contents change.
+    ensure_appearance_trigger: function () {
+        var $options_container = this.$('.NB-feedbar-options-container').first();
+        if (!$options_container.length) return;
+        if ($options_container.next('.NB-appearance-trigger').length) return;
+        this.$('.NB-appearance-trigger').remove();
+        $options_container.after(NEWSBLUR.Appearance.make_trigger('titles'));
+    },
+
+    watch_appearance_trigger: function () {
+        if (this.appearance_observer || !window.MutationObserver) return;
+        this.appearance_observer = new MutationObserver(_.bind(this.ensure_appearance_trigger, this));
+        this.appearance_observer.observe(this.el, { childList: true, subtree: true });
+    },
+
+    // story_titles_header_view.js: the title list outlives this header on navigation.
+    remove_private_feed_notice: function () {
+        if (!this.$private_feed_notice) return;
+        this.$private_feed_notice.remove();
+        delete this.$private_feed_notice;
+    },
+
     remove: function () {
+        this.remove_private_feed_notice();
+        if (this.appearance_observer) {
+            this.appearance_observer.disconnect();
+            delete this.appearance_observer;
+        }
         if (this.view) {
             this.view.remove();
             delete this.view;

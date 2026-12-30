@@ -191,6 +191,16 @@ html[dir="rtl"] .NB-modal-organizer .NB-organizer-ai-preview-collapsed > .NB-org
     transform: rotate(90deg);
 }
 
+/* reader_rtl.css: flip collapsed disclosure chevrons in views/feed_options_popover.js so they point inline-end (left) in RTL. */
+html[dir="rtl"] .NB-filter-popover .NB-fp-chevron {
+    transform: rotate(180deg);
+}
+
+html[dir="rtl"] .NB-filter-popover .NB-fp-disclosure.NB-open > .NB-fp-disclosure-btn .NB-fp-chevron,
+html[dir="rtl"] .NB-filter-popover .NB-fp-disclosure.NB-open > .NB-fp-disclosure-head .NB-fp-chevron {
+    transform: rotate(90deg);
+}
+
 /* reader_rtl.css: the bar on the folder Folders after marks as the one in view (reader.css
    .NB-organizer-ai-outline-folder[aria-current]) sits on its leading edge, the right. */
 html[dir="rtl"] .NB-modal-organizer .NB-organizer-ai-outline-folder[aria-current] {
@@ -228,16 +238,4 @@ html[dir="rtl"] body.NB-dark .NB-theme-toggle-thumb {
     html[dir="rtl"] body.NB-dark .NB-theme-toggle-thumb {
         transform: translateX(-12px);
     }
-}
-
-/* reader_rtl.css: an English feed title starts on the unread-count side in RTL, so rows
-   with two or three counts reserve room for all of them instead of hiding the title's
-   first letters under the counts. */
-html[dir="rtl"] .NB-feedlist .feed.unread_positive.unread_neutral .feed_title,
-html[dir="rtl"] .NB-feedlist .feed.unread_positive.unread_negative .feed_title,
-html[dir="rtl"] .NB-feedlist .feed.unread_neutral.unread_negative .feed_title {
-    padding-left: 66px;
-}
-html[dir="rtl"] .NB-feedlist .feed.unread_positive.unread_neutral.unread_negative .feed_title {
-    padding-left: 92px;
 }

@@ -4,6 +4,7 @@ import android.content.ContentValues;
 import android.database.Cursor;
 
 import com.google.gson.annotations.SerializedName;
+import com.newsblur.R;
 import com.newsblur.database.BlurDatabaseHelper;
 import com.newsblur.database.DatabaseConstants;
 import com.newsblur.util.FeedSet;
@@ -61,14 +62,23 @@ public class SavedSearch {
             feedTitle = "Long Reads";
         } else if (feedId.equals("trending:good_reads")) {
             feedTitle = "Good Reads";
+        } else if (feedId.equals("trending:timeless_reads")) {
+            feedTitle = dbHelper.getString(R.string.timeless_reads_title);
+        } else if (feedId.startsWith("timeless:")) {
+            String slug = feedId.replace("timeless:", "");
+            Integer nameRes = com.newsblur.util.TimelessReadsState.themeNameResForSlug(slug);
+            String baseTitle = dbHelper.getString(R.string.timeless_reads_title);
+            feedTitle = nameRes != null ? baseTitle + " — " + dbHelper.getString(nameRes) : baseTitle;
         } else if (feedId.startsWith("river:")) {
             String folderName = feedId.replace("river:", "");
             FeedSet fs = dbHelper.feedSetFromFolderName(folderName);
             feedTitle = fs.getFolderName();
         } else if (feedId.equals("read")) {
             feedTitle = "Read Stories";
+        } else if (feedId.equals("starred-highlights")) {
+            feedTitle = dbHelper.getString(R.string.saved_stories_title) + " - " + dbHelper.getString(R.string.highlights_title);
         } else if (feedId.startsWith("starred")) {
-            feedTitle = "Saved Stories";
+            feedTitle = dbHelper.getString(R.string.saved_stories_title);
             String tag = feedId.replace("starred:", "");
             StarredCount starredFeed = dbHelper.getStarredFeedByTag(tag);
             if (starredFeed != null) {
@@ -76,6 +86,8 @@ public class SavedSearch {
                 if (starredFeed.tag.equals(tag) || starredFeed.tag.equals(tagSlug)) {
                     feedTitle = feedTitle + " - " + starredFeed.tag;
                 }
+            } else if (feedId.equals("starred:highlights")) {
+                feedTitle = dbHelper.getString(R.string.saved_stories_title) + " - " + dbHelper.getString(R.string.highlights_title);
             }
         } else if (feedId.startsWith("feed:")) {
             Feed feed = dbHelper.getFeed(feedId.replace("feed:", ""));
@@ -100,14 +112,22 @@ public class SavedSearch {
             url = "https://newsblur.com/media/img/icons/nouns/moon.svg";
         } else if (feedId.equals("trending:good_reads")) {
             url = "https://newsblur.com/media/img/icons/nouns/star.svg";
+        } else if (feedId.equals("trending:timeless_reads") || feedId.startsWith("timeless:")) {
+            url = "https://newsblur.com/media/img/icons/nouns/compass.svg";
         } else if (feedId.startsWith("river:")) {
             url = "https://newsblur.com/media/img/icons/circular/g_icn_folder.png";
         } else if (feedId.equals("read")) {
             url = "https://newsblur.com/media/img/icons/circular/g_icn_unread.png";
         } else if (feedId.equals("starred")) {
             url = "https://newsblur.com/media/img/icons/circular/clock.png";
+        } else if (feedId.equals("starred-highlights")) {
+            url = "https://newsblur.com/media/img/icons/nouns/highlights.svg";
         } else if (feedId.startsWith("starred:")) {
-            url = "https://newsblur.com/media/img/reader/tag.png";
+            if (feedId.equals("starred:highlights") && dbHelper.getStarredFeedByTag("highlights") == null) {
+                url = "https://newsblur.com/media/img/icons/nouns/highlights.svg";
+            } else {
+                url = "https://newsblur.com/media/img/reader/tag.png";
+            }
         } else if (feedId.startsWith("feed:")) {
             Feed feed = dbHelper.getFeed(feedId.replace("feed:", ""));
             if (feed != null) {

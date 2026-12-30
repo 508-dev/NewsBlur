@@ -148,7 +148,7 @@ class FeedsViewController: FeedsObjCViewController {
             guard let native = folders.first(where: { ClassifierFolderPath.serverPath(fromNative: $0) == path }) else { return false }
             folder = native
         } else {
-            guard ["all", "infrequent", "trending:well_read", "trending:long_reads", "trending:good_reads"].contains(source) else { return false }
+            guard ["all", "infrequent", "trending:well_read", "trending:long_reads", "trending:good_reads", "trending:timeless_reads"].contains(source) else { return false }
             folder = source == "all" ? "everything" : source
         }
         guard let section = folders.firstIndex(of: folder) else { return false }
@@ -367,8 +367,24 @@ class FeedsViewController: FeedsObjCViewController {
     var reloadWorkItem: DispatchWorkItem?
     var lastFeedTitlesReloadTime: Date = .distantPast
 
+    private func shouldDeferFeedCountRefresh() -> Bool {
+        let titlesTable = appDelegate.feedDetailViewController?.storyTitlesTable
+        let titlesOnScreen = titlesTable?.window != nil
+        let readerOnScreen = titlesOnScreen || (appDelegate.storyPagesViewController?.viewIfLoaded?.window != nil)
+        let hiddenBehindReader = readerOnScreen && feedTitlesTable?.window == nil
+        let storyTitlesScrolling = titlesOnScreen && ((titlesTable?.isDragging ?? false) || (titlesTable?.isDecelerating ?? false))
+        return hiddenBehindReader || storyTitlesScrolling
+    }
+
     @objc func deferredReloadFeedTitlesTable() {
         reloadWorkItem?.cancel()
+
+        // FeedsViewController.swift skips off-screen (behind pushed reader views) and mid-scroll count repaints
+        // until the feed list appears or scrolling stops, while keeping detached unit-test fixtures responsive.
+        if shouldDeferFeedCountRefresh() {
+            needsDeferredFeedCountRefresh = true
+            return
+        }
 
         let throttleInterval: TimeInterval = 0.5
         let timeSinceLastReload = Date().timeIntervalSince(lastFeedTitlesReloadTime)
@@ -379,7 +395,13 @@ class FeedsViewController: FeedsObjCViewController {
                 return
             }
 
+            if self.shouldDeferFeedCountRefresh() {
+                self.needsDeferredFeedCountRefresh = true
+                return
+            }
+
             self.lastFeedTitlesReloadTime = Date()
+            self.needsDeferredFeedCountRefresh = false
             self.refreshFeedCounts()
         }
 
@@ -407,6 +429,8 @@ class FeedsViewController: FeedsObjCViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // FeedsViewController.swift keeps Duo fullscreen sidebar state in sync after interactive back pops.
+        appDelegate.detailViewController?.syncDuoFullscreenSidebarTopController()
         
         appearCount += 1
         

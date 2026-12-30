@@ -26,7 +26,12 @@ from django.contrib.sites.models import Site
 from django.core.cache import cache
 from django.core.mail import mail_admins
 from django.db.models.aggregates import Sum
-from django.http import HttpResponse, HttpResponseForbidden, HttpResponseRedirect, JsonResponse
+from django.http import (
+    HttpResponse,
+    HttpResponseForbidden,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext, gettext_lazy
@@ -54,8 +59,13 @@ from apps.profile.forms import (
     RedeemCodeForm,
     StripePlusPaymentForm,
 )
+from apps.profile.keyboard_shortcuts import (
+    normalize_keyboard_shortcuts,
+    normalize_preset,
+)
 from apps.profile.models import (
     GooglePlayIds,
+    MDeletedUser,
     MGiftCode,
     MRedeemedCode,
     MReferral,
@@ -67,7 +77,13 @@ from apps.profile.models import (
 from apps.reader.forms import LoginForm, SignupForm
 from apps.reader.models import RUserStory, UserSubscription, UserSubscriptionFolders
 from apps.rss_feeds.models import MStarredStory, MStarredStoryCounts
-from apps.social.models import MActivity, MSharedStory, MSocialProfile, MSocialServices, MSocialSubscription
+from apps.social.models import (
+    MActivity,
+    MSharedStory,
+    MSocialProfile,
+    MSocialServices,
+    MSocialSubscription,
+)
 from utils import json_functions as json
 from utils import log as logging
 from utils.languages import normalize_language
@@ -92,6 +108,14 @@ SPECIAL_PREFERENCES = (
     "autofollow_friends",
     "dashboard_date",
 )
+PREMIUM_KEYBOARD_PREFS = (
+    "keyboard_shortcut_preset",
+    "keyboard_shortcuts",
+    "keyboard_horizontalarrows",
+    "keyboard_verticalarrows",
+    "arrow_scroll_spacing",
+    "space_scroll_spacing",
+)
 
 
 @ajax_login_required
@@ -103,11 +127,37 @@ def set_preference(request):
     new_preferences = request.POST
     if "language" in new_preferences and normalize_language(new_preferences["language"]) is None:
         return dict(code=-1, message=gettext("Unsupported language"))
+    if (
+        any(pref in new_preferences for pref in PREMIUM_KEYBOARD_PREFS)
+        and not request.user.profile.is_premium
+    ):
+        return dict(
+            code=-1,
+            message=gettext("You must have a premium account to customize keyboard shortcuts."),
+        )
+    if (
+        "keyboard_shortcut_preset" in new_preferences
+        and normalize_preset(new_preferences["keyboard_shortcut_preset"]) is None
+    ):
+        return dict(code=-1, message=gettext("Unsupported keyboard shortcut preset"))
+
+    normalized_keyboard_shortcuts = None
+    if "keyboard_shortcuts" in new_preferences:
+        try:
+            normalized_keyboard_shortcuts = normalize_keyboard_shortcuts(
+                new_preferences["keyboard_shortcuts"]
+            )
+        except ValueError as exc:
+            return dict(code=-1, message=str(exc))
 
     preferences = json.decode(request.user.profile.preferences)
     for preference_name, preference_value in list(new_preferences.items()):
         if preference_name == "language":
             preference_value = normalize_language(preference_value)
+        elif preference_name == "keyboard_shortcut_preset":
+            preference_value = normalize_preset(preference_value)
+        elif preference_name == "keyboard_shortcuts":
+            preference_value = normalized_keyboard_shortcuts
         if preference_value in ["true", "false"]:
             preference_value = True if preference_value == "true" else False
         if preference_name in SINGLE_FIELD_PREFS:
@@ -236,9 +286,12 @@ def signup(request):
                 if gift and not gift.redeemed_date:
                     MRedeemedCode.redeem(user=new_user, gift_code=gift_code)
 
+            from apps.static.acquisition import clear_acquisition_cookie
+
             response = HttpResponseRedirect(request.POST["next"] or reverse("index"))
             response.delete_cookie("nb_referrer")
             response.delete_cookie("nb_gift_code")
+            clear_acquisition_cookie(response)
             return response
 
     referrer = request.COOKIES.get("nb_referrer") or request.GET.get("ref", "")
@@ -307,6 +360,50 @@ def set_account_settings(request):
     return dict(code=code, message=message, payload=payload)
 
 
+# apps/profile/views.py: per-feed/folder style + variant override keys stored inside Profile.view_settings.
+STYLE_VIEW_SETTING_FIELDS = (
+    ("feed_style_split_setting", "sp"),
+    ("feed_style_split_variant_setting", "spv"),
+    ("feed_style_titles_setting", "st"),
+    ("feed_style_titles_variant_setting", "stv"),
+    ("feed_style_magazine_setting", "sm"),
+    ("feed_style_magazine_variant_setting", "smv"),
+    ("feed_style_grid_setting", "sg"),
+    ("feed_style_grid_variant_setting", "sgv"),
+    ("feed_style_detail_setting", "sd"),
+    ("feed_style_detail_variant_setting", "sdv"),
+)
+
+STYLE_VIEW_SETTING_AREAS = {
+    "style_split": ("sp", "spv"),
+    "style_titles": ("st", "stv"),
+    "style_magazine": ("sm", "smv"),
+    "style_grid": ("sg", "sgv"),
+    "style_detail": ("sd", "sdv"),
+}
+
+
+DASHBOARD_DATE_FILTER_PRESETS = frozenset({"1d", "1w", "1m", "1y"})
+
+
+def _normalize_dashboard_date_filter_value(raw_value):
+    # apps/profile/views.py: accept rolling presets (1d/1w/1m/1y), YYYY-MM-DD dates, or empty string to clear.
+    if raw_value is None:
+        return None
+    val = str(raw_value).strip()
+    if val == "":
+        return ""
+    if val in DASHBOARD_DATE_FILTER_PRESETS:
+        return val
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", val):
+        try:
+            datetime.datetime.strptime(val, "%Y-%m-%d")
+            return val
+        except ValueError:
+            return None
+    return None
+
+
 @ajax_login_required
 @require_POST
 @json.json_view
@@ -319,7 +416,7 @@ def set_view_setting(request):
     feed_layout_setting = request.POST.get("feed_layout_setting")
     feed_dashboard_count_setting = request.POST.get("feed_dashboard_count_setting")
     feed_stories_discover_setting = request.POST.get("feed_stories_discover_setting")
-    view_settings = json.decode(request.user.profile.view_settings)
+    view_settings = json.decode(request.user.profile.view_settings or "{}")
 
     setting = view_settings.get(feed_id, {})
     if isinstance(setting, str):
@@ -336,6 +433,20 @@ def set_view_setting(request):
         setting["l"] = feed_layout_setting
     if feed_stories_discover_setting:
         setting["s"] = feed_stories_discover_setting
+    for post_key, short_key in STYLE_VIEW_SETTING_FIELDS:
+        val = request.POST.get(post_key)
+        if val:
+            setting[short_key] = val
+    for post_key, short_key in (
+        ("feed_dashboard_date_filter_start_setting", "dfs"),
+        ("feed_dashboard_date_filter_end_setting", "dfe"),
+    ):
+        if post_key in request.POST:
+            normalized = _normalize_dashboard_date_filter_value(request.POST.get(post_key))
+            if normalized == "":
+                setting.pop(short_key, None)
+            elif normalized and request.user.profile.is_archive:
+                setting[short_key] = normalized
 
     view_settings[feed_id] = setting
     request.user.profile.view_settings = json.encode(view_settings)
@@ -356,11 +467,22 @@ def set_view_setting(request):
 def clear_view_setting(request):
     code = 1
     view_setting_type = request.POST.get("view_setting_type")
-    view_settings = json.decode(request.user.profile.view_settings)
+    target_feed_id = request.POST.get("feed_id")
+    view_settings = json.decode(request.user.profile.view_settings or "{}")
     new_view_settings = {}
     removed = 0
     for feed_id, view_setting in list(view_settings.items()):
+        if isinstance(view_setting, str):
+            view_setting = {"v": view_setting}
+        if target_feed_id and feed_id != target_feed_id:
+            new_view_settings[feed_id] = view_setting
+            continue
         if view_setting_type == "layout" and "l" in view_setting:
+            del view_setting["l"]
+            removed += 1
+        elif view_setting_type == "layout_feed" and target_feed_id and "l" in view_setting:
+            # views.py: mobile/web clients send layout_feed when clearing one feed/folder so older
+            # production servers that ignore feed_id treat it as a no-op instead of clearing all feeds.
             del view_setting["l"]
             removed += 1
         if view_setting_type == "view" and "v" in view_setting:
@@ -372,13 +494,29 @@ def clear_view_setting(request):
         if view_setting_type == "order" and "r" in view_setting:
             del view_setting["r"]
             removed += 1
+        if view_setting_type in STYLE_VIEW_SETTING_AREAS:
+            area_keys = STYLE_VIEW_SETTING_AREAS[view_setting_type]
+            if any(k in view_setting for k in area_keys):
+                for k in area_keys:
+                    view_setting.pop(k, None)
+                removed += 1
+        elif view_setting_type == "style":
+            for area_keys in STYLE_VIEW_SETTING_AREAS.values():
+                if any(k in view_setting for k in area_keys):
+                    for k in area_keys:
+                        view_setting.pop(k, None)
+                    removed += 1
         new_view_settings[feed_id] = view_setting
 
     request.user.profile.view_settings = json.encode(new_view_settings)
     request.user.profile.save()
 
-    logging.user(request, "~FMClearing view settings: %s (found %s)" % (view_setting_type, removed))
-    response = dict(code=code, view_settings=view_settings, removed=removed)
+    logging.user(
+        request,
+        "~FMClearing view settings: %s%s (found %s)"
+        % (view_setting_type, f" for {target_feed_id}" if target_feed_id else "", removed),
+    )
+    response = dict(code=code, view_settings=new_view_settings, removed=removed)
     return response
 
 
@@ -387,7 +525,7 @@ def clear_view_setting(request):
 def get_view_setting(request):
     code = 1
     feed_id = request.POST["feed_id"]
-    view_settings = json.decode(request.user.profile.view_settings)
+    view_settings = json.decode(request.user.profile.view_settings or "{}")
 
     response = dict(code=code, payload=view_settings.get(feed_id))
     return response
@@ -611,6 +749,7 @@ def find_google_play_user_by_order(order_id):
     payment = PaymentHistory.objects.filter(
         payment_identifier=order_id,
         payment_provider="android-subscription",
+        user__isnull=False,
     ).first()
     return payment.user if payment else None
 
@@ -657,6 +796,9 @@ def google_play_confirms_plain_archive(subscription_info, product_id):
 
 
 def handle_google_play_notification(user, notification_type, purchase_token, subscription_id):
+    """Returns False when Google has to send the notification again."""
+    from apps.profile.store_receipts import live_google_product
+
     NOTIFICATION_NAMES = {
         1: "RECOVERED",
         2: "RENEWED",
@@ -675,17 +817,22 @@ def handle_google_play_notification(user, notification_type, purchase_token, sub
 
     if notification_type in (1, 2, 4, 7):
         # RECOVERED, RENEWED, PURCHASED, RESTARTED -> activate/record payment
-        order_id_for_payment = None
+        # Anyone can post to google_play_rtdn, so the plan comes from Google's record of the subscription
+        # and never from the notification.
         subscription_info = get_google_play_subscription(purchase_token)
-        if subscription_info:
-            order_id_for_payment = subscription_info.get("latestOrderId")
+        if not subscription_info:
+            return False
+        product_id = live_google_product(subscription_info)
+        if not product_id:
+            logging.user(user, "~BM~FBGoogle Play subscription isn't live, ignoring: %s" % subscription_id)
+            return True
 
         user.profile.activate_android_premium(
-            order_id=order_id_for_payment,
-            product_id=subscription_id,
+            order_id=subscription_info.get("latestOrderId"),
+            product_id=product_id,
         )
         billed_elsewhere = user.profile.active_provider not in (None, "", "google-play")
-        if google_play_confirms_plain_archive(subscription_info, subscription_id) and not billed_elsewhere:
+        if google_play_confirms_plain_archive(subscription_info, product_id) and not billed_elsewhere:
             # A crossgrade from Archive Extra back to Archive. Checked even when the app's receipt already
             # recorded this order, and only on Google's word, since a late notification can name an old product.
             # Extra that Stripe or PayPal bills for stays, even while an old Play Archive keeps renewing.
@@ -711,6 +858,8 @@ def handle_google_play_notification(user, notification_type, purchase_token, sub
     elif notification_type in (5, 6):
         # ON_HOLD, IN_GRACE_PERIOD -> keep premium active for now
         pass
+
+    return True
 
 
 @csrf_exempt
@@ -762,7 +911,8 @@ def google_play_rtdn(request):
         logging.debug(" ---> Google Play RTDN user not found for token=%s..." % purchase_token[:20])
         return HttpResponse("OK")
 
-    handle_google_play_notification(user, notification_type, purchase_token, subscription_id)
+    if not handle_google_play_notification(user, notification_type, purchase_token, subscription_id):
+        return HttpResponse(status=503)
 
     return HttpResponse("OK")
 
@@ -968,48 +1118,24 @@ def profile_is_premium(request):
 @ajax_login_required
 @json.json_view
 def save_ios_receipt(request):
-    receipt = request.POST.get("receipt")
+    from apps.profile.apple_notifications import AppleRestoreUnavailable
+    from apps.profile.store_receipts import REFUSED, save_apple_receipt
+
     product_identifier = request.POST.get("product_identifier")
     transaction_identifier = request.POST.get("transaction_identifier")
 
     logging.user(request, "~BM~FBSaving iOS Receipt: %s %s" % (product_identifier, transaction_identifier))
 
-    if product_identifier == "newsblur_premium_pro":
-        paid = request.user.profile.activate_ios_pro(transaction_identifier)
-    elif product_identifier == "newsblur_premium_archive_extra":
-        paid = request.user.profile.activate_ios_archive_extra(transaction_identifier)
-    elif product_identifier == "newsblur_premium_archive":
-        paid = request.user.profile.activate_ios_archive(transaction_identifier)
-    else:
-        paid = request.user.profile.activate_ios_premium(transaction_identifier)
-    if paid:
-        logging.user(
-            request, "~BM~FBSending iOS Receipt email: %s %s" % (product_identifier, transaction_identifier)
-        )
-        subject = "iOS Premium: %s (%s)" % (request.user.profile, product_identifier)
-        message = """User: %s (%s) -- Email: %s, product: %s, txn: %s, receipt: %s""" % (
-            request.user.username,
-            request.user.pk,
-            request.user.email,
-            product_identifier,
-            transaction_identifier,
-            receipt,
-        )
-        # mail_admins(subject, message)
-    else:
-        logging.user(
-            request,
-            "~BM~FBNot sending iOS Receipt email, already paid: %s %s"
-            % (product_identifier, transaction_identifier),
-        )
-        from apps.profile.apple_notifications import AppleRestoreUnavailable
-        from apps.profile.apple_subscriptions import recover_apple_restore
-
-        try:
-            recover_apple_restore(request.user.profile, product_identifier, transaction_identifier)
-        except AppleRestoreUnavailable:
-            logging.user(request, "~FRUnable to verify iOS restore with Apple")
-            return HttpResponse(status=503)
+    try:
+        outcome = save_apple_receipt(request.user, product_identifier, transaction_identifier)
+    except AppleRestoreUnavailable:
+        logging.user(request, "~FRUnable to verify iOS restore with Apple")
+        return HttpResponse(status=503)
+    logging.user(
+        request, "~BM~FBiOS Receipt %s: %s %s" % (outcome, product_identifier, transaction_identifier)
+    )
+    if outcome == REFUSED:
+        return HttpResponseForbidden()
 
     return request.user.profile
 
@@ -1017,39 +1143,17 @@ def save_ios_receipt(request):
 @ajax_login_required
 @json.json_view
 def save_android_receipt(request):
+    from apps.profile.store_receipts import REFUSED, save_google_receipt
+
     order_id = request.POST.get("order_id")
     product_id = request.POST.get("product_id")
-    purchase_token = request.POST.get("purchase_token")
 
-    logging.user(
-        request,
-        "~BM~FBSaving Android Receipt: %s %s (token: %s)"
-        % (product_id, order_id, "yes" if purchase_token else "no"),
-    )
+    logging.user(request, "~BM~FBSaving Android Receipt: %s %s" % (product_id, order_id))
 
-    if purchase_token:
-        request.user.profile.store_google_play_ids(
-            purchase_token=purchase_token,
-            product_id=product_id,
-            order_id=order_id,
-        )
-
-    paid = request.user.profile.activate_android_premium(order_id, product_id=product_id)
-    if paid:
-        logging.user(request, "~BM~FBSending Android Receipt email: %s %s" % (product_id, order_id))
-        subject = "Android Premium: %s (%s)" % (request.user.profile, product_id)
-        message = """User: %s (%s) -- Email: %s, product: %s, order: %s""" % (
-            request.user.username,
-            request.user.pk,
-            request.user.email,
-            product_id,
-            order_id,
-        )
-        # mail_admins(subject, message)
-    else:
-        logging.user(
-            request, "~BM~FBNot sending Android Receipt email, already paid: %s %s" % (product_id, order_id)
-        )
+    outcome = save_google_receipt(request.user, product_id, order_id)
+    logging.user(request, "~BM~FBAndroid Receipt %s: %s %s" % (outcome, product_id, order_id))
+    if outcome == REFUSED:
+        return HttpResponseForbidden()
 
     return request.user.profile
 
@@ -1296,9 +1400,9 @@ def stripe_checkout(request):
     return HttpResponseRedirect(checkout_session.url, status=303)
 
 
-# views.py: Usage billing lets AI filters keep running past the AI credits a reader's plan
-# includes each month, charged at cost, 1 cent per 1,000 credits, to a card the reader saves on
-# Stripe Checkout (apps/analyzer/ai_credits.py).
+# views.py: Usage billing lets natural language classifiers keep running past the usage credits
+# a reader's plan includes each month, and pays for X feeds, at 1 cent a credit, charged to a card
+# the reader saves on Stripe Checkout (apps/analyzer/ai_credits.py).
 # The iOS and Android apps post a platform to setup_usage_billing and manage_usage_billing
 # and get JSON with the Stripe URL back, since they open it in an in-app browser
 # (ASWebAuthenticationSession on iOS, a Custom Tab on Android) instead of following a
@@ -1457,17 +1561,17 @@ def cancel_usage_billing(request):
     """
     profile = request.user.profile
     if profile.is_usage_billing:
-        ai_credits.charge_unbilled(profile, ai_credits.MINIMUM_CHARGE_CREDITS)
+        ai_credits.charge_unbilled(profile, ai_credits.MINIMUM_CHARGE_MILLICENTS)
         profile.refresh_from_db()
         if profile.is_usage_billing and (
-            ai_credits.unbilled_credits(profile) >= ai_credits.MINIMUM_CHARGE_CREDITS
+            ai_credits.unbilled_millicents(profile) >= ai_credits.MINIMUM_CHARGE_MILLICENTS
             or ai_credits.has_pending_invoices(profile)
         ):
-            logging.user(request, "~BR~FRCouldn't charge AI credits before turning off usage billing")
+            logging.user(request, "~BR~FRCouldn't charge usage credits before turning off usage billing")
             return {
                 "code": -1,
                 "message": gettext("Couldn't reach Stripe to charge what's due. Please try again."),
-                "ai_credits": ai_credits.state(profile, include_x_feeds=True),
+                **ai_credits.payloads(profile, include_x_feeds=True),
             }
         from django.db import transaction
 
@@ -1476,7 +1580,7 @@ def cancel_usage_billing(request):
             Profile.objects.filter(pk=profile.pk).update(is_usage_billing=False)
             profile.is_usage_billing = False
         logging.user(request, "~BC~FBTurned off usage billing")
-    return {"code": 0, "ai_credits": ai_credits.state(profile, include_x_feeds=True)}
+    return {"code": 0, **ai_credits.payloads(profile, include_x_feeds=True)}
 
 
 @require_GET
@@ -1513,15 +1617,26 @@ def _usage_invoice_lines(invoice, usage_price_ids):
     return lines
 
 
+def _invoice_usage_credits(invoice):
+    """The whole credits (cents) a usage credits invoice charged, from the millicents its
+    metadata keeps (apps/analyzer/ai_credits.py charge_unbilled), or None for an invoice from
+    the per-classification prices before credits."""
+    millicents = (invoice.metadata or {}).get("credits")
+    try:
+        return float(int(millicents) // ai_credits.MILLICENTS_PER_CREDIT)
+    except (TypeError, ValueError):
+        return None
+
+
 @ajax_login_required
 @json.json_view
 def usage_billing_history(request):
-    """This month's AI credits (apps/analyzer/ai_credits.py state) and the reader's charges for
-    AI credits past their plan's."""
+    """This month's usage credits (apps/analyzer/ai_credits.py payloads) and the reader's charges
+    for credits past their plan's."""
     profile = request.user.profile
     response = {
         "code": 0,
-        "ai_credits": ai_credits.state(profile, include_x_feeds=True),
+        **ai_credits.payloads(profile, include_x_feeds=True),
         "invoices": [],
         # Charges come from invoices now, so there's no subscription invoice coming;
         # ai_credits["unbilled_usd"] is what's waiting. Kept for app builds that read it.
@@ -1545,6 +1660,7 @@ def usage_billing_history(request):
                         "hosted_invoice_url": inv.hosted_invoice_url,
                         "invoice_number": inv.number,
                         "line_items": line_items,
+                        "usage_credits": _invoice_usage_credits(inv),
                     }
                 )
     except stripe.error.StripeError as e:
@@ -1571,7 +1687,7 @@ def save_usage_billing_limit(request):
         profile.usage_billing_limit = None
         profile.save()
         logging.user(request, "~BC~FBCleared AI credit monthly limit")
-        return {"code": 1, "limit": None, "ai_credits": ai_credits.state(profile, include_x_feeds=True)}
+        return {"code": 1, "limit": None, **ai_credits.payloads(profile, include_x_feeds=True)}
 
     try:
         limit = Decimal(limit_str)
@@ -1588,7 +1704,7 @@ def save_usage_billing_limit(request):
     return {
         "code": 1,
         "limit": float(profile.usage_billing_limit),
-        "ai_credits": ai_credits.state(profile, include_x_feeds=True),
+        **ai_credits.payloads(profile, include_x_feeds=True),
     }
 
 
@@ -1691,6 +1807,14 @@ def invoice(request, payment_id):
     else:
         payment = get_object_or_404(PaymentHistory, id=payment_id, user=request.user)
 
+    # A payment outlives its account (apps/profile/models.py), whose name and email are then in MDeletedUser.
+    if payment.user:
+        payer = payment.user
+        invoice_text = json.decode(payment.user.profile.preferences).get("invoice_text", "")
+    else:
+        payer = MDeletedUser.objects.filter(user_id=payment.deleted_user_id).first()
+        invoice_text = ""
+
     invoice_number = f"NB-{payment.id:08d}"
 
     # Calculate coverage period (1 year from payment date)
@@ -1703,8 +1827,8 @@ def invoice(request, payment_id):
         {
             "payment": payment,
             "invoice_number": invoice_number,
-            "invoice_text": json.decode(payment.user.profile.preferences).get("invoice_text", ""),
-            "user": payment.user,
+            "invoice_text": invoice_text,
+            "user": payer,
             "coverage_start": coverage_start,
             "coverage_end": coverage_end,
         },
@@ -2084,7 +2208,10 @@ def email_optout_token(request, username, secret):
 @require_POST
 @json.json_view
 def ios_subscription_status(request):
-    from appstoreserverlibrary.signed_data_verifier import VerificationException, VerificationStatus
+    from appstoreserverlibrary.signed_data_verifier import (
+        VerificationException,
+        VerificationStatus,
+    )
 
     from apps.profile.apple_notifications import process_apple_notification
 
@@ -2110,6 +2237,7 @@ def ios_subscription_status(request):
     return {"code": 1}
 
 
+@staff_member_required
 def trigger_error(request):
     logging.user(request.user, "~BR~FW~SBTriggering divison by zero")
     division_by_zero = 1 / 0

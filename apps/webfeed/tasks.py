@@ -7,13 +7,18 @@ from urllib.parse import urljoin
 
 import redis
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.contrib.auth.models import User
 from lxml import html as lxml_html
 
+from apps.ask_ai.credits import report_out_of_credits
+from apps.ask_ai.providers import LLM_EXCEPTIONS
+from apps.rss_feeds.text_importer import is_blocked_response
 from apps.statistics.rscrapingbee import RScrapingBee
 from newsblur_web.celeryapp import app
 from utils import log as logging
+from utils.kasaro import KASARO_SKIP_STATUSES, fetch_kasaro, scrapingbee_origin_status
 from utils.llm_costs import LLMCostTracker
 from utils.url_safety import UnsafeUrlError, safe_requests_get, validate_public_url
 
@@ -138,16 +143,21 @@ def fetch_page_html(url):
     except UnsafeUrlError:
         return None
 
-    # Try direct fetch first
+    direct_status = None
     try:
         response = safe_requests_get(url, headers=headers, timeout=15, allow_redirects=True)
+        direct_status = response.status_code
         text = decode_response_text(response)
-        if response.status_code == 200 and text:
+        if direct_status == 200 and text and not is_blocked_response(response):
             return text
     except requests.RequestException:
         pass
 
-    # Fallback to ScrapingBee
+    return fetch_proxied_html(url, headers, "webfeed_preview", direct_status)
+
+
+def fetch_proxied_html(url, headers, source, direct_status, feed=None):
+    """Keep previews and scheduled web feeds on the same fallback path."""
     if getattr(settings, "SCRAPINGBEE_API_KEY", None):
         try:
             response = requests.get(
@@ -160,34 +170,19 @@ def fetch_page_html(url):
                 },
                 timeout=15,
             )
-            RScrapingBee.record_response("webfeed_preview", response, url=url)
+            RScrapingBee.record_response(source, response, url=url)
             text = decode_response_text(response)
-            if response.status_code == 200 and text:
+            if response.status_code == 200 and text and not is_blocked_response(response):
                 return text
+            if scrapingbee_origin_status(response) in KASARO_SKIP_STATUSES:
+                return None
         except requests.RequestException:
-            RScrapingBee.record("webfeed_preview", None, url=url)
+            RScrapingBee.record(source, None, url=url)
 
-    # Fallback to ScrapeNinja
-    if getattr(settings, "SCRAPENINJA_API_KEY", None):
-        try:
-            response = requests.post(
-                "https://scrapeninja.p.rapidapi.com/scrape",
-                headers={
-                    "X-RapidAPI-Key": settings.SCRAPENINJA_API_KEY,
-                    "X-RapidAPI-Host": "scrapeninja.p.rapidapi.com",
-                    "Content-Type": "application/json",
-                },
-                json={"url": url},
-                timeout=15,
-            )
-            if response.status_code == 200:
-                data = response.json()
-                if data.get("body"):
-                    return data["body"]
-        except requests.RequestException:
-            pass
-
-    return None
+    if direct_status in KASARO_SKIP_STATUSES:
+        return None
+    backup = fetch_kasaro(url, source=source, headers=headers, feed=feed)
+    return decode_response_text(backup) if backup is not None else None
 
 
 def extract_preview_stories(html_text, variant, url):
@@ -382,6 +377,20 @@ def AnalyzeWebFeedPage(user_id, url, request_id=None, story_hint=None):
     user = None
     r = redis.Redis(connection_pool=settings.REDIS_PUBSUB_POOL)
 
+    def fail(error_msg, log_msg):
+        """Tell the reader why the analysis stopped, and record that it failed."""
+        if publish_event:
+            publish_event("error", {"error": error_msg})
+        if user:
+            logging.user(user, f"~BB~FWWeb Feed: ~FR~SB{log_msg}")
+        try:
+            from apps.statistics.rtrending_webfeeds import RTrendingWebFeed
+
+            RTrendingWebFeed.record_analysis_result(success=False)
+        except Exception:
+            pass
+        return {"code": -1, "message": error_msg}
+
     try:
         user = User.objects.get(pk=user_id)
         username = user.username
@@ -450,7 +459,6 @@ def AnalyzeWebFeedPage(user_id, url, request_id=None, story_hint=None):
         # extract rather than by the model's self-reported confidence order.
         from apps.ask_ai.providers import (
             DEFAULT_WEBFEED_MODEL,
-            LLM_EXCEPTIONS,
             get_briefing_model_config,
             get_briefing_provider,
         )
@@ -597,30 +605,16 @@ def AnalyzeWebFeedPage(user_id, url, request_id=None, story_hint=None):
             "duration": time.time() - start_time,
         }
 
-    except LLM_EXCEPTIONS as e:
-        error_msg = f"AI analysis error: {str(e)}"
-        if publish_event:
-            publish_event("error", {"error": error_msg})
-        if user:
-            logging.user(user, f"~BB~FWWeb Feed: ~FR~SBLLM error~SN~FW - {e}")
-        try:
-            from apps.statistics.rtrending_webfeeds import RTrendingWebFeed
+    except SoftTimeLimitExceeded:
+        # webfeed/tasks.py: The same words add_site_view.js shows when it gives up waiting.
+        return fail(
+            "Analysis timed out. Please try again.",
+            f"Timed out~SN~FW after ~SB{time.time() - start_time:.2f}s~SN on ~SB{url}~SN",
+        )
 
-            RTrendingWebFeed.record_analysis_result(success=False)
-        except Exception:
-            pass
-        return {"code": -1, "message": error_msg}
+    except LLM_EXCEPTIONS as e:
+        report_out_of_credits(e, "Web feed analysis")
+        return fail(f"AI analysis error: {str(e)}", f"LLM error~SN~FW - {e}")
 
     except Exception as e:
-        error_msg = f"Unexpected error: {str(e)}"
-        if publish_event:
-            publish_event("error", {"error": error_msg})
-        if user:
-            logging.user(user, f"~BB~FWWeb Feed: ~FR~SBUnexpected error~SN~FW - {e}")
-        try:
-            from apps.statistics.rtrending_webfeeds import RTrendingWebFeed
-
-            RTrendingWebFeed.record_analysis_result(success=False)
-        except Exception:
-            pass
-        return {"code": -1, "message": error_msg}
+        return fail(f"Unexpected error: {str(e)}", f"Unexpected error~SN~FW - {e}")

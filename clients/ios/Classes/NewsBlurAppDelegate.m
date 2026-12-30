@@ -244,6 +244,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 @synthesize isPremiumArchive;
 @synthesize isPremiumArchiveExtra;
 @synthesize isPremiumPro;
+@synthesize isStaff;
 @synthesize briefingEnabled;
 @synthesize premiumExpire;
 @synthesize userInteractionsArray;
@@ -309,6 +310,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     isPremiumArchive = NO;
     isPremiumArchiveExtra = NO;
     isPremiumPro = NO;
+    isStaff = [[NSUserDefaults standardUserDefaults] boolForKey:@"is_staff"];
     briefingEnabled = NO;
     premiumExpire = 0;
     
@@ -334,6 +336,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     [NBLocalization configureDirection];
     [ReaderPerformance install];
+    // NewsBlurAppDelegate.m: style choices (ReaderAppearance.swift) redraw the reader as they change.
+    [[ReaderAppearanceRefresher shared] start];
     if ([UIApplicationShortcutItem class] && launchOptions[UIApplicationLaunchOptionsShortcutItemKey]) {
         self.launchedShortcutItem = launchOptions[UIApplicationLaunchOptionsShortcutItemKey];
         return NO;
@@ -364,6 +368,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 
 - (void)applicationDidBecomeActive:(UIApplication *)application {
     [self resumeFeedSubscription];
+    [self.detailViewController restoreDuoPagedReaderAfterActivation];
     (void)StoryFirstPageCache.shared;
     if (self.launchedShortcutItem) {
         [self handleShortcutItem:self.launchedShortcutItem];
@@ -931,6 +936,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     if (![self.url isEqualToString:previousURL]) {
         // NewsBlurAppDelegate.m cancels old-server requests before login accepts credentials again.
         [ListenStoryBridge stopForAccountChange];
+        [ReaderAppearance resetForAccountChange];
+        [[TimelessReadsStore shared] resetForAccountChange];
         [self clearNetworkManager];
     }
 }
@@ -1073,7 +1080,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 }
 
 - (void)showPremiumDialog {
-    [self showPremiumDialogScrollTo:nil];
+    [self showPremiumDialogScrollTo:PremiumTierPremium];
 }
 
 // NewsBlurAppDelegate.m reads the tier flags from /reader/feeds (FeedsObjCViewController.m) and from
@@ -1090,31 +1097,43 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     }
 }
 
+- (BOOL)isTimelessReadsVisible {
+    if (!self.isStaff) {
+        return NO;
+    }
+    NSUserDefaults *prefs = [NSUserDefaults standardUserDefaults];
+    if ([prefs objectForKey:@"show_timeless_reads"] != nil &&
+        ![prefs boolForKey:@"show_timeless_reads"]) {
+        return NO;
+    }
+    return YES;
+}
+
 - (void)showPremiumDialogForArchive {
-    [self showPremiumDialogScrollTo:@"archive"];
+    [self showPremiumDialogScrollTo:PremiumTierArchive];
+}
+
+- (void)showPremiumDialogForArchiveExtra {
+    [self showPremiumDialogScrollTo:PremiumTierArchiveExtra];
 }
 
 - (void)showPremiumDialogForPro {
-    [self showPremiumDialogScrollTo:@"pro"];
+    [self showPremiumDialogScrollTo:PremiumTierPro];
 }
 
-- (void)showPremiumDialogScrollTo:(NSString *)section {
+- (void)showPremiumDialogScrollTo:(PremiumTier)section {
     if (self.premiumNavigationController == nil) {
         self.premiumNavigationController = [[UINavigationController alloc]
                                             initWithRootViewController:self.premiumViewController];
     }
     self.premiumNavigationController.navigationBarHidden = YES;
 
-    BOOL scrollToArchive = [section isEqualToString:@"archive"];
-    BOOL scrollToPro = [section isEqualToString:@"pro"];
-    [self.premiumViewController configureScrollToArchive:scrollToArchive scrollToPro:scrollToPro];
+    [self.premiumViewController configureForSection:section];
 
     [self.splitViewController dismissViewControllerAnimated:NO completion:nil];
     premiumNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
     if (premiumNavigationController.sheetPresentationController) {
-        premiumNavigationController.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
-        premiumNavigationController.sheetPresentationController.prefersGrabberVisible = YES;
-        premiumNavigationController.sheetPresentationController.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureLargeSheet:premiumNavigationController.sheetPresentationController];
     }
     [self.splitViewController presentViewController:premiumNavigationController animated:YES completion:nil];
     [self.premiumViewController.view setNeedsLayout];
@@ -1266,9 +1285,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
             swiftUIPrefs.preferredContentSize = CGSizeMake(720.0, 800.0);
         }
         if (swiftUIPrefs.sheetPresentationController) {
-            swiftUIPrefs.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
-            swiftUIPrefs.sheetPresentationController.prefersGrabberVisible = YES;
-            swiftUIPrefs.sheetPresentationController.preferredCornerRadius = 12.0;
+            [WindowLightSheetHelper configureLargeSheet:swiftUIPrefs.sheetPresentationController];
         }
 
         [presenter presentViewController:swiftUIPrefs animated:YES completion:^{
@@ -1286,9 +1303,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 
         shortcutsVC.modalPresentationStyle = UIModalPresentationPageSheet;
         if (shortcutsVC.sheetPresentationController) {
-            shortcutsVC.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent];
-            shortcutsVC.sheetPresentationController.prefersGrabberVisible = YES;
-            shortcutsVC.sheetPresentationController.preferredCornerRadius = 12.0;
+            [WindowLightSheetHelper configureMediumSheet:shortcutsVC.sheetPresentationController];
         }
 
         // NewsBlurAppDelegate.m waits for the story settings popover before presenting its shortcuts dialog.
@@ -1314,9 +1329,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
     if (nav.sheetPresentationController) {
-        nav.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
-        nav.sheetPresentationController.prefersGrabberVisible = YES;
-        nav.sheetPresentationController.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureLargeSheet:nav.sheetPresentationController];
     }
 
     [self.splitViewController presentViewController:modalNavigationController animated:YES completion:nil];
@@ -1382,9 +1395,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     [self.splitViewController dismissViewControllerAnimated:NO completion:nil];
     self.modalNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
     if (self.modalNavigationController.sheetPresentationController) {
-        self.modalNavigationController.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
-        self.modalNavigationController.sheetPresentationController.prefersGrabberVisible = YES;
-        self.modalNavigationController.sheetPresentationController.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureLargeSheet:self.modalNavigationController.sheetPresentationController];
     }
     [self.splitViewController presentViewController:modalNavigationController animated:YES completion:nil];
     
@@ -1392,6 +1403,10 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 }
 
 - (void)showSendTo:(UIViewController *)vc sender:(id)sender {
+    [self showSendTo:vc sender:sender quotedText:nil];
+}
+
+- (void)showSendTo:(UIViewController *)vc sender:(id)sender quotedText:(NSString *)quotedText {
     NSString *authorName = [activeStory objectForKey:@"story_authors"];
     NSString *text = [activeStory objectForKey:@"story_content"];
     NSString *title = [[activeStory objectForKey:@"story_title"] stringByDecodingHTMLEntities];
@@ -1400,11 +1415,11 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     NSString *feedId = [NSString stringWithFormat:@"%@", [activeStory objectForKey:@"story_feed_id"]];
     NSDictionary *feed = [self getFeed:feedId];
     NSString *feedTitle = [feed objectForKey:@"feed_title"];
-    
+
     if ([activeStory objectForKey:@"original_text"]) {
         text = [activeStory objectForKey:@"original_text"];
     }
-    
+
     return [self showSendTo:vc
                      sender:sender
                     withUrl:url
@@ -1412,7 +1427,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                        text:text
                       title:title
                   feedTitle:feedTitle
-                     images:images];
+                     images:images
+                 quotedText:quotedText];
 }
 
 - (void)showSendTo:(UIViewController *)vc sender:(id)sender
@@ -1422,35 +1438,63 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
              title:(NSString *)title
          feedTitle:(NSString *)feedTitle
             images:(NSArray *)images {
+    [self showSendTo:vc
+              sender:sender
+             withUrl:url
+          authorName:authorName
+                text:text
+               title:title
+           feedTitle:feedTitle
+              images:images
+          quotedText:nil];
+}
+
+- (void)showSendTo:(UIViewController *)vc sender:(id)sender
+           withUrl:(NSURL *)url
+        authorName:(NSString *)authorName
+              text:(NSString *)text
+             title:(NSString *)title
+         feedTitle:(NSString *)feedTitle
+            images:(NSArray *)images
+        quotedText:(NSString *)quotedText {
     if (url == nil) {
         return;
     }
-    
-    if (text) {
+
+    NSString *trimmedQuote = [quotedText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    BOOL hasQuote = trimmedQuote.length > 0;
+
+    if (text && !hasQuote) {
         NSString *maybeFeedTitle = feedTitle ? [NSString stringWithFormat:[NBLocalization text:@" via %@"], feedTitle] : @"";
         text = [NSString stringWithFormat:@"<html><body><br><br><hr style=\"border: none; overflow: hidden; height: 1px;width: 100%%;background-color: #C0C0C0;\"><br><a href=\"%@\">%@</a>%@<br>%@</body></html>", [url absoluteString], title, maybeFeedTitle, text];
     }
-    
-    NBActivityItemSource *activityItemSource = [[NBActivityItemSource alloc] initWithUrl:url authorName:authorName text:text title:title feedTitle:feedTitle];
-    NSArray *activityItems = @[activityItemSource, url];
-    
+
+    NBActivityItemSource *activityItemSource = [[NBActivityItemSource alloc] initWithUrl:url
+                                                                              authorName:authorName
+                                                                                    text:text
+                                                                                   title:title
+                                                                               feedTitle:feedTitle
+                                                                              quotedText:hasQuote ? trimmedQuote : nil];
+    // NewsBlurAppDelegate.m omits the duplicate raw URL item when sharing a quote so Messages, Copy, Mail, and Notes get exact formatted text.
+    NSArray *activityItems = hasQuote ? @[activityItemSource] : @[activityItemSource, url];
+
     NSMutableArray *appActivities = [[NSMutableArray alloc] init];
-    if (url) [appActivities addObject:[[TUSafariActivity alloc] init]];
-    if (url) [appActivities addObject:[[ARChromeActivity alloc]
-                                       initWithCallbackURL:[NSURL URLWithString:@"newsblur://"]]];
-    if (url) [appActivities addObject:[[NBCopyLinkActivity alloc] init]];
-    
+    if (url && !hasQuote) [appActivities addObject:[[TUSafariActivity alloc] init]];
+    if (url && !hasQuote) [appActivities addObject:[[ARChromeActivity alloc]
+                                                    initWithCallbackURL:[NSURL URLWithString:@"newsblur://"]]];
+    if (url && !hasQuote) [appActivities addObject:[[NBCopyLinkActivity alloc] init]];
+
     UIActivityViewController *activityViewController = [[UIActivityViewController alloc]
                                                         initWithActivityItems:activityItems
                                                         applicationActivities:appActivities];
     [activityViewController setTitle:title];
     [activityViewController setCompletionWithItemsHandler:^(NSString *activityType, BOOL completed, NSArray *returnedItems, NSError *activityError) {
         self.isPresentingActivities = NO;
-        
+
         NSString *_completedString;
         NSLog(@"activityType: %@", activityType);
         if (!activityType) return;
-        
+
         if ([activityType isEqualToString:UIActivityTypePostToTwitter]) {
             _completedString = @"Posted";
         } else if ([activityType isEqualToString:UIActivityTypePostToFacebook]) {
@@ -1476,15 +1520,31 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         }
         [MBProgressHUD hideHUDForView:vc.view animated:NO];
         if (completed) {
-            MBProgressHUD *storyHUD = [MBProgressHUD showHUDAddedTo:vc.view animated:YES];
-            storyHUD.customView = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"37x-Checkmark.png"]];
-            storyHUD.mode = MBProgressHUDModeCustomView;
-            storyHUD.removeFromSuperViewOnHide = YES;
-            storyHUD.labelText = _completedString;
-            [storyHUD hide:YES afterDelay:1];
+            UIView *host = vc.view;
+            CGFloat bottomOffset = 14.0;
+            UIColor *accent = nil;
+            if ([vc isKindOfClass:[BaseViewController class]]) {
+                BaseViewController *baseVC = (BaseViewController *)vc;
+                host = [baseVC readerToastHostView] ?: vc.view;
+                bottomOffset = [baseVC readerToastBottomOffset];
+                accent = [baseVC readerToastAccentColor];
+            }
+            ReaderToastStyle style = [_completedString isEqualToString:@"Saved"]
+                ? ReaderToastStyleSaved
+                : ReaderToastStyleSuccess;
+            // NewsBlurAppDelegate.m presents share-sheet completion in the unified 6F Top Band-Strip card.
+            [ReaderToastCardView showInView:host
+                                      title:_completedString ?: @""
+                                   subtitle:nil
+                                      style:style
+                                accentColor:accent
+                              cancelHandler:nil
+                         showsDismissButton:NO
+                           autoDismissAfter:1.35
+                               bottomOffset:bottomOffset];
         }
     }];
-    
+
     BOOL usesCompactPhonePresentation = self.isPhone && (!self.detailViewController || self.detailViewController.isPhoneOrCompact);
     if (!usesCompactPhonePresentation) {
         BOOL fromPopover = [self hidePopoverAnimated:NO];
@@ -1497,17 +1557,39 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         if ([sender isKindOfClass:[UIBarButtonItem class]]) {
             popPC.barButtonItem = sender;
         } else if ([sender isKindOfClass:[NSValue class]]) {
-            CGPoint pt = [(NSValue *)sender CGPointValue];
-            CGRect rect = CGRectMake(pt.x, pt.y, 1, 1);
-            popPC.sourceRect = rect;
-            popPC.sourceView = self.storyPagesViewController.view;
+            NSValue *value = (NSValue *)sender;
+            if (strcmp(value.objCType, @encode(CGRect)) == 0) {
+                popPC.sourceRect = [value CGRectValue];
+                popPC.sourceView = self.storyPagesViewController.currentPage.webView ?: self.storyPagesViewController.view;
+            } else {
+                CGPoint pt = [value CGPointValue];
+                popPC.sourceRect = CGRectMake(pt.x, pt.y, 1, 1);
+                popPC.sourceView = self.storyPagesViewController.view;
+            }
+        } else if ([sender isKindOfClass:[UIView class]]) {
+            UIView *senderView = (UIView *)sender;
+            if (senderView.superview) {
+                popPC.sourceRect = senderView.frame;
+                popPC.sourceView = senderView.superview;
+            } else {
+                popPC.sourceRect = senderView.bounds;
+                popPC.sourceView = senderView;
+            }
         } else {
-            popPC.sourceRect = [sender frame];
-            popPC.sourceView = (UIView *)[sender superview];
+            popPC.sourceView = vc.view;
+            popPC.sourceRect = CGRectMake(CGRectGetMidX(vc.view.bounds), CGRectGetMidY(vc.view.bounds), 1, 1);
         }
-        [self.splitViewController presentViewController:activityViewController animated:!fromPopover completion:nil];
+        UIViewController *presenter = self.splitViewController;
+        while (presenter.presentedViewController != nil && !presenter.presentedViewController.isBeingDismissed) {
+            presenter = presenter.presentedViewController;
+        }
+        [presenter presentViewController:activityViewController animated:!fromPopover completion:nil];
     } else {
-        [self.feedsNavigationController presentViewController:activityViewController animated:YES completion:^{}];
+        UIViewController *presenter = self.feedsNavigationController;
+        while (presenter.presentedViewController != nil && !presenter.presentedViewController.isBeingDismissed) {
+            presenter = presenter.presentedViewController;
+        }
+        [presenter presentViewController:activityViewController animated:YES completion:^{}];
     }
     self.isPresentingActivities = YES;
 }
@@ -1516,7 +1598,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
             setUserId:(NSString *)userId
           setUsername:(NSString *)username
            setReplyId:(NSString *)replyId {
-    [self showShareView:type setUserId:userId setUsername:username setReplyId:replyId sourceRect:nil];
+    [self showShareView:type setUserId:userId setUsername:username setReplyId:replyId sourceRect:nil quotedText:nil];
 }
 
 - (void)showShareView:(NSString *)type
@@ -1524,44 +1606,37 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
           setUsername:(NSString *)username
            setReplyId:(NSString *)replyId
            sourceRect:(NSValue *)sourceRectValue {
+    [self showShareView:type setUserId:userId setUsername:username setReplyId:replyId sourceRect:sourceRectValue quotedText:nil];
+}
 
-    [self.shareViewController setCommentType:type];
-
-    if (!self.isPhone && sourceRectValue != nil) {
-        CGRect sourceRect = [sourceRectValue CGRectValue];
-        if (!CGRectIsEmpty(sourceRect)) {
-            [self.shareViewController loadViewIfNeeded];
-            [self.shareViewController setSiteInfo:type setUserId:userId setUsername:username setReplyId:replyId];
-            [self showPopoverWithViewController:self.shareViewController contentSize:CGSizeMake(380, 220) sourceView:self.storyPagesViewController.currentPage.webView sourceRect:sourceRect];
-            return;
-        }
-    }
-
-    if (self.shareNavigationController == nil) {
-        UINavigationController *shareNav = [[UINavigationController alloc]
-                                            initWithRootViewController:self.shareViewController];
-        self.shareNavigationController = shareNav;
-    }
-    self.shareNavigationController.navigationBarHidden = YES;
-    self.shareNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
-
-    UISheetPresentationController *sheet = self.shareNavigationController.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
-    sheet.preferredCornerRadius = 12.0;
-
-    [self.feedsNavigationController presentViewController:self.shareNavigationController animated:YES completion:^{
-        [self.shareViewController setSiteInfo:type setUserId:userId setUsername:username setReplyId:replyId];
-    }];
+- (void)showShareView:(NSString *)type
+            setUserId:(NSString *)userId
+          setUsername:(NSString *)username
+           setReplyId:(NSString *)replyId
+           sourceRect:(NSValue *)sourceRectValue
+           quotedText:(NSString *)quotedText {
+    // NewsBlurAppDelegate.m presents S10 undimmed Story Share slide-over via StoryShareSlideOverPresenter.swift.
+    [[StoryShareSlideOverPresenter shared] presentForAppDelegate:self
+                                                            type:type
+                                                          userId:userId
+                                                        username:username
+                                                         replyId:replyId
+                                                      quotedText:quotedText];
 }
 
 - (void)hideShareView:(BOOL)resetComment {
     if (resetComment) {
         self.shareViewController.commentField.text = @"";
         self.shareViewController.currentType = nil;
+        if ([self.shareViewController respondsToSelector:@selector(setQuotedText:)]) {
+            self.shareViewController.quotedText = nil;
+        }
     }
 
     if (!self.showingSafariViewController) {
+        if ([[StoryShareSlideOverPresenter shared] isFloatingOverlayVisibleFor:self.shareViewController]) {
+            [[StoryShareSlideOverPresenter shared] dismissFloatingOverlayWithAnimated:YES];
+        }
         // NewsBlurAppDelegate.m only closes the share composer; story preparation must leave other dialogs open.
         if (self.shareViewController.presentingViewController &&
             self.shareViewController.modalPresentationStyle == UIModalPresentationPopover) {
@@ -1659,6 +1734,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     [RealtimeUpdates.shared stop];
     // NewsBlurAppDelegate.m stops a story being read aloud so it can't carry over to the next account.
     [ListenStoryBridge stopForAccountChange];
+    [ReaderAppearance resetForAccountChange];
+    [[TimelessReadsStore shared] resetForAccountChange];
     [self.detailViewController resetDiscoveryForAccountChange];
     if (self.loginViewController.view.window != nil) {
         return;
@@ -1675,6 +1752,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     self.userInteractionsArray = nil;
     self.dictUnreadCounts = nil;
     self.dictTextFeeds = nil;
+    self.isStaff = NO;
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:@"is_staff"];
     
     [self popToRootWithCompletion:^{
         [self.feedsViewController.feedTitlesTable reloadData];
@@ -1756,20 +1835,19 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         self.trainNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
 
         UISheetPresentationController *sheet = self.trainNavigationController.sheetPresentationController;
-        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-        sheet.prefersGrabberVisible = YES;
-        sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
-        sheet.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureMediumSheet:sheet];
 
         [navController presentViewController:self.trainNavigationController animated:YES completion:nil];
     }
 }
 
 - (void)openTrainStory:(id)sender {
+    [self openTrainStory:sender hiddenText:nil];
+}
+
+- (void)openTrainStory:(id)sender hiddenText:(NSString *)text {
     UINavigationController *navController = self.feedsNavigationController;
-    trainerViewController.isStoryTrainer = YES;
-    trainerViewController.isFeedLoaded = YES;
-    [trainerViewController reload];
+    [trainerViewController beginStoryTrainingWithHiddenText:text];
 
     BOOL usesCompactPhonePresentation = self.isPhone && (!self.detailViewController || self.detailViewController.isPhoneOrCompact);
     if (!usesCompactPhonePresentation) {
@@ -1786,10 +1864,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
             self.trainNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
 
             UISheetPresentationController *sheet = self.trainNavigationController.sheetPresentationController;
-            sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-            sheet.prefersGrabberVisible = YES;
-            sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
-            sheet.preferredCornerRadius = 12.0;
+            [WindowLightSheetHelper configureMediumSheet:sheet];
 
             [navController presentViewController:self.trainNavigationController animated:YES completion:nil];
         };
@@ -1814,14 +1889,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         askAINavController.navigationBarHidden = YES;
 
         UISheetPresentationController *sheet = askAINavController.sheetPresentationController;
-        // Start with only medium detent - AskAIViewController will add large when answer mode
-        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-        sheet.prefersGrabberVisible = YES;
-        sheet.prefersScrollingExpandsWhenScrolledToEdge = NO;
-        // Allow interaction with story content behind the sheet when at medium height
-        sheet.largestUndimmedDetentIdentifier = UISheetPresentationControllerDetentIdentifierMedium;
-        // Set fixed corner radius to prevent iOS 26 liquid glass scaling effect on touch
-        sheet.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureSheet:sheet halfHeight:YES undimmedMedium:YES scrollsExpand:NO];
 
         [navController presentViewController:askAINavController animated:YES completion:^{
             // Add tap gesture to container view to dismiss on tap outside sheet (iOS only)
@@ -1905,10 +1973,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     discoverNavController.preferredContentSize = CGSizeMake(500, 550);
 
     UISheetPresentationController *sheet = discoverNavController.sheetPresentationController;
-    sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-    sheet.prefersGrabberVisible = YES;
-    sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
-    sheet.preferredCornerRadius = 12.0;
+    [WindowLightSheetHelper configureMediumSheet:sheet];
     // NewsBlurAppDelegate.m keeps an already-open portrait sheet dismissible when the phone rotates.
     sheet.prefersEdgeAttachedInCompactHeight = YES;
     sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = YES;
@@ -2030,10 +2095,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         self.notificationsNavigationController.modalPresentationStyle = UIModalPresentationPageSheet;
 
         UISheetPresentationController *sheet = self.notificationsNavigationController.sheetPresentationController;
-        sheet.detents = @[UISheetPresentationControllerDetent.mediumDetent, UISheetPresentationControllerDetent.largeDetent];
-        sheet.prefersGrabberVisible = YES;
-        sheet.prefersScrollingExpandsWhenScrolledToEdge = YES;
-        sheet.preferredCornerRadius = 12.0;
+        [WindowLightSheetHelper configureMediumSheet:sheet];
 
         [navController presentViewController:self.notificationsNavigationController animated:YES completion:nil];
     }
@@ -2162,7 +2224,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 }
 
 - (void)clearNetworkManager {
-    for (NSString *networkOperationIdentifier in self.networkBackgroundTasks) {
+    // NewsBlurAppDelegate.m walks a copy, since ending each operation removes it from networkBackgroundTasks.
+    for (NSString *networkOperationIdentifier in self.networkBackgroundTasks.allKeys) {
         [self endNetworkOperation:networkOperationIdentifier];
     }
     
@@ -2362,15 +2425,22 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         feed = [dictSocialFeeds objectForKey:feedIdStr];
         storiesCollection.isSocialView = YES;
         storiesCollection.isSavedView = NO;
+        storiesCollection.isHighlightsView = NO;
     } else if ([self isSavedFeed:feedIdStr]) {
         feed = [dictSavedStoryTags objectForKey:feedIdStr];
         storiesCollection.isSocialView = NO;
         storiesCollection.isSavedView = YES;
-        storiesCollection.activeSavedStoryTag = [feed objectForKey:@"tag"];
+        BOOL isHighlights = feed
+            ? [[feed objectForKey:@"is_highlights"] boolValue]
+            : [feedIdStr isEqualToString:@"saved-highlights"];
+        storiesCollection.isHighlightsView = isHighlights;
+        NSString *fallbackTag = [feedIdStr hasPrefix:@"saved:"] ? [feedIdStr substringFromIndex:[@"saved:" length]] : nil;
+        storiesCollection.activeSavedStoryTag = isHighlights ? nil : ([feed objectForKey:@"tag"] ?: fallbackTag);
     } else {
         feed = [dictFeeds objectForKey:feedIdStr];
         storiesCollection.isSocialView = NO;
         storiesCollection.isSavedView = NO;
+        storiesCollection.isHighlightsView = NO;
     }
     
     [storiesCollection setActiveFeed:feed];
@@ -2434,6 +2504,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     self.dictSocialProfile = nil;
     self.dictUserProfile = nil;
     [NBLocalization resetForAccountChange];
+    [ReaderAppearance resetForAccountChange];
+    [[TimelessReadsStore shared] resetForAccountChange];
     self.dictSocialServices = nil;
     self.dictSavedStoryTags = @{};
     self.dictSavedStoryFeedCounts = @{};
@@ -2488,6 +2560,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 
     [self.feedDetailViewController resetFeedDetail];
     self.feedDetailViewController.storiesCollection = storiesCollection;
+    [ReaderAppearance refreshActiveScope];
     [self updateFeedDetailTitleView];
     
     if (transition) {
@@ -2866,8 +2939,15 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         if (!self.isPhone) {
             [self.storyPagesViewController showShareHUD:[NBLocalization text:@"Finding story..."]];
         } else {
-            MBProgressHUD *HUD = [MBProgressHUD showHUDAddedTo:self.feedDetailViewController.view animated:YES];
-            HUD.labelText = [NBLocalization text:@"Finding story..."];
+            [ReaderToastCardView showInView:self.feedDetailViewController.view
+                                      title:[NBLocalization text:@"Finding story..."]
+                                   subtitle:nil
+                                      style:ReaderToastStyleLoading
+                                accentColor:[self.feedDetailViewController readerToastAccentColor]
+                              cancelHandler:nil
+                         showsDismissButton:NO
+                           autoDismissAfter:0
+                               bottomOffset:[self.feedDetailViewController readerToastBottomOffset]];
         }
     }
 }
@@ -2887,7 +2967,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 }
 
 - (BOOL)isSavedFeed:(NSString *)feedIdStr {
-    return [feedIdStr startsWith:@"saved:"];
+    return [feedIdStr startsWith:@"saved:"] || [feedIdStr isEqualToString:@"saved-highlights"];
 }
 
 - (NSInteger)savedStoriesCountForFeed:(NSString *)feedIdStr {
@@ -2957,6 +3037,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                                           @"trending:well_read",
                                           @"trending:long_reads",
                                           @"trending:good_reads",
+                                          @"trending:timeless_reads",
                                           @"widget_stories",
                                           nil];
 
@@ -3029,14 +3110,23 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                            self.url];
     [self GET:urlString parameters:nil success:^(NSURLSessionDataTask * _Nonnull task, id  _Nullable responseObject) {
         [MBProgressHUD hideHUDForView:self.view animated:YES];
+        [ReaderToastCardView hideInView:self.view animated:YES];
         [self showLogin];
     } failure:^(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error) {
         [MBProgressHUD hideHUDForView:self.view animated:YES];
+        [ReaderToastCardView hideInView:self.view animated:YES];
     }];
     
     [MBProgressHUD hideHUDForView:self.view animated:YES];
-    MBProgressHUD *HUD = [MBProgressHUD showHUDAddedTo:self.view animated:YES];
-    HUD.labelText = [NBLocalization text:@"Logging out..."];
+    [ReaderToastCardView showInView:self.view
+                              title:[NBLocalization text:@"Logging out..."]
+                           subtitle:nil
+                              style:ReaderToastStyleLoading
+                        accentColor:nil
+                      cancelHandler:nil
+                 showsDismissButton:NO
+                   autoDismissAfter:0
+                       bottomOffset:18.0];
 }
 
 - (void)showConnectToService:(NSString *)serviceName {
@@ -3200,6 +3290,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         [self.folderCountCache removeObjectForKey:feedDetailView.storiesCollection.activeFolder];
     }
     
+    [ReaderAppearance refreshActiveScope];
     [self updateFeedDetailTitleView];
     
     if (self.isCompactWidth && feedDetailView == self.feedDetailViewController && feedDetailView.view.window == nil) {
@@ -3382,6 +3473,9 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     }
 
     [MBProgressHUD hideHUDForView:self.storyPagesViewController.view animated:YES];
+    if (self.storyPagesViewController.view) {
+        [ReaderToastCardView hideInView:self.storyPagesViewController.view animated:YES];
+    }
 }
 
 - (void)deferredChangePage:(NSDictionary *)params {
@@ -3751,6 +3845,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         activity.title = [NBLocalization text:@"Read All the Stories"];
     } else if ([folder isEqualToString:@"infrequent"]) {
         activity.title = [NBLocalization text:@"Read Infrequent Site Stories"];
+    } else if (storiesCollection.isSavedView && storiesCollection.isHighlightsView) {
+        activity.title = [NSString stringWithFormat:[NBLocalization text:@"Read %@"], [NBLocalization text:@"Highlights"]];
     } else if (storiesCollection.isSavedView && storiesCollection.activeSavedStoryTag) {
         activity.title = [NSString stringWithFormat:[NBLocalization text:@"Read %@"], storiesCollection.activeSavedStoryTag];
     } else if ([folder isEqualToString:@"widget_stories"]) {
@@ -3897,15 +3993,17 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     NSDictionary *feed;
     
     if (feedId) {
-        NSString *feedIdStr = [NSString stringWithFormat:@"%@",feedId];
-        if ([feedIdStr containsString:@"social:"]) {
+        NSString *feedIdStr = [feedId isKindOfClass:[NSString class]] ? feedId : [NSString stringWithFormat:@"%@", feedId];
+        // NewsBlurAppDelegate.m uses hasPrefix: instead of containsString: to avoid StringHelper's lowercaseString allocations.
+        if ([feedIdStr hasPrefix:@"social:"]) {
             feed = [self.dictSocialFeeds objectForKey:feedIdStr];
         } else {
             feed = [self.dictUnreadCounts objectForKey:feedIdStr];
         }
         
     } else {
-        NSString *feedIdStr = [NSString stringWithFormat:@"%@", [storiesCollection.activeFeed objectForKey:@"id"]];
+        id activeId = [storiesCollection.activeFeed objectForKey:@"id"];
+        NSString *feedIdStr = [activeId isKindOfClass:[NSString class]] ? activeId : [NSString stringWithFormat:@"%@", activeId];
         feed = [self.dictUnreadCounts objectForKey:feedIdStr];
     }
     
@@ -3914,10 +4012,11 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         NSInteger savedCount = [self.dictSavedStoryFeedCounts[feedId] integerValue];
         total += savedCount;
     }
-    if ([self selectedIntelligence] <= 0) {
+    NSInteger intelligence = [self selectedIntelligence];
+    if (intelligence <= 0) {
         total += [[feed objectForKey:@"nt"] intValue];
     }
-    if ([self selectedIntelligence] <= -1) {
+    if (intelligence <= -1) {
         total += [[feed objectForKey:@"ng"] intValue];
     }
     
@@ -3945,9 +4044,26 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                (!folderName && ([storiesCollection.activeFolder isEqual:@"dashboard"] ||
                                 [storiesCollection.activeFolder isEqual:@"everything"] ||
                                 [storiesCollection.activeFolder isEqual:@"infrequent"]))) {
-        // TODO: Fix race condition where self.dictUnreadCounts can be changed while being updated.
-        for (id feedId in self.dictUnreadCounts) {
-            total += [self unreadCountForFeed:feedId];
+        NSInteger intelligence = [self selectedIntelligence];
+        BOOL savedMode = self.isSavedStoriesIntelligenceMode;
+        NSDictionary *unreadCounts = self.dictUnreadCounts;
+        if (!savedMode) {
+            NSDictionary *socialFeeds = self.dictSocialFeeds;
+            for (id feedId in unreadCounts) {
+                NSDictionary *feed = ([feedId isKindOfClass:[NSString class]] && [feedId hasPrefix:@"social:"]) ?
+                    [socialFeeds objectForKey:feedId] : [unreadCounts objectForKey:feedId];
+                total += [[feed objectForKey:@"ps"] intValue];
+                if (intelligence <= 0) {
+                    total += [[feed objectForKey:@"nt"] intValue];
+                }
+                if (intelligence <= -1) {
+                    total += [[feed objectForKey:@"ng"] intValue];
+                }
+            }
+        } else {
+            for (id feedId in unreadCounts) {
+                total += [self unreadCountForFeed:feedId];
+            }
         }
     } else {
         if (!folderName) {
@@ -4020,7 +4136,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         NSMutableSet *uniqueFeeds = [NSMutableSet new];
         for (NSArray *folder in [self.dictFolders allValues]) {
             for (id feedId in folder) {
-                if ([feedId isKindOfClass:[NSString class]] && [feedId startsWith:@"saved:"]) {
+                if ([feedId isKindOfClass:[NSString class]] && [self isSavedFeed:feedId]) {
                     // Skip saved feeds which have fake unread counts.
                     continue;
                 }
@@ -4263,6 +4379,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     
     [self POST:urlString parameters:params success:^(NSURLSessionDataTask * _Nonnull task, id  _Nullable responseObject) {
         NSLog(@"Marked as starred: %@", storyHash);
+        [[TimelessReadsStore shared] recordSaved:YES forStoryHash:storyHash appDelegate:self];
         callback();
     } failure:^(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error) {
         NSLog(@"Failed marked as starred: %@", storyHash);
@@ -4331,8 +4448,15 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         }
     }
     
-    // NewsBlurAppDelegate.m updates traversal after the read count changes, including delayed and scroll reads.
-    [self.storyPagesViewController setNextPreviousButtons];
+    // NewsBlurAppDelegate.m updates traversal after the read count changes, deferring off-screen toolbar work
+    // while the story titles table is actively scrolling.
+    UITableView *titlesTable = self.feedDetailViewController.storyTitlesTable;
+    BOOL activelyScrollingTitles = titlesTable.window != nil && (titlesTable.dragging || titlesTable.decelerating);
+    if (activelyScrollingTitles && self.storyPagesViewController.viewIfLoaded.window == nil) {
+        self.storyPagesViewController.needsNextPreviousButtonsUpdate = YES;
+    } else {
+        [self.storyPagesViewController setNextPreviousButtons];
+    }
     [self.feedsViewController deferredReloadFeedTitlesTable];
     
     [self.storyPagesViewController reloadWidget];
@@ -4435,9 +4559,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 
 // NewsBlurAppDelegate.m reloads the interactions list when RealtimeUpdates.swift hears of a new one while it's showing.
 - (void)refreshVisibleInteractions {
-    InteractionsModule *interactions = self.activitiesViewController.interactionsModule;
-    if (!interactions.window || interactions.hidden) return;
-    [interactions fetchInteractionsDetail:1];
+    if (!self.activitiesViewController.isViewLoaded || !self.activitiesViewController.view.window) return;
+    [self.activitiesViewController refreshInteractions];
 }
 
 - (NSArray *)updateStarredStoryCounts:(NSDictionary *)results {
@@ -4463,6 +4586,24 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
             NSString *feedIdStr = [NSString stringWithFormat:@"%@", feedId];
             savedStoryFeedCounts[feedIdStr] = userTag[@"count"];
             
+            continue;
+        }
+
+        // NewsBlurAppDelegate.m pins Highlights first under Saved Stories whenever count > 0.
+        if ([[userTag objectForKey:@"is_highlights"] boolValue]) {
+            NSInteger count = [[userTag objectForKey:@"count"] integerValue];
+            if (count <= 0) continue;
+            NSString *savedHighlightsId = @"saved-highlights";
+            NSDictionary *highlightsEntry = @{@"ps": [userTag objectForKey:@"count"],
+                                              @"feed_title": [NBLocalization text:@"Highlights"],
+                                              @"id": savedHighlightsId,
+                                              @"is_highlights": @YES};
+            [savedStories insertObject:savedHighlightsId atIndex:0];
+            [savedStoryDict setObject:highlightsEntry forKey:savedHighlightsId];
+            [self.dictUnreadCounts setObject:@{@"ps": [userTag objectForKey:@"count"],
+                                               @"nt": [NSNumber numberWithInt:0],
+                                               @"ng": [NSNumber numberWithInt:0]}
+                                      forKey:savedHighlightsId];
             continue;
         }
         
@@ -4502,6 +4643,13 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         
         if ([feedStr isEqualToString:@"river:"]) {
             feedStr = @"river:everything";
+        } else if ([feedStr isEqualToString:@"starred"]) {
+            feedStr = @"river:saved_stories";
+        } else if ([feedStr isEqualToString:@"starred-highlights"] ||
+                   ([feedStr isEqualToString:@"starred:highlights"] && ![self.dictSavedStoryTags objectForKey:@"saved:highlights"])) {
+            feedStr = @"saved-highlights";
+        } else if ([feedStr hasPrefix:@"starred:"]) {
+            feedStr = [@"saved:" stringByAppendingString:[feedStr substringFromIndex:[@"starred:" length]]];
         }
         
         NSString *feedId = [NSString stringWithFormat:@"%@?%@", feedStr, search[@"query"]];
@@ -5019,21 +5167,13 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         titleLabel.numberOfLines = 1;
         titleLabel.font = [UIFont fontWithName:@"WhitneySSm-Medium" size:13.0];
+        titleLabel.textColor = [StoryHeaderLayout feedTitleInkForBar:gradientView
+                                                              paper:UIColorFromRGB(NEWSBLUR_WHITE_COLOR)
+                                                       prefersBlack:[feed[@"favicon_text_color"] isEqual:@"black"]];
         titleLabel.shadowOffset = CGSizeMake(0, 1);
-        if ([[feed objectForKey:@"favicon_text_color"] class] != [NSNull class]) {
-            BOOL lightText = [[feed objectForKey:@"favicon_text_color"]
-                              isEqualToString:@"white"];
-            UIColor *fadeColor = [NewsBlurAppDelegate faviconColor:[feed objectForKey:@"favicon_fade"]];
-            UIColor *borderColor = [NewsBlurAppDelegate faviconColor:[feed objectForKey:@"favicon_border"]];
-
-            titleLabel.textColor = lightText ?
-            UIColorFromFixedRGB(NEWSBLUR_WHITE_COLOR) :
-            UIColorFromFixedRGB(NEWSBLUR_BLACK_COLOR);
-            titleLabel.shadowColor = lightText ? borderColor : fadeColor;
-        } else {
-            titleLabel.textColor = UIColorFromFixedRGB(NEWSBLUR_WHITE_COLOR);
-            titleLabel.shadowColor = UIColorFromFixedRGB(NEWSBLUR_BLACK_COLOR);
-        }
+        titleLabel.shadowColor = [titleLabel.textColor isEqual:UIColor.blackColor]
+            ? [UIColor.whiteColor colorWithAlphaComponent:0.2]
+            : [UIColor.blackColor colorWithAlphaComponent:0.2];
         titleLabel.frame = CGRectMake(32, 2, rect.size.width-32, 22);
         
         NSString *feedIdStr = [NSString stringWithFormat:@"%@", [feed objectForKey:@"id"]];
@@ -5087,6 +5227,9 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                [storiesCollection.activeFolder isEqualToString:@"trending:good_reads"]) {
         titleLabel.text = [@"     " stringByAppendingString:[NBLocalization text:@"Good Reads"]];
     } else if (storiesCollection.isRiverView &&
+               [TimelessReadsStore isTimelessFolder:storiesCollection.activeFolder]) {
+        titleLabel.text = [@"     " stringByAppendingString:[TimelessReadsStore folderTitleFor:storiesCollection.activeFolder]];
+    } else if (storiesCollection.isRiverView &&
                [storiesCollection.activeFolder isEqualToString:@"everything"]) {
         titleLabel.text = [@"     " stringByAppendingString:[NBLocalization text:@"All Site Stories"]];
     } else if (storiesCollection.isRiverView &&
@@ -5095,6 +5238,12 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     } else if (storiesCollection.isRiverView &&
                [storiesCollection.activeFolder isEqualToString:@"daily_briefing"]) {
         titleLabel.text = [@"     " stringByAppendingString:[NBLocalization text:@"Daily Briefing"]];
+    } else if (storiesCollection.isSavedView && storiesCollection.isHighlightsView) {
+        if ([[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPhone) {
+            titleLabel.text = [NSString stringWithFormat:@"     %@", [NBLocalization text:@"Highlights"]];
+        } else {
+            titleLabel.text = [NSString stringWithFormat:[NBLocalization text:@"     Saved Stories - %@"], [NBLocalization text:@"Highlights"]];
+        }
     } else if (storiesCollection.isSavedView && storiesCollection.activeSavedStoryTag) {
         if ([[UIDevice currentDevice] userInterfaceIdiom] == UIUserInterfaceIdiomPhone) {
             titleLabel.text = [NSString stringWithFormat:@"     %@", storiesCollection.activeSavedStoryTag];
@@ -5149,6 +5298,9 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         } else if (storiesCollection.isRiverView &&
                    [storiesCollection.activeFolder isEqualToString:@"trending:good_reads"]) {
             titleImage = [UIImage systemImageNamed:@"star.fill"];
+        } else if (storiesCollection.isRiverView &&
+                   [TimelessReadsStore isTimelessFolder:storiesCollection.activeFolder]) {
+            titleImage = [TimelessReadsStore folderIconFor:storiesCollection.activeFolder];
         } else if (storiesCollection.isSocialRiverView &&
                    [storiesCollection.activeFolder isEqualToString:@"river_blurblogs"]) {
             titleImage = [UIImage imageNamed:@"all-shares"];
@@ -5161,6 +5313,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         } else if (storiesCollection.isRiverView &&
                    [storiesCollection.activeFolder isEqualToString:@"daily_briefing"]) {
             titleImage = [UIImage imageNamed:@"briefing"];
+        } else if (storiesCollection.isSavedView && storiesCollection.isHighlightsView) {
+            titleImage = [UIImage imageNamed:@"highlights"];
         } else if (storiesCollection.isSavedView && storiesCollection.activeSavedStoryTag) {
             titleImage = [UIImage imageNamed:@"tag.png"];
         } else if ([storiesCollection.activeFolder isEqualToString:@"widget_stories"]) {
@@ -5209,6 +5363,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         return @"Long Reads";
     } else if ([folder isEqualToString:@"trending:good_reads"]) {
         return @"Good Reads";
+    } else if ([TimelessReadsStore isTimelessFolder:folder]) {
+        return [TimelessReadsStore folderTitleFor:folder];
     } else if ([folder isEqualToString:@"dashboard"]) {
         return @"NewsBlur Dashboard";
     } else if ([folder isEqualToString:@"everything"] || [folder isEqualToString:@" "]) {
@@ -5239,6 +5395,8 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         return [UIImage imageNamed:@"trending-long-reads"];
     } else if ([folder isEqualToString:@"trending:good_reads"]) {
         return [UIImage systemImageNamed:@"star.fill"];
+    } else if ([TimelessReadsStore isTimelessFolder:folder]) {
+        return [TimelessReadsStore folderIconFor:folder];
     } else if ([folder isEqualToString:@"river_blurblogs"]) {
         return [UIImage imageNamed:@"all-shares"];
     } else if ([folder isEqualToString:@"dashboard"]) {
@@ -5417,7 +5575,10 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
             //            return [UIImage imageNamed:@"user_light.png"];
             return nil;
         } else if (isSaved) {
-            return [UIImage imageNamed:@"tag.png"];            
+            if ([filename isEqualToString:@"saved-highlights"]) {
+                return [UIImage imageNamed:@"highlights"];
+            }
+            return [UIImage imageNamed:@"tag.png"];
         } else {
             return [UIImage imageNamed:@"world.png"];
         }
@@ -6805,23 +6966,32 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
 - (void)queueSavedStory:(NSDictionary *)story {
     NSString *storyHash = [story objectForKey:@"story_hash"];
     NSString *storyFeedId = [story objectForKey:@"story_feed_id"];
-    
-    if ([self dequeueSavedStoryHash:storyHash inFeed:storyFeedId]) {
+    if (!storyHash || !storyFeedId) {
         return;
     }
-    
-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,
-                                             (unsigned long)NULL), ^(void) {
-        [self.database inTransaction:^(FMDatabase *db, BOOL *rollback) {
-            BOOL isSaved = [[story objectForKey:@"starred"] boolValue];
-            NSArray *userTags = [[story objectForKey:@"user_tags"] copy];
-            NSDictionary *info = @{@"user_tags" : userTags}; // A dictionary to enable easily adding future properties (highlights?)
-            
-            [db executeUpdate:@"INSERT INTO queued_saved_hashes "
-             "(story_feed_id, story_hash, saved, info_json) VALUES "
-             "(?, ?, ?, ?)", storyFeedId, storyHash, @(isSaved), info.JSONRepresentation];
-        }];
-    });
+    BOOL isSaved = [[story objectForKey:@"starred"] boolValue];
+    NSArray *userTags = [[story objectForKey:@"user_tags"] copy] ?: @[];
+    NSMutableDictionary *info = [NSMutableDictionary dictionaryWithObject:userTags forKey:@"user_tags"];
+    id rawHighlights = [story objectForKey:@"highlights"];
+    if ([rawHighlights isKindOfClass:[NSArray class]]) {
+        [info setObject:[rawHighlights copy] forKey:@"highlights"];
+    }
+    id userNotes = [story objectForKey:@"user_notes"];
+    if ([userNotes isKindOfClass:[NSString class]] && [(NSString *)userNotes length] > 0) {
+        [info setObject:[userNotes copy] forKey:@"user_notes"];
+    }
+    NSString *infoJSON = info.JSONRepresentation;
+
+    // NewsBlurAppDelegate.m: replace any previously queued save/unsave for the same story so
+    // successive offline highlight/tag edits and later unsaves converge to the user's final state.
+    [self.database inTransaction:^(FMDatabase *db, BOOL *rollback) {
+        [db executeUpdate:@"DELETE FROM queued_saved_hashes "
+         "WHERE story_hash = ? AND story_feed_id = ?",
+         storyHash, storyFeedId];
+        [db executeUpdate:@"INSERT INTO queued_saved_hashes "
+         "(story_feed_id, story_hash, saved, info_json) VALUES "
+         "(?, ?, ?, ?)", storyFeedId, storyHash, @(isSaved), infoJSON];
+    }];
     self.hasQueuedSavedStories = YES;
 }
 
@@ -6871,12 +7041,20 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                     
                     NSMutableDictionary *params = [NSMutableDictionary dictionary];
                     NSArray *userTags = info[@"user_tags"];
+                    NSArray *highlights = info[@"highlights"];
+                    NSString *userNotes = info[@"user_notes"];
                     
                     [params setObject:storyHash forKey:@"story_id"];
                     [params setObject:storyFeedId forKey:@"feed_id"];
                     
                     if (saved) {
-                        [params setObject:userTags forKey:@"user_tags"];
+                        [params setObject:(userTags ?: @[]) forKey:@"user_tags"];
+                        if ([highlights isKindOfClass:[NSArray class]] && highlights.count > 0) {
+                            [params setObject:highlights forKey:@"highlights"];
+                        }
+                        if ([userNotes isKindOfClass:[NSString class]] && userNotes.length > 0) {
+                            [params setObject:userNotes forKey:@"user_notes"];
+                        }
                     }
                     
                     [requests addObject:params];
@@ -6923,31 +7101,34 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         self.hasQueuedSavedStories = YES;
         NSString *storyHash = params[@"story_id"];
         NSArray *storyHashes = [storyHash isKindOfClass:[NSString class]] ? @[storyHash] : @[];
-        [StoryFirstPageCache.shared reassertFields:@[@"starred", @"starred_date", @"user_tags"] storyHashes:storyHashes account:cacheAccount host:cacheHost completion:^{
+        [StoryFirstPageCache.shared reassertFields:@[@"starred", @"starred_date", @"user_tags", @"highlights"] storyHashes:storyHashes account:cacheAccount host:cacheHost completion:^{
             if (callback) callback();
         }];
     }];
 }
 
-- (void)fetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId checkCache:(BOOL)checkCache withCallback:(void(^)(NSString *))callback {
-    if (checkCache) {
-        [self privateGetCachedTextForStory:storyHash inFeed:feedId withCallback:^(NSString *text) {
+// NewsBlurAppDelegate.m answers with the article text and whether the reader's Hide Text patterns took text out of
+// it (apps/rss_feeds/views.py original_text). showHiddenText asks for that text marked instead, which is never cached.
+- (void)fetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId checkCache:(BOOL)checkCache showHiddenText:(BOOL)showHiddenText withCallback:(void(^)(NSString *text, BOOL hasHiddenText))callback {
+    if (checkCache && !showHiddenText) {
+        [self privateGetCachedTextForStory:storyHash inFeed:feedId withCallback:^(NSString *text, BOOL hasHiddenText) {
             if (text != nil) {
                 if (callback) {
-                    callback(text);
+                    callback(text, hasHiddenText);
                 }
             } else {
-                [self privateFetchTextForStory:storyHash inFeed:feedId withCallback:callback];
+                [self privateFetchTextForStory:storyHash inFeed:feedId showHiddenText:showHiddenText withCallback:callback];
             }
         }];
     } else {
-        [self privateFetchTextForStory:storyHash inFeed:feedId withCallback:callback];
+        [self privateFetchTextForStory:storyHash inFeed:feedId showHiddenText:showHiddenText withCallback:callback];
     }
 }
 
-- (void)privateGetCachedTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId withCallback:(void(^)(NSString *))callback {
+- (void)privateGetCachedTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId withCallback:(void(^)(NSString *text, BOOL hasHiddenText))callback {
     [self.database inDatabase:^(FMDatabase *db) {
         NSString *text = nil;
+        BOOL hasHiddenText = NO;
         FMResultSet *cursor = [db executeQuery:@"SELECT * FROM cached_text "
                                "WHERE story_hash = ? AND story_feed_id = ? LIMIT 1",
                                storyHash, feedId];
@@ -6961,6 +7142,7 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
                                                              dataUsingEncoding:NSUTF8StringEncoding]
                                          options:0 error:nil];
                 text = results[@"text"];
+                hasHiddenText = [results[@"has_hidden_text"] boolValue];
                 
                 if (text) {
                     NSLog(@"Found cached text: %@ bytes", @(text.length));
@@ -6972,16 +7154,17 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         [cursor close];
         
         if (callback) {
-            callback(text);
+            callback(text, hasHiddenText);
         }
     }];
 }
 
-- (void)privateFetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId withCallback:(void(^)(NSString *))callback {
+- (void)privateFetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId showHiddenText:(BOOL)showHiddenText withCallback:(void(^)(NSString *text, BOOL hasHiddenText))callback {
     NSString *urlString = [NSString stringWithFormat:@"%@/rss_feeds/original_text", self.url];
     NSMutableDictionary *params = [NSMutableDictionary dictionary];
     [params setObject:storyHash forKey:@"story_id"];
     [params setObject:feedId forKey:@"feed_id"];
+    [params setObject:showHiddenText ? @"true" : @"false" forKey:@"show_hidden_text"];
     
     [self POST:urlString parameters:params success:^(NSURLSessionDataTask * _Nonnull task, id  _Nullable responseObject) {
         NSString *text = [responseObject objectForKey:@"original_text"];
@@ -6991,11 +7174,11 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
         }
         
         if (callback) {
-            callback(text);
+            callback(text, [[responseObject objectForKey:@"has_hidden_text"] boolValue]);
         }
     } failure:^(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error) {
         if (callback) {
-            callback(nil);
+            callback(nil, NO);
         }
     }];
 }
@@ -7034,6 +7217,12 @@ static NSString *NBNormalizedServerURLString(NSString *rawURLString) {
     CGImageRef bitmap = image.CGImage;
     if (bitmap) return CGImageGetBytesPerRow(bitmap) * CGImageGetHeight(bitmap);
     return MAX(1, (NSUInteger)(image.size.width * image.scale * image.size.height * image.scale * 4));
+}
+
+// NewsBlurAppDelegate.m: a story whose image was looked for and not found. FeedDetailObjCViewController.m
+// sizes such a row for text alone.
+- (BOOL)isStoryImageKnownMissingForStoryHash:(NSString *)storyHash {
+    return storyHash.length && [self.missingStoryImages objectForKey:storyHash] != nil;
 }
 
 - (UIImage *)cachedImageForStoryHash:(NSString *)storyHash {

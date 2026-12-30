@@ -804,7 +804,9 @@ def api_share_new_story(request):
             [shared_story.story_hash], shared_story.story_feed_id, request=request
         )
     elif shared_story:
-        RUserStory.mark_read(user.pk, shared_story.story_feed_id, shared_story.story_hash)
+        RUserStory.mark_read(
+            user.pk, shared_story.story_feed_id, shared_story.story_hash, check_timeless=True
+        )
 
     if shared_story:
         shared_story.publish_update_to_subscribers()
@@ -892,10 +894,12 @@ def api_save_new_subscription(request):
         user=user, feed_address=url, folder=folder, bookmarklet=True
     )
 
-    logging.user(request, "~FRAdding URL from ~FC~SBIFTTT~SN~FR: ~SB%s (in %s)" % (url, folder))
+    logging.user(request, "~FRAdding feed from ~FC~SBIFTTT~SN~FR (in %s)" % folder)
 
     if us and us.feed:
         url = us.feed.feed_address
+    elif code == UserSubscription.FEED_AUTH_REQUIRED:
+        return {"errors": [{"message": message}]}
 
     return {
         "data": [
@@ -1102,7 +1106,7 @@ def extension_oauth_callback(request):
 <body>
     <div class="card">
         <div class="logo">
-            <img src="/media/embed/logo_newsblur_blur.png" alt="NewsBlur">
+            <img src="/media/embed/brand/horizontal-dark.svg" alt="NewsBlur">
         </div>
         <h1><span class="error-icon">&#10007;</span> Connection Failed</h1>
         <p class="description">
@@ -1128,7 +1132,7 @@ def extension_oauth_callback(request):
 <body>
     <div class="card">
         <div class="logo">
-            <img src="/media/embed/logo_newsblur_blur.png" alt="NewsBlur">
+            <img src="/media/embed/brand/horizontal-dark.svg" alt="NewsBlur">
         </div>
         <div id="connecting">
             <h1><span class="spinner"></span> Connecting...</h1>

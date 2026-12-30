@@ -23,6 +23,7 @@ from django.core.cache import cache
 from django.db import IntegrityError, models, transaction
 from django.db.models import Count, Q
 from django.template.defaultfilters import slugify
+from django.utils.translation import gettext
 from redis.exceptions import LockError
 
 from apps.analyzer.models import (
@@ -45,6 +46,7 @@ from apps.analyzer.models import (
     move_feed_classifiers,
 )
 from apps.analyzer.tfidf import tfidf
+from apps.reader import feed_auth
 from apps.reader.managers import UserSubscriptionManager
 from apps.reader.metrics import (
     STORY_HASHES_DURATION,
@@ -61,6 +63,7 @@ from apps.rss_feeds.tasks import NewFeeds
 from utils import json_functions as json
 from utils import log as logging
 from utils.feed_functions import add_object_to_folder, chunks
+from utils.feedfinder_forman import FeedAuthenticationRequired
 from utils.folder_paths import (
     INVALID_FOLDER_PATH,
     InvalidFolderPath,
@@ -86,6 +89,36 @@ def unread_cutoff_default():
     return datetime.datetime.utcnow() - datetime.timedelta(days=settings.DAYS_OF_UNREAD)
 
 
+class FeedCredential(models.Model):
+    subscription = models.OneToOneField("UserSubscription", primary_key=True, on_delete=models.CASCADE)
+    encrypted_credentials = models.BinaryField()
+
+    @classmethod
+    def can_read(cls, feed, user):
+        # apps/reader/models.py: only the credential's owner can open or refresh a private feed.
+        if not feed.is_authenticated_feed:
+            return True
+        return (
+            user.is_authenticated
+            and cls.objects.filter(subscription__feed=feed, subscription__user=user).exists()
+        )
+
+    @classmethod
+    def can_read_story(cls, story, user):
+        return bool(story and cls.visible_stories([story], user))
+
+    @classmethod
+    def visible_stories(cls, stories, user):
+        # apps/reader/views.py accepts story hashes independently of the user's subscriptions.
+        # Use the resolved feed on both Mongo documents and formatted search results.
+        stories = list(stories)
+        feed_ids = {story["story_feed_id"] for story in stories}
+        private = Feed.objects.filter(pk__in=feed_ids, feed_address__startswith=feed_auth.PREFIX)
+        owned = cls.objects.filter(subscription__user_id=user.pk).values("subscription__feed_id")
+        hidden = set(private.exclude(pk__in=owned).values_list("pk", flat=True))
+        return [story for story in stories if story["story_feed_id"] not in hidden]
+
+
 class UserSubscription(models.Model):
     """
     A feed which a user has subscribed to. Carries all of the cached information
@@ -94,6 +127,8 @@ class UserSubscription(models.Model):
     Also has a dirty flag (needs_unread_recalc) which means that the unread counts
     are not accurate and need to be calculated with `self.calculate_feed_scores()`.
     """
+
+    FEED_AUTH_REQUIRED = -2
 
     user = models.ForeignKey(User, related_name="subscriptions", on_delete=models.CASCADE)
     feed = models.ForeignKey(Feed, related_name="subscribers", on_delete=models.CASCADE)
@@ -918,8 +953,11 @@ class UserSubscription(models.Model):
                             continue
                         if len(merged_story_hashes) < merge_target:
                             merged_story_hashes.append(story_hash)
-                        if cache_key:
-                            merged_with_scores.append((story_hash, original_score))
+                        elif target_read_filter == "unread":
+                            # A mark in apps/reader/views.py can change what's unread before the
+                            # next page. Only All rechecks read status on a cache hit.
+                            break
+                        merged_with_scores.append((story_hash, original_score))
             else:
                 while heap and len(merged_story_hashes) < merge_target:
                     transformed_score, feed_id, story_hash = heapq.heappop(heap)
@@ -1016,15 +1054,38 @@ class UserSubscription(models.Model):
 
     @classmethod
     def add_subscription(
-        cls, user, feed_address, folder=None, bookmarklet=False, auto_active=True, skip_fetch=False
+        cls,
+        user,
+        feed_address,
+        folder=None,
+        bookmarklet=False,
+        auto_active=True,
+        skip_fetch=False,
+        credentials=None,
     ):
         feed = None
         us = None
 
+        try:
+            feed_address, credentials = feed_auth.subscription_input(feed_address, credentials)
+        except FeedAuthenticationRequired:
+            return cls.FEED_AUTH_REQUIRED, gettext("Check the feed URL and login details."), None
+
+        if credentials and not feed_auth.allowed(user):
+            return (
+                cls.FEED_AUTH_REQUIRED,
+                gettext("Feed login requires Premium Archive or Premium Pro."),
+                None,
+            )
+
         logging.user(
             user,
             "~FRAdding URL: ~SB%s (in %s) %s"
-            % (feed_address, folder, "~FCAUTO-ADD" if not auto_active else ""),
+            % (
+                "private feed" if credentials else feed_address,
+                folder,
+                "~FCAUTO-ADD" if not auto_active else "",
+            ),
         )
 
         from utils.twitter_fetcher import is_x_user_address, mark_x_feed_enabled, x_url_access_error
@@ -1033,7 +1094,28 @@ class UserSubscription(models.Model):
         if x_error:
             return -1, x_error, None
 
-        feed = Feed.get_feed_from_url(feed_address, user=user)
+        try:
+            if credentials:
+                us, subscription_created = feed_auth.subscribe(user, feed_address, credentials, auto_active)
+                feed = us.feed
+            else:
+                feed = Feed.get_feed_from_url(feed_address, user=user)
+        except feed_auth.FeedFetchError:
+            return (
+                cls.FEED_AUTH_REQUIRED,
+                gettext("Could not load this feed. Check the URL and try again."),
+                None,
+            )
+        except FeedAuthenticationRequired:
+            if credentials:
+                message = gettext("Check the feed URL and login details.")
+            elif not feed_auth.feed_url(feed_address):
+                message = gettext("Feed login requires an HTTPS URL.")
+            elif not feed_auth.allowed(user):
+                message = gettext("Feed login requires Premium Archive or Premium Pro.")
+            else:
+                message = gettext("Enter your login details for this feed.")
+            return cls.FEED_AUTH_REQUIRED, message, None
 
         if not feed:
             code = -1
@@ -1073,7 +1155,7 @@ class UserSubscription(models.Model):
                     if will_activate and not us.active:
                         us.active = True
                         us.save()
-            else:
+            elif not us:
                 us, subscription_created = cls.objects.get_or_create(
                     feed=feed,
                     user=user,
@@ -1125,12 +1207,16 @@ class UserSubscription(models.Model):
 
             from apps.social.models import MActivity
 
-            MActivity.new_feed_subscription(user_id=user.pk, feed_id=feed.pk, feed_title=feed.title)
+            if not credentials:
+                MActivity.new_feed_subscription(user_id=user.pk, feed_id=feed.pk, feed_title=feed.title)
 
             if subscription_created:
+                from apps.static.acquisition import MUserAcquisition
                 from apps.statistics.rtrending_subscriptions import RTrendingSubscription
 
-                RTrendingSubscription.add_subscription(feed_id=feed.pk)
+                if not credentials:
+                    RTrendingSubscription.add_subscription(feed_id=feed.pk)
+                MUserAcquisition.record_activation(user.pk, method="add_feed")
 
             feed.setup_feed_for_premium_subscribers(allow_skip_resync=allow_skip_resync)
             feed.count_subscribers()
@@ -1666,6 +1752,26 @@ class UserSubscription(models.Model):
         if not stale_story_hashes:
             return
 
+        # apps/reader/models.py: Preserve read state for Timeless Reads essays (which are absent
+        # from F:<feed_id> or aged out of the normal feed window) in the durable TLRS:<user_id>
+        # set before trimming RS:<user_id>:<feed_id> and RS:<user_id>. Prefilter via the cached
+        # Timeless feed-id set so ordinary RSS feeds never incur a MongoDB lookup.
+        try:
+            from apps.timeless.models import MTimelessStory, persist_timeless_read_hashes
+
+            stale_list = [h.decode("utf-8") if isinstance(h, bytes) else h for h in stale_story_hashes]
+            candidate_hashes = MTimelessStory.filter_hashes_in_timeless_feeds(stale_list)
+            if candidate_hashes:
+                timeless_stale = MTimelessStory.objects(
+                    story_feed_id=self.feed_id, story_hash__in=candidate_hashes
+                ).distinct("story_hash")
+                if timeless_stale:
+                    persist_timeless_read_hashes(self.user_id, timeless_stale, r=r)
+        except Exception as exc:
+            logging.debug(
+                f" ***> Timeless read preservation failed during trim_read_stories ({self.feed_id}): {exc}"
+            )
+
         logging.user(
             self.user,
             "~FBTrimming ~FR%s~FB read stories (~SB%s~SN)..." % (len(stale_story_hashes), self.feed_id),
@@ -1736,6 +1842,25 @@ class UserSubscription(models.Model):
             r.sadd(key, *missing_rs)
         missing_count += len(missing_rs)
         new_total = new_count + missing_count
+        # apps/reader/models.py: Preserve any subscribed-feed Timeless story hashes dropped from
+        # RS:<user_id> during the SUNIONSTORE rebuild in the durable TLRS:<user_id> set.
+        if old_count > new_total:
+            try:
+                from apps.timeless.models import MTimelessStory, persist_timeless_read_hashes
+
+                current_rs = r.smembers(key)
+                dropped_list = [
+                    h.decode("utf-8") if isinstance(h, bytes) else h for h in (old_rs - current_rs)
+                ]
+                for start in range(0, len(dropped_list), 500):
+                    chunk = dropped_list[start : start + 500]
+                    timeless_dropped = MTimelessStory.objects(story_hash__in=chunk).distinct("story_hash")
+                    if timeless_dropped:
+                        persist_timeless_read_hashes(user_id, timeless_dropped, r=r)
+            except Exception as exc:
+                logging.debug(
+                    f" ***> Timeless read preservation failed during trim_user_read_stories ({user_id}): {exc}"
+                )
         logging.user(
             user,
             "~FBTrimming ~FR%s~FB/%s (~SB%s sub'ed ~SN+ ~SB%s unsub'ed~SN saved)"
@@ -1815,6 +1940,19 @@ class UserSubscription(models.Model):
 
         self.save()
 
+        # apps/reader/models.py: Mirror explicit user bulk mark-read actions (force=True from
+        # mark_feed_as_read / mark_all_as_read) into durable TLRS; recount-driven calls
+        # (calculate_feed_scores with force=False) must never mark older Timeless essays read.
+        if force:
+            try:
+                from apps.timeless.models import persist_timeless_feed_cutoff_read
+
+                persist_timeless_feed_cutoff_read(self.user_id, [self.feed_id], cutoff_date)
+            except Exception as exc:
+                logging.debug(
+                    f" ***> Timeless mark_feed_read sync failed (user={self.user_id}, feed={self.feed_id}): {exc}"
+                )
+
         return True
 
     def mark_newer_stories_read(self, cutoff_date):
@@ -1854,13 +1992,20 @@ class UserSubscription(models.Model):
             logging.user(request, "~FYRead story (%s) in feed: %s" % (story_hashes, self.feed))
             RUserStory.aggregate_mark_read(self.feed_id)
 
+        normalized_hashes = []
         for story_hash in set(story_hashes):
             # logging.user(request, "~FYRead story: %s" % (story_hash))
+            ensured_hash = MStory.ensure_story_hash(story_hash, story_feed_id=self.feed_id)
+            if ensured_hash:
+                normalized_hashes.append(ensured_hash)
             RUserStory.mark_read(self.user_id, self.feed_id, story_hash, aggregated=aggregated)
             r.publish(self.user.username, "story:read:%s" % story_hash)
 
             if self.user.profile.is_archive:
                 RUserUnreadStory.mark_read(self.user_id, story_hash)
+
+        if normalized_hashes:
+            RUserStory._persist_timeless_reads(self.user_id, normalized_hashes)
 
         r.publish(self.user.username, "feed:%s" % self.feed_id)
 
@@ -1893,12 +2038,14 @@ class UserSubscription(models.Model):
             expiry = Feed.days_of_story_hashes_for_feed(feed_id) * 24 * 60 * 60
             all_read_key = "RS:%s" % user_id
             feed_read_key = "RS:%s:%s" % (user_id, feed_id)
+            timeless_read_key = "TLRS:%s" % user_id
             list_key = "lRS:%s" % user_id
 
             pipeline = r.pipeline()
             for story in story_list:
                 pipeline.srem(all_read_key, story.story_hash)
                 pipeline.srem(feed_read_key, story.story_hash)
+                pipeline.srem(timeless_read_key, story.story_hash)
                 pipeline.lrem(list_key, 1, story.story_hash)
                 if user.profile.is_archive and story.story_date < unread_cutoff:
                     RUserUnreadStory.mark_unread(user_id, story.story_hash, story.story_date)
@@ -2528,38 +2675,47 @@ class UserSubscription(models.Model):
     def verify_feeds_scheduled(cls, user_id):
         r = redis.Redis(connection_pool=settings.REDIS_FEED_UPDATE_POOL)
         user = User.objects.get(pk=user_id)
-        subs = cls.objects.filter(user=user)
-        feed_ids = [sub.feed.pk for sub in subs]
+        # Only active subscriptions belong in the fetch scheduler: inactive/muted feeds
+        # intentionally stay out of scheduled_updates and would otherwise loop on every
+        # CleanupUser run, draining RedListen and fetcher quotas. apps/reader/models.py
+        feed_ids = list(cls.objects.filter(user=user, active=True).values_list("feed_id", flat=True))
+        if not feed_ids:
+            return
 
         p = r.pipeline()
         for feed_id in feed_ids:
             p.zscore("scheduled_updates", feed_id)
             p.zscore("error_feeds", feed_id)
+            p.zscore("tasked_feeds", feed_id)
+            p.sismember("queued_feeds", feed_id)
         results = p.execute()
-
-        p = r.pipeline()
-        for feed_id in feed_ids:
-            p.zscore("queued_feeds", feed_id)
-        try:
-            results_queued = p.execute()
-        except:
-            results_queued = [False for x in range(len(feed_ids))]
 
         safety_net = []
         for f, feed_id in enumerate(feed_ids):
-            scheduled_updates = results[f * 2]
-            error_feeds = results[f * 2 + 1]
-            queued_feeds = results_queued[f]
-            if not scheduled_updates and not queued_feeds and not error_feeds:
+            scheduled_updates = results[f * 4]
+            error_feeds = results[f * 4 + 1]
+            tasked_feeds = results[f * 4 + 2]
+            queued_feeds = results[f * 4 + 3]
+            if not scheduled_updates and not queued_feeds and not tasked_feeds and not error_feeds:
                 safety_net.append(feed_id)
 
         if not safety_net:
             return
 
-        logging.user(user, "~FBFound ~FR%s unscheduled feeds~FB, scheduling immediately..." % len(safety_net))
+        logging.user(user, "~FBFound ~FR%s unscheduled feeds~FB, scheduling..." % len(safety_net))
+        now = datetime.datetime.utcnow()
         for feed_id in safety_net:
             feed = Feed.get_by_id(feed_id)
-            feed.schedule_feed_fetch_immediately()
+            if not feed:
+                continue
+            if feed.active_subscribers <= 0:
+                feed.count_subscribers()
+            if feed.active_subscribers <= 0:
+                continue
+            if feed.next_scheduled_update and feed.next_scheduled_update > now:
+                r.zadd("scheduled_updates", {feed.pk: feed.next_scheduled_update.strftime("%s")})
+            else:
+                feed.schedule_feed_fetch_immediately()
 
     @classmethod
     def count_subscribers_to_other_subscriptions(cls, feed_id):
@@ -2630,10 +2786,14 @@ class RUserStory:
             story_hashes = [story_hashes]
 
         single_story = len(story_hashes) == 1
+        normalized_hashes = []
 
         for story_hash in story_hashes:
             feed_id, _ = MStory.split_story_hash(story_hash)
             feed_ids.add(feed_id)
+            ensured_hash = MStory.ensure_story_hash(story_hash, story_feed_id=feed_id)
+            if ensured_hash:
+                normalized_hashes.append(ensured_hash)
 
             if single_story:
                 cls.aggregate_mark_read(feed_id)
@@ -2652,6 +2812,9 @@ class RUserStory:
                 username=username,
                 ps=ps,
             )
+
+        if normalized_hashes:
+            cls._persist_timeless_reads(user_id, normalized_hashes, r=p)
 
         p.execute()
 
@@ -2702,6 +2865,35 @@ class RUserStory:
         r.expire(feed_read_key, 2 * settings.DAYS_OF_STORY_HASHES * 24 * 60 * 60)
 
     @classmethod
+    def _persist_timeless_reads(cls, user_id, story_hashes, r=None):
+        """Persist durable TLRS:<user_id> read flags for any Timeless essays in `story_hashes`."""
+        unique_hashes = list(dict.fromkeys(h for h in (story_hashes or []) if h))
+        if not user_id or not unique_hashes:
+            return
+        try:
+            from apps.timeless.models import MTimelessStory, persist_timeless_read_hashes
+
+            # apps/reader/models.py: Prefilter against the Redis-cached set of Timeless feed IDs
+            # so normal RSS mark-reads pay zero MongoDB round trips.
+            candidate_hashes = MTimelessStory.filter_hashes_in_timeless_feeds(unique_hashes)
+            if not candidate_hashes:
+                return
+
+            coll = MTimelessStory._get_collection()
+            timeless_hashes = []
+            for start in range(0, len(candidate_hashes), 500):
+                chunk = candidate_hashes[start : start + 500]
+                timeless_hashes.extend(
+                    doc["story_hash"]
+                    for doc in coll.find({"story_hash": {"$in": chunk}}, {"story_hash": 1, "_id": 0})
+                    if doc.get("story_hash")
+                )
+            if timeless_hashes:
+                persist_timeless_read_hashes(user_id, timeless_hashes, r=r)
+        except Exception as exc:
+            logging.debug(f" ***> Timeless read persistence lookup failed ({user_id}): {exc}")
+
+    @classmethod
     def mark_read(
         cls,
         user_id,
@@ -2712,6 +2904,7 @@ class RUserStory:
         r=None,
         username=None,
         ps=None,
+        check_timeless=False,
     ):
         if not r:
             r = redis.Redis(connection_pool=settings.REDIS_STORY_HASH_POOL)
@@ -2730,6 +2923,9 @@ class RUserStory:
 
         read_story_key = "RS:%s:%s" % (user_id, story_feed_id)
         redis_commands(read_story_key)
+
+        if check_timeless:
+            cls._persist_timeless_reads(user_id, [story_hash], r=r)
 
         if ps and username:
             ps.publish(username, "story:read:%s" % story_hash)
@@ -2794,6 +2990,8 @@ class RUserStory:
         all_read_stories_key = "RS:%s" % (user_id)
         redis_commands(all_read_stories_key)
 
+        r.srem("TLRS:%s" % user_id, story_hash)
+
         read_story_key = "RS:%s:%s" % (user_id, story_feed_id)
         redis_commands(read_story_key)
 
@@ -2846,6 +3044,23 @@ class RUserStory:
                     if story_date.tzinfo:
                         story_date = story_date.replace(tzinfo=None)
                     story_dates[story.story_hash] = int(time.mktime(story_date.timetuple()))
+
+            # Resolve dates for Timeless-only read stories that do not have an MStory row.
+            missing_hashes = [h for h in all_hashes if h not in story_dates]
+            if missing_hashes:
+                from apps.timeless.models import MTimelessStory
+
+                timeless_stories = (
+                    MTimelessStory.objects(story_hash__in=missing_hashes, is_active=True)
+                    .only("story_hash", "story_date", "created_at")
+                    .order_by()
+                )
+                for story in timeless_stories:
+                    story_date = story.story_date or story.created_at
+                    if story_date:
+                        if story_date.tzinfo:
+                            story_date = story_date.replace(tzinfo=None)
+                        story_dates[story.story_hash] = int(time.mktime(story_date.timetuple()))
 
             # Create temporary sorted set with story_date as score
             temp_key = "zT:RS:%s" % user_id

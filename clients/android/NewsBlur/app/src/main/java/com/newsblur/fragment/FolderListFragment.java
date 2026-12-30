@@ -13,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 import androidx.fragment.app.DialogFragment;
+import androidx.lifecycle.LifecycleOwnerKt;
 import androidx.lifecycle.ViewModelProvider;
 
 import android.os.Handler;
@@ -46,6 +47,7 @@ import com.newsblur.activity.FeedItemsList;
 import com.newsblur.activity.FolderItemsList;
 import com.newsblur.activity.GlobalSharedStoriesItemsList;
 import com.newsblur.activity.GoodReadsItemsList;
+import com.newsblur.activity.TimelessReadsItemsList;
 import com.newsblur.activity.InfrequentItemsList;
 import com.newsblur.activity.ItemsList;
 import com.newsblur.activity.LongReadsItemsList;
@@ -65,16 +67,19 @@ import com.newsblur.domain.Feed;
 import com.newsblur.domain.Folder;
 import com.newsblur.domain.SavedSearch;
 import com.newsblur.domain.SocialFeed;
+import com.newsblur.network.NetworkClient;
 import com.newsblur.preference.PrefsRepo;
 import com.newsblur.util.Session;
 import com.newsblur.util.AppConstants;
 import com.newsblur.util.FeedExt;
 import com.newsblur.util.SessionDataSource;
+import com.newsblur.util.ReaderAppearance;
 import com.newsblur.util.SpacingStyle;
 import com.newsblur.util.FeedSet;
 import com.newsblur.util.FeedUtils;
 import com.newsblur.util.ImageLoader;
 import com.newsblur.util.StateFilter;
+import com.newsblur.util.TimelessReadsState;
 import com.newsblur.util.TryFeedStore;
 import com.newsblur.util.ListTextSize;
 import com.newsblur.viewModel.AllFoldersViewModel;
@@ -106,6 +111,9 @@ public class FolderListFragment extends NbFragment implements OnCreateContextMen
 
     @Inject
     TryFeedStore tryFeedStore;
+
+    @Inject
+    NetworkClient networkClient;
 
     private AllFoldersViewModel allFoldersViewModel;
 	private FolderListAdapter adapter;
@@ -152,9 +160,32 @@ public class FolderListFragment extends NbFragment implements OnCreateContextMen
         hasRestoredListState = false;
     }
 
+    // FolderListFragment.java redraws the feed list as choices are made on the Style screen (ReaderStyleSheet.kt).
+    private final ReaderAppearance.Listener appearanceListener = key -> {
+        if (adapter == null) return;
+        adapter.setTextSize(prefsRepo.getListTextSize());
+        adapter.setSpacingStyle(prefsRepo.getSpacingStyle());
+        adapter.notifyDataSetChanged();
+    };
+
+    private final Runnable timelessCountsListener = () -> {
+        if (adapter != null) {
+            adapter.notifyDataSetChanged();
+        }
+    };
+
     @Override
     public void onResume() {
         super.onResume();
+        ReaderAppearance.Companion.addListener(appearanceListener);
+        TimelessReadsState.addThemeCountsListener(timelessCountsListener);
+        TimelessReadsState.fetchThemesIfNeeded(
+                LifecycleOwnerKt.getLifecycleScope(getViewLifecycleOwner()),
+                networkClient,
+                prefsRepo.getIsStaff(),
+                prefsRepo.isEnableRowTimelessReads(),
+                false
+        );
         if (adapter != null) {
             float textSize = prefsRepo.getListTextSize();
             SpacingStyle spacingStyle = prefsRepo.getSpacingStyle();
@@ -163,6 +194,12 @@ public class FolderListFragment extends NbFragment implements OnCreateContextMen
             adapter.setTryFeed(tryFeedStore.get());
             adapter.notifyDataSetChanged();
         }
+    }
+
+    @Override
+    public void onPause() {
+        TimelessReadsState.removeThemeCountsListener(timelessCountsListener);
+        super.onPause();
     }
 
     private void setupObservers() {
@@ -357,6 +394,7 @@ public void checkOpenFolderPreferences() {
             if (adapter.isRowAllSharedStories(groupPosition)) break;
             if (adapter.isRowInfrequentStories(groupPosition)) break;
             if (adapter.isRowSavedSearches(groupPosition)) break;
+            if (adapter.isRowTimelessReads(groupPosition)) break;
             inflater.inflate(R.menu.context_folder, menu);
 
             if (adapter.isRowAllStories(groupPosition)) {
@@ -371,6 +409,7 @@ public void checkOpenFolderPreferences() {
 
 		case ExpandableListView.PACKED_POSITION_TYPE_CHILD:
             if (adapter.isRowSavedStories(groupPosition)) break;
+            if (adapter.isRowTimelessReads(groupPosition)) break;
             if (currentState == StateFilter.SAVED) break;
 			inflater.inflate(R.menu.context_feed, menu);
             if (adapter.isRowAllSharedStories(groupPosition)) {
@@ -405,6 +444,7 @@ public void checkOpenFolderPreferences() {
                 menu.removeItem(R.id.menu_delete_saved_search);
 
                 Feed feed = adapter.getFeed(groupPosition, childPosition);
+                menu.findItem(R.id.menu_feed_login).setVisible(FeedExt.supportsFeedLogin(feed));
                 if (feed.active) {
                     menu.removeItem(R.id.menu_unmute_feed);
                 } else {
@@ -500,6 +540,11 @@ public void checkOpenFolderPreferences() {
                 DialogFragment chooseFoldersFragment = ChooseFoldersFragment.newInstance(feed);
                 chooseFoldersFragment.show(getParentFragmentManager(), "dialog");
             }
+        } else if (item.getItemId() == R.id.menu_feed_login) {
+            Feed feed = adapter.getFeed(groupPosition, childPosition);
+            if (feed != null) {
+                AddFeedFragment.editLogin(feed).show(getParentFragmentManager(), "feed-login");
+            }
         } else if (item.getItemId() == R.id.menu_rename_feed) {
             Feed feed = adapter.getFeed(groupPosition, childPosition);
             if (feed != null) {
@@ -575,7 +620,10 @@ public void checkOpenFolderPreferences() {
         FeedSet originalScope = menuFeedSet(packed);
         int group = ExpandableListView.getPackedPositionGroup(packed);
         int child = ExpandableListView.getPackedPositionChild(packed);
-        Feed notificationFeed = child >= 0 && !adapter.isRowAllSharedStories(group) && !adapter.isRowSavedSearches(group)
+        Feed notificationFeed = child >= 0
+                && !adapter.isRowAllSharedStories(group)
+                && !adapter.isRowSavedSearches(group)
+                && !adapter.isRowTimelessReads(group)
                 ? adapter.getFeed(group, child) : null;
         feedMenuPopup = com.newsblur.delegate.FeedMenuPopover.show((NbActivity) requireActivity(), anchor,
                 model.getMenu(), prefsRepo.getResolvedTheme(requireContext()), item -> {
@@ -592,6 +640,8 @@ public void checkOpenFolderPreferences() {
         feedMenuPopup = null;
         lastMenuFeed = null;
         searchHeaderBinding = null;
+        ReaderAppearance.Companion.removeListener(appearanceListener);
+        TimelessReadsState.removeThemeCountsListener(timelessCountsListener);
         super.onDestroyView();
     }
 
@@ -726,6 +776,24 @@ public void checkOpenFolderPreferences() {
         com.newsblur.util.Log.d(this, "showing " + adapter.lastFeedCount + " feeds");
     }
 
+    public int getTotalActiveFeedCount() {
+        return adapter != null && firstCursorSeenYet ? Math.max(0, adapter.totalActiveFeedCount) : -1;
+    }
+
+    public int getTotalUnreadCount() {
+        if (adapter == null || !firstCursorSeenYet) return -1;
+        return Math.max(0, adapter.totalNeutCount + adapter.totalSocialNeutCount) +
+                Math.max(0, adapter.totalPosCount + adapter.totalSocialPosiCount);
+    }
+
+    public int getTotalFocusCount() {
+        return adapter != null && firstCursorSeenYet ? Math.max(0, adapter.totalPosCount + adapter.totalSocialPosiCount) : -1;
+    }
+
+    public int getSavedStoriesTotalCount() {
+        return adapter != null ? adapter.getSavedStoriesTotalCount() : -1;
+    }
+
     private void restoreListStateIfReady() {
         if (pendingListState == null || hasRestoredListState || binding == null || !firstCursorSeenYet) {
             return;
@@ -772,6 +840,8 @@ public void checkOpenFolderPreferences() {
             i = new Intent(getActivity(), LongReadsItemsList.class);
         } else if (adapter.isRowGoodReads(groupPosition)) {
             i = new Intent(getActivity(), GoodReadsItemsList.class);
+        } else if (adapter.isRowTimelessReads(groupPosition)) {
+            i = new Intent(getActivity(), TimelessReadsItemsList.class);
         } else if (adapter.isRowReadStories(groupPosition)) {
             i = new Intent(getActivity(), ReadStoriesItemsList.class);
         } else if (adapter.isRowSavedStories(groupPosition)) {
@@ -847,6 +917,10 @@ public void checkOpenFolderPreferences() {
             Intent intent = new Intent(getActivity(), SavedStoriesItemsList.class);
             intent.putExtra(ItemsList.EXTRA_FEED_SET, fs);
 			getActivity().startActivity(intent);
+        } else if (adapter.isRowTimelessReads(groupPosition)) {
+            Intent intent = new Intent(getActivity(), TimelessReadsItemsList.class);
+            intent.putExtra(ItemsList.EXTRA_FEED_SET, fs);
+            getActivity().startActivity(intent);
 		} else if (adapter.isRowSavedSearches(groupPosition)) {
 		    openSavedSearch(adapter.getSavedSearch(childPosition));
         } else {
@@ -906,6 +980,12 @@ public void checkOpenFolderPreferences() {
         } else if (feedId.equals("trending:good_reads")) {
             intent = new Intent(getActivity(), GoodReadsItemsList.class);
             fs = FeedSet.goodReads();
+        } else if (feedId.equals("trending:timeless_reads")) {
+            intent = new Intent(getActivity(), TimelessReadsItemsList.class);
+            fs = FeedSet.timelessReads();
+        } else if (feedId.startsWith("timeless:")) {
+            intent = new Intent(getActivity(), TimelessReadsItemsList.class);
+            fs = FeedSet.timelessTheme(feedId.replace("timeless:", ""));
         } else if (feedId.startsWith("river:")) {
             intent = new Intent(getActivity(), FolderItemsList.class);
             String folderName = feedId.replace("river:", "");
@@ -917,9 +997,17 @@ public void checkOpenFolderPreferences() {
         } else if (feedId.equals("starred")) {
             intent = new Intent(getActivity(), SavedStoriesItemsList.class);
             fs = FeedSet.allSaved();
+        } else if (feedId.equals("starred-highlights")) {
+            intent = new Intent(getActivity(), SavedStoriesItemsList.class);
+            fs = FeedSet.allHighlights();
         } else if (feedId.startsWith("starred:")) {
             intent = new Intent(getActivity(), SavedStoriesItemsList.class);
-            fs = FeedSet.singleSavedTag(feedId.replace("starred:", ""));
+            String tag = feedId.replace("starred:", "");
+            if (tag.equals("highlights") && dbHelper.getStarredFeedByTag("highlights") == null) {
+                fs = FeedSet.allHighlights();
+            } else {
+                fs = FeedSet.singleSavedTag(tag);
+            }
         } else if (feedId.startsWith("feed:")) {
             intent = new Intent(getActivity(), FeedItemsList.class);
             String cleanFeedId = feedId.replace("feed:", "");
@@ -942,7 +1030,8 @@ public void checkOpenFolderPreferences() {
     }
 
     public void setListTextSize(ListTextSize listTextSize) {
-        prefsRepo.setListTextSize(listTextSize.getSize());
+        // FolderListFragment.java goes through ReaderAppearance.kt so the story list keeps its own size.
+        new ReaderAppearance(requireContext()).setFeedTextSize(listTextSize.getSize());
         if (adapter != null) {
             adapter.setTextSize(listTextSize.getSize());
             adapter.notifyDataSetChanged();
@@ -950,7 +1039,7 @@ public void checkOpenFolderPreferences() {
     }
 
     public void setSpacingStyle(SpacingStyle spacingStyle) {
-        prefsRepo.setSpacingStyle(spacingStyle);
+        new ReaderAppearance(requireContext()).setFeedSpacingStyle(spacingStyle);
         if (adapter != null) {
             adapter.setSpacingStyle(spacingStyle);
             adapter.notifyDataSetChanged();

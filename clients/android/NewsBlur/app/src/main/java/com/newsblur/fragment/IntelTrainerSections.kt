@@ -13,7 +13,6 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -21,19 +20,19 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.newsblur.R
 import com.newsblur.database.BlurDatabaseHelper
 import com.newsblur.databinding.FragmentIntelTrainerSheetBinding
-import com.newsblur.design.AiClassifierPalette
+import com.newsblur.design.ReaderSheetPalette
 import com.newsblur.design.TrainerPalette
 import com.newsblur.domain.Classifier
 import com.newsblur.domain.Story
 import com.newsblur.fragment.TrainerScores.TapStyle
 import com.newsblur.network.ClassifierApi
+import com.newsblur.network.StoryApi
 import com.newsblur.preference.PrefsRepo
 import com.newsblur.util.ImageLoader
+import com.newsblur.util.NewsBlurBottomSheet
 import com.newsblur.util.PrefConstants.ThemeValue
 import com.newsblur.util.UIUtils
 import com.newsblur.view.TrainerCapsuleView
@@ -64,6 +63,8 @@ class IntelTrainerSections(
     private val prefsRepo: PrefsRepo,
     private val dbHelper: BlurDatabaseHelper,
     private val classifierApi: ClassifierApi,
+    // TrainerHiddenTextSection.kt fetches the story with its hidden text marked.
+    private val storyApi: StoryApi,
     private val thumbnailLoader: ImageLoader,
     private val iconLoader: ImageLoader,
 ) {
@@ -86,12 +87,18 @@ class IntelTrainerSections(
             folderPath = TrainerScopePicker.folderPathOfFeed(dbHelper.getFolders(), feedId),
         )
     private lateinit var aiSections: AiClassifierSections
+    private lateinit var hiddenTextSection: TrainerHiddenTextSection
 
-    fun bind() {
+    @JvmOverloads
+    fun bind(hiddenText: String? = null) {
+        // ReadingItemFragment.kt opens the trainer at the selected passage. Keep
+        // the familiar section order for a normal story or site training session.
+        if (hiddenText != null) addHiddenTextSection(hiddenText)
         addPhraseSection(TrainerPhraseKind.TITLE)
         addPhraseSection(TrainerPhraseKind.AUTHOR)
         addTagSection()
         addPhraseSection(TrainerPhraseKind.TEXT)
+        if (hiddenText == null) addHiddenTextSection(null)
         addPhraseSection(TrainerPhraseKind.URL)
         val aiContainer = LinearLayout(context)
         aiContainer.orientation = LinearLayout.VERTICAL
@@ -116,15 +123,35 @@ class IntelTrainerSections(
     }
 
     /**
-     * Adds a typed but unadded AI prompt, then records every classifier that changed since the
-     * trainer opened, the only ones FeedApiImpl.kt sends.
+     * Adds a typed but unadded AI prompt and Hide Text pattern, then records every classifier that
+     * changed since the trainer opened, the only ones FeedApiImpl.kt sends.
      */
     fun commit() {
         aiSections.commit()
+        hiddenTextSection.commit()
         classifier.recordChanges(original)
     }
 
     // Sections
+
+    private fun addHiddenTextSection(draft: String?) {
+        hiddenTextSection =
+            TrainerHiddenTextSection(
+                fragment,
+                addSection(context.getString(R.string.trainer_section_hide_text)),
+                classifier,
+                original,
+                story,
+                theme,
+                colors,
+                scopePicker,
+                canHideText = prefsRepo.getIsArchive() || prefsRepo.getIsPro(),
+                regexApplies = prefsRepo.getIsPro(),
+                storyApi = storyApi,
+                dbHelper = dbHelper,
+            )
+        hiddenTextSection.bind(draft)
+    }
 
     private fun addPhraseSection(kind: TrainerPhraseKind) {
         val card = addSection(context.getString(sectionTitle(kind)))
@@ -162,7 +189,7 @@ class IntelTrainerSections(
             addTitleWords(card, story) { phrase, change -> add(phrase, false, change) }
         }
         card.addView(capsules, matchWidth(topMargin = dp(6)))
-        val input = TrainerPhraseInput(context, kind, story, colors, prefsRepo.getIsPro(), fragment.lifecycleScope, ::add)
+        val input = TrainerPhraseInput(context, kind, story, theme, colors, prefsRepo.getIsPro(), fragment.lifecycleScope, ::add)
         card.addView(input.view, matchWidth())
         render()
         if (story != null) {
@@ -510,8 +537,9 @@ class IntelTrainerSections(
             card.setPadding(horizontal, (12 * density).roundToInt(), horizontal, (16 * density).roundToInt())
             card.background =
                 GradientDrawable().apply {
-                    cornerRadius = 20 * density
+                    cornerRadius = 14 * density
                     setColor(colors.cardBackground)
+                    setStroke((0.75f * density).roundToInt().coerceAtLeast(1), colors.cardBorder)
                 }
         }
 
@@ -551,7 +579,7 @@ class IntelTrainerSections(
             return question
         }
 
-        /** Colors the sheet around the trainer: the question, legend, buttons and background. */
+        /** Colors the sheet around the trainer: Window Light header, close button, question subtitle, legend and buttons. */
         @JvmStatic
         fun styleSheet(
             binding: FragmentIntelTrainerSheetBinding,
@@ -567,33 +595,26 @@ class IntelTrainerSections(
                     cornerRadius = 2 * density
                     setColor(colors.dragHandle)
                 }
-            binding.sheetTitle.text = question(context, isStoryTrainer, colors)
+            binding.sheetTitle.setText(if (isStoryTrainer) R.string.trainer_title_story else R.string.trainer_title_site)
             binding.sheetTitle.setTextColor(colors.textPrimary)
-            binding.sheetTitle.typeface = ResourcesCompat.getFont(context, R.font.whitney_ssm_medium_bas)
+            NewsBlurBottomSheet.styleCloseButton(binding.sheetCloseButton, theme)
+            binding.sheetQuestion.text = question(context, isStoryTrainer, colors)
+            binding.sheetQuestion.setTextColor(colors.textSecondary)
+            binding.sheetQuestion.typeface = ResourcesCompat.getFont(context, R.font.whitney_ssm_medium_bas)
             binding.cancelButton.setTextColor(colors.textSecondary)
-            binding.cancelButton.rippleColor = ColorStateList.valueOf(colors.capsuleNeutral)
-            val accent = AiClassifierPalette.colors(theme)
-            binding.saveButton.backgroundTintList = ColorStateList.valueOf(accent.accent)
-            binding.saveButton.setTextColor(accent.accentText)
+            binding.cancelButton.rippleColor = ColorStateList.valueOf(ReaderSheetPalette.menuRowHighlightArgb(theme))
+            binding.saveButton.backgroundTintList = ColorStateList.valueOf(ReaderSheetPalette.primaryActionArgb(theme))
+            binding.saveButton.setTextColor(android.graphics.Color.WHITE)
             UIUtils.setupIntelExplainer(binding.root, theme)
         }
 
-        /** Expands the trainer's bottom sheet on its background, with rounded top corners like an iOS sheet. */
+        /** Expands the trainer's bottom sheet with Window Light's 24dp rounded top corners and API 26+ clipping. */
         @JvmStatic
         fun expandSheet(
             dialog: Dialog,
             theme: ThemeValue,
         ) {
-            val sheetDialog = dialog as? BottomSheetDialog ?: return
-            val sheet = sheetDialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet) ?: return
-            val radius = 16 * dialog.context.resources.displayMetrics.density
-            sheet.background =
-                GradientDrawable().apply {
-                    cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
-                    setColor(TrainerPalette.colors(theme).sheetBackground)
-                }
-            sheet.clipToOutline = true
-            sheetDialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            NewsBlurBottomSheet.expandWithColor(dialog, TrainerPalette.colors(theme).sheetBackground)
         }
     }
 }

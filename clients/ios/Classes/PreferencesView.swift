@@ -12,33 +12,21 @@ import SwiftUI
 
 @available(iOS 15.0, *)
 private struct PreferencesColors {
-    static var background: Color {
-        themedColor(light: 0xF0F2ED, sepia: 0xF3E2CB, medium: 0x2C2C2E, dark: 0x1C1C1E)
-    }
+    static var background: Color { WindowLightSheetPalette.background }
 
-    static var cardBackground: Color {
-        themedColor(light: 0xFFFFFF, sepia: 0xFAF5ED, medium: 0x3A3A3C, dark: 0x2C2C2E)
-    }
+    static var cardBackground: Color { WindowLightSheetPalette.surface }
 
-    static var secondaryBackground: Color {
-        themedColor(light: 0xF7F7F5, sepia: 0xFAF5ED, medium: 0x48484A, dark: 0x38383A)
-    }
+    static var secondaryBackground: Color { WindowLightSheetPalette.recessed }
 
-    static var textPrimary: Color {
-        themedColor(light: 0x1C1C1E, sepia: 0x3C3226, medium: 0xF2F2F7, dark: 0xF2F2F7)
-    }
+    static var textPrimary: Color { WindowLightSheetPalette.textPrimary }
 
-    static var textSecondary: Color {
-        themedColor(light: 0x6E6E73, sepia: 0x8B7B6B, medium: 0xAEAEB2, dark: 0x98989D)
-    }
+    static var textSecondary: Color { WindowLightSheetPalette.textSecondary }
 
-    static var border: Color {
-        themedColor(light: 0xD1D1D6, sepia: 0xD4C8B8, medium: 0x545458, dark: 0x48484A)
-    }
+    static var border: Color { WindowLightSheetPalette.border }
 
-    static var destructive: Color { Color(red: 0.9, green: 0.3, blue: 0.3) }
-    static var newsblurGreen: Color { Color(red: 0.439, green: 0.620, blue: 0.365) }
-    static var newsblurBlue: Color { Color(red: 0.33, green: 0.47, blue: 0.65) }
+    static var destructive: Color { WindowLightSheetPalette.errorForeground }
+    static var newsblurGreen: Color { WindowLightSheetPalette.primaryAction }
+    static var newsblurBlue: Color { WindowLightSheetPalette.selectionAccent }
     static var clusterMatch: Color {
         themedColor(light: 0x5A8C6A, sepia: 0x6E865F, medium: 0x7DC99A, dark: 0x7DC99A)
     }
@@ -436,6 +424,11 @@ class PreferencesViewModel: ObservableObject {
         var hidden = Set<String>()
         let defaults = UserDefaults.standard
 
+        // StoryTitlesHeaderBar.swift always places the toolbar above the stories on Mac.
+        if isMac {
+            hidden.insert("story_toolbar_position")
+        }
+
         if !defaults.bool(forKey: "offline_allowed") {
             hidden.insert("offline_text_download")
             hidden.insert("offline_image_download")
@@ -467,6 +460,12 @@ class PreferencesViewModel: ObservableObject {
         }
         if !GesturePreferences.storiesEnabled {
             hidden.formUnion(["story_title_swipe_left", "story_title_swipe_right"])
+        }
+
+        // PreferencesView.swift: Keep Timeless Reads toggle hidden for non-staff accounts.
+        let isStaff = NewsBlurAppDelegate.shared?.isStaff ?? defaults.bool(forKey: "is_staff")
+        if !isStaff {
+            hidden.insert("show_timeless_reads")
         }
 
         // PreferencesView.swift publishes hidden keys only when they change, so other settings don't redraw every row.
@@ -655,30 +654,11 @@ class PreferencesViewModel: ObservableObject {
                         )
                     ),
                     PreferenceItem(
-                        title: NBLocalization.text("Story title preview"),
-                        icon: "doc.text",
-                        iconColor: .orange,
-                        type: .multiValue(
-                            key: "story_list_preview_text_size",
-                            titles: [NBLocalization.text("Title only"), NBLocalization.text("Short", context: "preview length"), NBLocalization.text("Medium", context: "preview length"), NBLocalization.text("Long", context: "preview length")],
-                            values: ["title", "short", "medium", "long"],
-                            defaultValue: "short"
-                        )
-                    ),
-                    PreferenceItem(
-                        title: NBLocalization.text("Preview images"),
-                        icon: "photo",
-                        iconColor: .green,
-                        type: .multiValue(
-                            key: "story_list_preview_images_size",
-                            // PreferencesView.swift names the side a thumbnail actually appears on: FeedDetailTableCell.m
-                            // mirrors story rows in a right-to-left interface, so "left" thumbnails sit on the right.
-                            titles: NBLocalization.isRightToLeft
-                                ? [NBLocalization.text("None"), NBLocalization.text("Small Right"), NBLocalization.text("Large Right"), NBLocalization.text("Large Left"), NBLocalization.text("Small Left")]
-                                : [NBLocalization.text("None"), NBLocalization.text("Small Left"), NBLocalization.text("Large Left"), NBLocalization.text("Large Right"), NBLocalization.text("Small Right")],
-                            values: ["none", "small_left", "large_left", "large_right", "small_right"],
-                            defaultValue: "large_right"
-                        )
+                        title: NBLocalization.text("Customize story titles in Style"),
+                        icon: "paintbrush",
+                        iconColor: .blue,
+                        type: .button(key: "open_titles_style", action: "openTitlesStyle"),
+                        subtitle: NBLocalization.text("Text previews, image previews, image side, density, and row styles")
                     )
                 ]
             ),
@@ -757,6 +737,12 @@ class PreferencesViewModel: ObservableObject {
                         icon: "star.fill",
                         iconColor: .yellow,
                         type: .toggle(key: "show_good_reads", defaultValue: true)
+                    ),
+                    PreferenceItem(
+                        title: NBLocalization.text("Show Timeless Reads"),
+                        icon: "safari.fill",
+                        iconColor: .teal,
+                        type: .toggle(key: "show_timeless_reads", defaultValue: true)
                     )
                 ]
             ),
@@ -1380,24 +1366,11 @@ struct PreferencesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Custom header
-            HStack {
-                Spacer()
-                Text(NBLocalization.text("Preferences"))
-                    .font(.headline)
-                    .foregroundColor(PreferencesColors.textPrimary)
-                Spacer()
-            }
-            .overlay(alignment: .trailing) {
-                Button(NBLocalization.text("Done")) {
-                    onDismiss()
-                }
-                .font(.body.bold())
-                .foregroundColor(PreferencesColors.newsblurGreen)
-                .padding(.trailing, 16)
-            }
-            .padding(.vertical, 12)
-            .background(PreferencesColors.cardBackground)
+            WindowLightSheetHeader(
+                title: NBLocalization.text("Preferences"),
+                closeAccessibilityId: "preferences-close-button",
+                onClose: onDismiss
+            )
 
             ScrollView {
                 LazyVStack(spacing: 16) {
@@ -1792,7 +1765,7 @@ struct MultiValueItemView: View {
             loadCurrentValue()
         }
         .sheet(isPresented: $showPicker) {
-            PickerSheet(
+            let sheetContent = PickerSheet(
                 key: key,
                 title: item.pickerTitle ?? item.title,
                 titles: titles,
@@ -1804,6 +1777,14 @@ struct MultiValueItemView: View {
                     showPicker = false
                 }
             )
+            if #available(iOS 16.0, *) {
+                let fitsHalf = titles.count <= 7 && key != "cluster_mode"
+                sheetContent
+                    .presentationDetents(fitsHalf ? [.medium, .large] : [.large])
+                    .presentationDragIndicator(.visible)
+            } else {
+                sheetContent
+            }
         }
     }
 
@@ -1954,27 +1935,14 @@ struct PickerSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Custom header
-            HStack {
-                Spacer()
-                Text(title)
-                    .font(.headline)
-                    .foregroundColor(PreferencesColors.textPrimary)
-                Spacer()
-            }
-            .overlay(alignment: .trailing) {
-                Button(NBLocalization.text("Done")) {
-                    dismiss()
-                }
-                .font(.body.bold())
-                .foregroundColor(PreferencesColors.newsblurGreen)
-                .padding(.trailing, 16)
-            }
-            .padding(.vertical, 12)
-            .background(PreferencesColors.cardBackground)
+            WindowLightSheetHeader(
+                title: title,
+                closeAccessibilityId: "picker-sheet-close-button",
+                onClose: { dismiss() }
+            )
 
-            ScrollView {
-                LazyVStack(spacing: 1) {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(spacing: 0) {
                     ForEach(0..<titles.count, id: \.self) { index in
                         Button(action: { onSelect(index) }) {
                             HStack {
@@ -2001,13 +1969,29 @@ struct PickerSheet: View {
                                 }
                             }
                             .padding(.horizontal, 16)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 12.5)
                             .background(PreferencesColors.cardBackground)
+                            .contentShape(Rectangle())
                         }
+                        .buttonStyle(PlainButtonStyle())
+                        .overlay(
+                            Group {
+                                if index < titles.count - 1 {
+                                    Rectangle()
+                                        .fill(WindowLightSheetPalette.separator)
+                                        .frame(height: 0.75)
+                                        .padding(.leading, 16)
+                                }
+                            },
+                            alignment: .bottom
+                        )
                     }
                 }
-                .cornerRadius(12)
-                .padding(16)
+                .clipShape(RoundedRectangle(cornerRadius: WindowLightSheetMetrics.heroCornerRadius, style: .continuous))
+                .windowLightCard(cornerRadius: WindowLightSheetMetrics.heroCornerRadius)
+                .padding(.horizontal, WindowLightSheetMetrics.horizontalPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 20)
             }
         }
         .background(PreferencesColors.background.ignoresSafeArea())
@@ -2146,11 +2130,26 @@ struct ButtonItemView: View {
             HStack(spacing: 12) {
                 PreferenceIconView(icon: item.icon, color: item.iconColor)
 
-                Text(buttonLabel.isEmpty ? item.title : buttonLabel)
-                    .font(.system(size: 15, weight: .regular))
-                    .foregroundColor(item.isCritical ? PreferencesColors.destructive : PreferencesColors.textPrimary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(buttonLabel.isEmpty ? item.title : buttonLabel)
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundColor(item.isCritical ? PreferencesColors.destructive : PreferencesColors.textPrimary)
+
+                    if let subtitle = item.subtitle {
+                        Text(subtitle)
+                            .font(.system(size: 12))
+                            .foregroundColor(PreferencesColors.textSecondary)
+                            .lineLimit(3)
+                    }
+                }
 
                 Spacer()
+
+                if key == "open_titles_style" {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(PreferencesColors.textSecondary.opacity(0.45))
+                }
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
@@ -2307,7 +2306,13 @@ struct AppIconPreferenceItemView: View {
             syncCurrentSelection()
         }
         .sheet(isPresented: $showChooser, onDismiss: syncCurrentSelection) {
-            AppIconChooserView(currentGroup: $currentGroup, currentMode: $currentMode)
+            if #available(iOS 16.0, *) {
+                AppIconChooserView(currentGroup: $currentGroup, currentMode: $currentMode)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            } else {
+                AppIconChooserView(currentGroup: $currentGroup, currentMode: $currentMode)
+            }
         }
     }
 
@@ -2414,34 +2419,18 @@ private struct AppIconChooserView: View {
     }
 
     private var header: some View {
-        ZStack {
-            Text(NBLocalization.text("App Icon"))
-                .font(.headline)
-                .foregroundColor(PreferencesColors.textPrimary)
-
-            HStack {
-                Spacer()
-
+        WindowLightSheetHeader(
+            title: NBLocalization.text("App Icon"),
+            closeAccessibilityId: "app-icon-close-button",
+            onClose: isChangingIcon ? nil : { applyPendingSelection() },
+            trailing: {
                 if isChangingIcon {
                     ProgressView()
                         .controlSize(.small)
-                        .frame(width: 64, height: 36, alignment: .trailing)
-                } else {
-                    Text(NBLocalization.text("Done"))
-                        .font(.body.bold())
-                        .foregroundColor(PreferencesColors.newsblurGreen)
-                        .frame(width: 64, height: 36, alignment: .trailing)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            applyPendingSelection()
-                        }
-                        .accessibilityAddTraits(.isButton)
+                        .frame(width: 30, height: 30)
                 }
             }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(PreferencesColors.cardBackground)
+        )
     }
 
     private func select(_ group: NewsBlurAppIconFlavorGroup) {

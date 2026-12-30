@@ -12,7 +12,7 @@
   <link href="/feed-page-4.xml" rel="next" type="application/atom+xml" />
   
 
-  <updated>2026-12-08T21:42:35-05:00</updated>
+  <updated>2026-12-28T22:03:55-05:00</updated>
   <id>https://blog.newsblur.com/feed.xml</id>
   <title type="html">The NewsBlur Blog</title>
   
@@ -22,6 +22,195 @@ A new sound of an old instrument.
   
   
 
+  
+  <entry>
+    <title type="html">Discover related stories and sites</title>
+    <link href="https://blog.newsblur.com/2025/02/02/discover-related-stories-and-sites/" rel="alternate" type="text/html" title="Discover related stories and sites" />
+    <published>2025-02-02T00:00:00-05:00</published>
+    <updated>2025-02-02T00:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2025/02/02/discover-related-stories-and-sites</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2025/02/02/discover-related-stories-and-sites/">
+      <![CDATA[<p>I want to introduce you to the new Discover Stories and Discover Sites features. Sometimes you’re reading a story and want to know everything there is to know about that topic. You want other stories, but depending on the topic, you might want them from the same site, from similar sites, or from all of your subscriptions. That’s the new Discover Stories feature, and it’s only for NewsBlur Premium Archive subscribers. The Premium Archive subscription is meant for this use case of being able to peer deeply into your story archive and not just what’s been published in the last month.</p>
+
+<p>Second I’m introducing Discover Sites, which is available at the top of every feed and folder to everybody, both free and premium users. Having tried all of the competing discover sites features, I built the popover dialog that has all the features I wanted. It’s an infinite scroll of related sites, showing the most recent five stories, formatted exactly as your story titles are personally styled. You can read stories from unsubscribed feeds and easily subscribe to them while scrolling through the discover stories dialog.</p>
+
+<p><img src="/assets/discover-1.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>Here’s a set of features I’ve been wanting to build since the very first days of NewsBlur in 2009. I built prototypes of this feature using a few of the modern text tools at the time: nltk (the natural language toolkit), support vector machines, and LDA (Latent Dirichlet Allocation) to group stories by topic. It didn’t work, or it was too slow, and even then not accurate enough. I read the tea leaves and could tell a better tool would come out eventually that was basically a drop-in classifier and topic grouper. Out came word embeddings (word2vec initially, then <a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2">sentence transformers</a>). And now those transformers are available basically for free.</p>
+
+<p><img src="/assets/discover-3.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>As you can see, this isn’t your normal related stories feature. It shows all of the related stories, segmented by the folders that a site is a part of. This folder control allows you to filter down to an individual site and up to every feed you subscribe to when finding related stories.</p>
+
+<p>And it’s important to note that none of the data presented in the Discover Stories or Discover Sites dialog is trained on your personal data, like feeds that other people subscribe to in relation to any particular site. All of the data is extracted and grouped by the content of the RSS feed’s title, description, and the titles of the first few stories.</p>
+
+<p><img src="/assets/discover-2.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>Above we see that Discover Sites is right on the money. An infinite scroll of related sites, showing story previews, and multiple interaction points that let you choose between trying out a site by reading one of the stories, adding it directly to a folder, or checking the statistics of the site. The stats dialog is great in this case because it gives you a feel for what other people like and dislike about the site.</p>
+
+<p>I’m super proud of this release; it took years to build and a decade to plan. And while the Discover Stories feature is technically only available to Premium Archive subscribers, you can see related stories if another Premium Archive subscriber is subscribed to that site. I don’t think hiding those stories from free and premium users is worthwhile.</p>
+
+<p>Please post your feedback on the <a href="https://forum.newsblur.com">NewsBlur forum</a>, ideally as an “idea,” but you know I love responding to all feedback. For every person who writes up their thoughts on the forum, there are ten people who are thinking the same thing, so it’s worthwhile to hear from you, knowing the multiplier it represents.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    
+    <summary type="html">
+      <![CDATA[I want to introduce you to the new Discover Stories and Discover Sites features. Sometimes you’re reading a story and want to know everything there is to know about that topic. You want other stories, but depending on the topic, you might want them from the same site, from similar...]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">NewsBlur&apos;s native macOS App offers news notifications directly on your desktop</title>
+    <link href="https://blog.newsblur.com/2024/10/22/newsblur-macos-app/" rel="alternate" type="text/html" title="NewsBlur&apos;s native macOS App offers news notifications directly on your desktop" />
+    <published>2024-10-22T00:00:00-04:00</published>
+    <updated>2024-10-22T00:00:00-04:00</updated>
+    <id>https://blog.newsblur.com/2024/10/22/newsblur-macos-app</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2024/10/22/newsblur-macos-app/">
+      <![CDATA[<p>If you’re like me and like to have NewsBlur sitting open all day, then you’ll love the new NewsBlur macOS app. It’s a first-class app that supports all of NewsBlur’s features, from intelligence training to sharing/blurblogs.</p>
+
+<p>Introducing the <a href="https://apps.apple.com/us/app/newsblur/id463981119">NewsBlur macOS app</a>, available for free on the Mac App Store.</p>
+
+<p><img src="/assets/macos-1.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>The macOS app also supports all of the themes, so it can turn itself into dark mode automatically.</p>
+
+<p><img src="/assets/macos-2.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>It’s configurable and supports ay=utomatic hiding and showing of the feed list so you can focus on the stories you want to read. Use your mouse to swipe left and right on both stories and to swap which pane is visible.</p>
+
+<p><img src="/assets/macos-3.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>In the Grid view, you can swipe right with your mouse to temporarily show the feed list, giving you a compact view of your news stories without having to give up screen real estate.</p>
+
+<p><img src="/assets/macos-4.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>Training is supported natively, so you can hide those stories you don’t want to see while highlighting those thast you do.</p>
+
+<p><img src="/assets/macos-5.png" style="width: 100%;border: none;margin: 24px auto;display: block;" /></p>
+
+<p>It’s important to be able to train, because you can set notifications to be sent from either your Unread list or your Focus list, ensuring you only see the notifications from sites you want to see. And clicking on those native macOS notifications takes you directly to the story in the new macOS app.</p>
+
+<p><img src="/assets/macos-6.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>If you have any ideas you’d like to see on macOS, feel free to post an idea on the <a href="https://forum.newsblur.com">NewsBlur Forum</a>.</p>
+
+<p>Coming up soon are the discover feeds feature, where you can see related feeds based purely on semantic similarity (and not based on mined usage data), as well as real-time updates to the macOS app similar to the dashboard on the web.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="macos" />
+    
+    
+    <summary type="html">
+      <![CDATA[If you’re like me and like to have NewsBlur sitting open all day, then you’ll love the new NewsBlur macOS app. It’s a first-class app that supports all of NewsBlur’s features, from intelligence training to sharing/blurblogs.
+]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">Introducing the Grid view on iOS</title>
+    <link href="https://blog.newsblur.com/2023/12/06/ios-grid-view/" rel="alternate" type="text/html" title="Introducing the Grid view on iOS" />
+    <published>2023-12-06T00:00:00-05:00</published>
+    <updated>2023-12-06T00:00:00-05:00</updated>
+    <id>https://blog.newsblur.com/2023/12/06/ios-grid-view</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2023/12/06/ios-grid-view/">
+      <![CDATA[<p>The Grid view is now on iOS. Read stories with large thumbnails in a magazine-like format, where you can see a customizable number of story previews at once. Works beautifully for both iPhone and iPad.
+<img src="/assets/ipad-grid-1.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>Just like on the web, you can customize how many stories you see and how large each story is, giving you the freedom to read stories with large thumbnails or small image previews.</p>
+
+<p><img src="/assets/ipad-grid-2.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>It even works on iPhone!</p>
+
+<p><img src="/assets/iphone-grid.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>If you have any other ideas you’d like to see on iPad and iPhone, feel free to post an idea on the <a href="https://forum.newsblur.com">NewsBlur Forum</a>.</p>
+
+<p>This is a huge release and has been a year in the making. Coming up soon: a new Mac app and intelligent feed discovery.</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="ios" />
+    
+    
+    <summary type="html">
+      <![CDATA[The Grid view is now on iOS. Read stories with large thumbnails in a magazine-like format, where you can see a customizable number of story previews at once. Works beautifully for both iPhone and iPad.
+
+]]>
+    </summary>
+    
+  </entry>
+  
+  <entry>
+    <title type="html">NewsBlur Premium Archive subscription keeps all of your stories searchable, shareable, and unread forever</title>
+    <link href="https://blog.newsblur.com/2022/07/01/premium-archive-subscription/" rel="alternate" type="text/html" title="NewsBlur Premium Archive subscription keeps all of your stories searchable, shareable, and unread forever" />
+    <published>2022-07-01T00:00:00-04:00</published>
+    <updated>2022-07-01T00:00:00-04:00</updated>
+    <id>https://blog.newsblur.com/2022/07/01/premium-archive-subscription</id>
+    <content type="html" xml:base="https://blog.newsblur.com/2022/07/01/premium-archive-subscription/">
+      <![CDATA[<p>For $99/year every story from every site you subscribe to will stay in NewsBlur’s archive. This new premium tier also allows you to mark any story as unread as well as choose when stories are automatically marked as read. You can now have full control of your story archive, letting you search, share, and read stories forever without having to worry about them being deleted.</p>
+
+<p>The NewsBlur Premium Archive subscription offers you the following:</p>
+
+<ul>
+  <li><img src="/assets/icons8/icons8-bursts-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Everything in the premium subscription, of course</li>
+  <li><img src="/assets/icons8/icons8-relax-with-book-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Choose when stories are automatically marked as read</li>
+  <li><img src="/assets/icons8/icons8-filing-cabinet-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Every story from every site is archived and searchable forever</li>
+  <li><img src="/assets/icons8/icons8-quadcopter-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Feeds that support paging are back-filled in for a complete archive</li>
+  <li><img src="/assets/icons8/icons8-rss-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Export trained stories from folders as RSS feeds</li>
+  <li><img src="/assets/icons8/icons8-calendar-100.png" style="width: 16px;margin: 0 6px 0 0;display: inline-block;" /> Stories can stay unread forever</li>
+</ul>
+
+<p>You can now enjoy a new preference for exactly when stories are marked as read:</p>
+
+<p><img src="/assets/premium-archive-mark-read-date.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>A technical note about the backfilling of your archive:</p>
+
+<blockquote>
+<p>NewsBlur uses two techniques to retrieve older stories that are no longer in the RSS feed. The first strategy is to append `?page=2` and `?paged=2` to the RSS feed and seeing if we're about to blindly iterate through the blog's archive. For WordPress and a few other CMSs, this works great and gives us a full archive. </p>
+
+<p>A second technique is to use <a href="https://datatracker.ietf.org/doc/html/rfc5005">RFC 5005</a>, which supports links embedded inside the RSS feed to denote next and previous pages of an archive.</p>
+</blockquote>
+
+<p>NewsBlur attempts all of these techniques on every single feed you’ve subscribed to, and when it’s done backfilling stories, you’ll receive an email showing you how big your archive grew during this backfill process.</p>
+
+<p>The launch of the new Premium Archive subscription tier also contains the <a href="/2022/07/01/dashboard-redesign-2022/">2022 redesign</a>, which includes a new dashboard layout, a refreshed design for story titles and feed title, and all new icons.</p>
+
+<p>Here’s a screenshot that’s only possible with the new premium archive, complete with backfilled blog post from the year 2000, ready to be marked as unread.</p>
+
+<p><img src="/assets/premium-archive-unread.png" style="width: 100%;border: 1px solid #A0A0A0;margin: 24px auto;display: block;" /></p>
+
+<p>How’s that for an archive?</p>
+]]>
+    </content>
+    
+    
+    
+    <category term="web" />
+    
+    <category term="ios" />
+    
+    <category term="android" />
+    
+    
+    <summary type="html">
+      <![CDATA[For $99/year every story from every site you subscribe to will stay in NewsBlur’s archive. This new premium tier also allows you to mark any story as unread as well as choose when stories are automatically marked as read. You can now have full control of your story archive, letting...]]>
+    </summary>
+    
+  </entry>
   
   <entry>
     <title type="html">2022 redesign: new dashboard layout, refreshed stories and story titles, and entirely redrawn icons</title>
@@ -1120,229 +1309,6 @@ $ cat /var/log/mongodb/mongod.log | egrep -v "159.65.XX.XX|161.89.XX.XX|&lt;&lt;
     <summary type="html">
       <![CDATA[The Text view is one of the most popular NewsBlur features. It’s available on all three platforms and gives you the full text of the original story, even in truncated RSS feeds. Up until today, NewsBlur’s implementation of the Text view used Readability’s open source text extractor.
 ]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Launching real-time filterable push notifications for iOS, Android, web, and email</title>
-    <link href="https://blog.newsblur.com/2017/06/14/launching-real-time-filterable-push-notifications/" rel="alternate" type="text/html" title="Launching real-time filterable push notifications for iOS, Android, web, and email" />
-    <published>2017-06-14T05:00:17-04:00</published>
-    <updated>2017-06-14T05:00:17-04:00</updated>
-    <id>https://blog.newsblur.com/2017/06/14/launching-real-time-filterable-push-notifications</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2017/06/14/launching-real-time-filterable-push-notifications/">
-      <![CDATA[<p>For some sites, you want to know when they publish as soon as they publish. Maybe you want to immediately be notified of everything a site publishes, like a monthly meetup that posts an event only once a month. Or perhaps you want to be immediately notified of everything the NYTimes publishes about the companies in your stock portfolio. Or you just really enjoy reading your daily comics and want them emailed to you so you never miss a beat.</p>
-
-<p><img src="http://www.newsblur.com/media/blog/notifications-announcement.png" alt="" /></p>
-
-<p>Today I’m proud to launch push notifications simultaneously across all three native platforms on NewsBlur (that’s web, iOS, and Android). That means that you can setup notifications for all Unread stories or only Focus stories that you’ve trained to be pushed to you over email, iOS, Android, or through browser notifications on the web.</p>
-
-<p>You can setup all four types of notifications on both web and mobile. And you can employ your intelligence training to only surface the stories that have use certain tags, have specific keywords in the titles, or are written by specific authors. Additionally, it’s easy to hide stories using that same training so that you don’t receive notifications that you want to ignore.</p>
-
-<h2 id="push-notifications-on-ios">Push notifications on iOS</h2>
-
-<p>To start with notifications on iOS, you can use the new swipe-to-the right gesture on the feed list (replacing the trainer on the swipe gesture). It’s very easy to turn notifications on and off or to even step up the filtering on a site so that you only get Focus stories instead.</p>
-
-<p>This way you can overprovision notifications for yourself and easily dial them back to where you get just the right number of notifications.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/notifications-ios.png" alt="" /></p>
-
-<p>Today version 7.0 of the NewsBlur iOS app is being released and here’s a list of what’s new and fixed on iOS:</p>
-
-<ul>
-  <li>Push notifications: real-time push notifications on a per-feed basis.</li>
-  <li>Swipe-to-the-right on a feed to change its notifications.</li>
-  <li>A new optional app badge for unread counts. Enable under Preferences.</li>
-  <li>Stories now automatically are marked as read on scroll. Disable under Preferences.</li>
-  <li>Better image support on iPad and fixes for drag-and-dropping the story titles bar (at bottom of the story detail).</li>
-  <li>A note on that: you can move story titles to the bottom on iPad. Just drag the bottom bar up.</li>
-  <li>Fixed issue with sharing stories not working or disappearing on iPad.</li>
-  <li>Fixed theme issues in the activity share sheet.</li>
-  <li>Fixed a crash from opening stories with no permalink.</li>
-  <li>Fixed size of intelligence control on bottom of feed list on iPhone SE.</li>
-  <li>Fixed issues when story titles are set to the bottom layout on iPad.</li>
-  <li>Fixed issues with the interactions dialog.</li>
-</ul>
-
-<h1 id="notifications-on-android">Notifications on Android</h1>
-
-<p>Android also gets a new version today. Version 6.0 gets notifications and new custom reading fonts as well as the mark read on scroll behavior that iOS and web have enjoyed.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/notifications-android.png" alt="" /></p>
-
-<p>Here’s a list of what’s new and fixed on Android:</p>
-
-<ul>
-  <li>Mark as read on scroll is a new preference to automatically mark stories as read as you scroll past them.</li>
-  <li>New fonts for reading: Whitney, Chronicle, Gotham Narrow make their way to Android from the web.</li>
-  <li>Also supporting native Android fonts Noto Sans, Noto Serif, Open Sans Condensed, and Anonymous Pro.</li>
-  <li>Switching between Text and Story view is now sticky per-feed (similar to iOS and web).</li>
-  <li>Fixed issues where feed list would not update.</li>
-</ul>
-
-<h1 id="notifications-on-web">Notifications on Web</h1>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/notifications-options.png" alt="" /></p>
-
-<p>Browser notifications are handy for those sites that you only want to read on your desktop. For example, you could setup web notifications for an RSS feed for a status feed, letting you know when migrations and downtime will have some effect on you.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/notifications-sites.png" alt="" /></p>
-
-<p>Setting up and tuning notifications is also just as easy to do on the web. You’ll find it under Manage &gt; Notifications as well as in the Read Filter Popover (top right of the app) when reading an individual feed.</p>
-
-<h1 id="notifications-over-email">Notifications over Email</h1>
-
-<p>Finally, for those use cases not covered under web or mobile, you can now have websites automatically email you when they publish new stories.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/notifications-email.png" alt="" /></p>
-
-<p>This is for those stories that you don’t want to miss and want to ensure that you read. For instance, I use email notifications for <a href="http://www.newsblur.com/site/5586842/quotes-worrydream.com">worrydream’s quote blog that serves me a single paragraph of insight once a week</a> because I loved having quotes emailed to me.</p>
-
-<p>There you have it, four new ways to consume the news. If you love using NewsBlur and want to see it continue to launch new features like these, please tell friends and followers about your news reader. People often ask for ways to stay on top of the game and NewsBlur is the most powerful way to do it.</p>
-
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    <category term="android" />
-    
-    <category term="iOS" />
-    
-    
-    <summary type="html">
-      <![CDATA[For some sites, you want to know when they publish as soon as they publish. Maybe you want to immediately be notified of everything a site publishes, like a monthly meetup that posts an event only once a month. Or perhaps you want to be immediately notified of everything the...]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">NewsBlur now supports the new JSON Feed spec</title>
-    <link href="https://blog.newsblur.com/2017/05/23/newsblur-now-supports-the-new-json-feed-spec/" rel="alternate" type="text/html" title="NewsBlur now supports the new JSON Feed spec" />
-    <published>2017-05-23T05:00:11-04:00</published>
-    <updated>2017-05-23T05:00:11-04:00</updated>
-    <id>https://blog.newsblur.com/2017/05/23/newsblur-now-supports-the-new-json-feed-spec</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2017/05/23/newsblur-now-supports-the-new-json-feed-spec/">
-      <![CDATA[<p>Introduced and announced only last week by open web pioneers Manton Reece and Brent Simmons, JSON Feed is a new RSS-like spec that lets websites publish their stories in a much easier and human readable format.</p>
-
-<p>From the <a href="https://jsonfeed.org">JSON Feed spec</a> authors:</p>
-
-<p>We — Manton Reece and Brent Simmons — have noticed that JSON has become the developers’ choice for APIs, and that developers will often go out of their way to avoid XML. JSON is simpler to read and write, and it’s less prone to bugs.</p>
-
-<p><strong>Starting today, NewsBlur now officially supports the new JSON Feed spec</strong>. And there’s nothing extra you have to do. This means if a website syndicates their stories with the easy-to-write and easy-to-read JSON format, you can read it on NewsBlur. It should make no difference to you, since you’re reading the end product. But to website developers everywhere, supporting JSON Feeds is so much easier than supporting XML-based RSS/Atom.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/json-feeds.png" alt="" /></p>
-
-<p>Daring Fireball, as pictured above, supports the new JSON Feed. To you, the reader, it should look no different than any other RSS feed. But to the developer, publishing this as a JSON Feed instead of XML is an order of magnitude easier and quicker.</p>
-
-<p>This spec is a terrific effort by open web advocates to make it easier to keep the web open and free by lowering the cost to writing and publishing.</p>
-
-<p>Try it for yourself, just subscribe to this feed: <a href="https://daringfireball.net/feeds/json">https://daringfireball.net/feeds/json</a>. Even viewing it in a web browser is more pleasant than its <a href="https://daringfireball.net/feeds/main">XML counterpart</a>.</p>
-
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[Introduced and announced only last week by open web pioneers Manton Reece and Brent Simmons, JSON Feed is a new RSS-like spec that lets websites publish their stories in a much easier and human readable format.
-]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">Add your own Custom CSS and Custom JavaScript to NewsBlur on the web</title>
-    <link href="https://blog.newsblur.com/2017/05/22/add-your-own-custom-css-and-custom-javascript-to/" rel="alternate" type="text/html" title="Add your own Custom CSS and Custom JavaScript to NewsBlur on the web" />
-    <published>2017-05-22T05:00:41-04:00</published>
-    <updated>2017-05-22T05:00:41-04:00</updated>
-    <id>https://blog.newsblur.com/2017/05/22/add-your-own-custom-css-and-custom-javascript-to</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2017/05/22/add-your-own-custom-css-and-custom-javascript-to/">
-      <![CDATA[<p>Ever wanted to customize NewsBlur on the web but didn’t want to install custom browser extensions so you could shoe-horn in monkey-patched code? And if you did use a browser extension, didn’t you just hate having to keep it synchronized between your computers? Just for you, NewsBlur now has two new fields: Custom CSS and Custom Javascript.</p>
-
-<p>Head to <em>Manage &gt; Account &gt; Custom CSS/JS</em>. And here’s what you can do with this new feature.</p>
-
-<p><strong>Install an unofficial dark theme for NewsBlur</strong></p>
-
-<figure class="tmblr-full" data-orig-height="960" data-orig-width="1098" data-orig-src="https://userstyles.org/style_screenshots/124890_after.png"><img style="width: 650px;" data-orig-height="960" data-orig-width="1098" src="https://userstyles.org/style_screenshots/124890_after.png" /></figure>
-
-<p>Over on Stylish, a community for custom CSS, there are <a href="https://userstyles.org/styles/browse?search_terms=newsblur">a bunch of stylesheets that change how NewsBlur looks</a>. Have you ever wanted a dark theme? There’s a few and <a href="https://userstyles.org/styles/124890/newsblur-dark-theme-by-splike">the most popular is made by NewsBlur user Splike</a>. (Note: you will have to remove the @moz delcaraction along with the surrounding {}’s at the top and bottom lines.)</p>
-
-<p><strong>Hide that module or link that you don’t want to see on NewsBlur</strong></p>
-
-<figure class="tmblr-full" data-orig-height="1033" data-orig-width="1300" data-orig-src="https://s3.amazonaws.com/static.newsblur.com/blog/custom-css.png"><img style="width: 650px;" data-orig-height="1033" data-orig-width="1300" src="https://s3.amazonaws.com/static.newsblur.com/blog/custom-css.png" /></figure>
-
-<p>Don’t like seeing Global Shared Stories or the River of News on the Dashboard? You can hide them with this little bit of CSS:</p>
-
-<div class="language-plaintext highlighter-rouge"><div class="highlight"><pre class="highlight"><code>/* Hides the Global Shared Stories feed */
-.NB-feeds-header-river-global-container { 
-    display: none !important; 
-}
-
-/* Hides the Dashboard River */
-.NB-module-river {
-    display: none !important;
-}
-</code></pre></div></div>
-
-<p><strong>Run a custom script</strong></p>
-
-<p>Ok, to be 100% truthful, I have no idea why you’d want to run custom JavaScript on NewsBlur. But if you figure out a reason please let me know! Either <a href="http://samuel@newsblur.com">shoot me an email</a> or mention it to <a href="https://twitter.com/newsblur">@newsblur on Twitter</a>.</p>
-
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[Ever wanted to customize NewsBlur on the web but didn’t want to install custom browser extensions so you could shoe-horn in monkey-patched code? And if you did use a browser extension, didn’t you just hate having to keep it synchronized between your computers? Just for you, NewsBlur now has two...]]>
-    </summary>
-    
-  </entry>
-  
-  <entry>
-    <title type="html">NewsBlur’s Twitter support just got a whole lot better</title>
-    <link href="https://blog.newsblur.com/2017/05/09/newsblurs-twitter-support-just-got-a-whole-lot/" rel="alternate" type="text/html" title="NewsBlur’s Twitter support just got a whole lot better" />
-    <published>2017-05-09T05:30:03-04:00</published>
-    <updated>2017-05-09T05:30:03-04:00</updated>
-    <id>https://blog.newsblur.com/2017/05/09/newsblurs-twitter-support-just-got-a-whole-lot</id>
-    <content type="html" xml:base="https://blog.newsblur.com/2017/05/09/newsblurs-twitter-support-just-got-a-whole-lot/">
-      <![CDATA[<p>It was a little under a year ago that I declared <a href="http://blog.newsblur.com/2021/06/21/2016-06-01-twitters-back-baby.html">Twitter back, baby</a> on this blog. In that time, NewsBlur users have created over 80,000 Twitter feeds in NewsBlur. Since it’s such a popular feature, I decided to dive back into the code and make tweets look a whole lot better.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/twitter_upgrade.png" alt="" /></p>
-
-<p>Notice that NewsBlur now natively supports expanding truncated URLs (no more t.co links).</p>
-
-<p>And NewsBlur also supports native quoted tweets, where a user links to a tweet in their own tweet. NewsBlur expands the quoted tweet and blockquotes it for convenience.</p>
-
-<p>Plus retweets now show both the original tweet author and the retweeting author. This means that you can quickly scan tweets and see where the retweet originated from. And retweeted tweets that quote their own tweets also get expanded.</p>
-
-<p><img src="https://s3.amazonaws.com/static.newsblur.com/blog/twitter_retweets.png" alt="" /></p>
-
-<p>It’s almost as if NewsBlur is inching closer and closer to becoming its own full fledged Twitter client. While NewsBlur already hit <a href="http://www.catb.org/jargon/html/Z/Zawinskis-Law.html">Zawinski’s Law</a> (“Every program attempts to expand until it can read mail. Those programs which cannot so expand are replaced by ones which can.”) by supporting <a href="http://blog.newsblur.com/2021/06/21/2016-07-01-newsletters-in-your-newsblur.html">email-newsletters-to-rss</a>, Twitter is coming up fast.</p>
-
-<p>Speaking of which, I have this idea I’ve been noodling about better supporting Twitter habits that need to become less of a habit. I want to be able to automatically follow people from my Twitter tweetstream in NewsBlur based the frequency of their posting. I want to be able to infrequently dip into Twitter but still read the tweets from people who only post once a week or once a day.</p>
-
-<p>In other words, I want Twitter, the RSS killer, to better integrate with an RSS reader so that I can pull out the good stuff from the unending flow of tweets. RSS means never missing anything, but Twitter’s main use case is anathema to how we use RSS. I don’t like to preannounce features, but this one intrigues me and if you agree, please share this story to let me know or to give me feedback on how you would like to see NewsBlur be a better Twitter client.</p>
-
-]]>
-    </content>
-    
-    
-    
-    <category term="web" />
-    
-    
-    <summary type="html">
-      <![CDATA[It was a little under a year ago that I declared Twitter back, baby on this blog. In that time, NewsBlur users have created over 80,000 Twitter feeds in NewsBlur. Since it’s such a popular feature, I decided to dive back into the code and make tweets look a whole...]]>
     </summary>
     
   </entry>

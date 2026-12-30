@@ -3,23 +3,23 @@ const assert = require('node:assert/strict');
 
 const mobile_utils = require('../../media/js/newsblur/common/mobile_utils.js');
 
-test('phone layouts fold desktop layouts into list or grid', function () {
+test('phone layouts fold desktop layouts into list, magazine or grid', function () {
     assert.equal(mobile_utils.mobile_story_layout('split'), 'list');
     assert.equal(mobile_utils.mobile_story_layout('full'), 'list');
     assert.equal(mobile_utils.mobile_story_layout('list'), 'list');
-    assert.equal(mobile_utils.mobile_story_layout('magazine'), 'grid');
+    assert.equal(mobile_utils.mobile_story_layout('magazine'), 'magazine');
     assert.equal(mobile_utils.mobile_story_layout('grid'), 'grid');
     assert.equal(mobile_utils.mobile_story_layout(undefined), 'list');
 });
 
-test('each desktop layout reads as one of the three phone layouts', function () {
+test('each desktop layout reads as one of the four phone layouts', function () {
     // Desktop's list expands stories in place, split and full show them in a pane of their own.
     assert.equal(mobile_utils.phone_layout('list'), 'list');
     assert.equal(mobile_utils.phone_layout('split'), 'page');
     assert.equal(mobile_utils.phone_layout('full'), 'page');
     assert.equal(mobile_utils.phone_layout(undefined), 'page');
+    assert.equal(mobile_utils.phone_layout('magazine'), 'magazine');
     assert.equal(mobile_utils.phone_layout('grid'), 'grid');
-    assert.equal(mobile_utils.phone_layout('magazine'), 'grid');
     // A phone pick saves a desktop layout that reads back as the same pick.
     mobile_utils.PHONE_LAYOUTS.forEach(function (layout) {
         assert.equal(mobile_utils.phone_layout(mobile_utils.PHONE_LAYOUT_SAVES[layout]), layout);
@@ -30,8 +30,10 @@ test('opening a feed on a phone leaves the desktop layout alone unless it change
     // A split feed shows as a list on a phone; writing "list" back would lose split on desktop.
     assert.equal(mobile_utils.should_save_mobile_layout('split', 'list'), false);
     assert.equal(mobile_utils.should_save_mobile_layout('full', 'list'), false);
-    assert.equal(mobile_utils.should_save_mobile_layout('magazine', 'grid'), false);
-    // Choosing the other phone layout is a real change and is saved.
+    assert.equal(mobile_utils.should_save_mobile_layout('magazine', 'magazine'), false);
+    // Choosing another phone layout is a real change and is saved.
+    assert.equal(mobile_utils.should_save_mobile_layout('magazine', 'grid'), true);
+    assert.equal(mobile_utils.should_save_mobile_layout('split', 'magazine'), true);
     assert.equal(mobile_utils.should_save_mobile_layout('split', 'grid'), true);
     assert.equal(mobile_utils.should_save_mobile_layout('grid', 'list'), true);
     assert.equal(mobile_utils.should_save_mobile_layout(undefined, 'grid'), true);
@@ -47,7 +49,9 @@ test('routes that open a story list land on the titles screen', function () {
     assert.equal(mobile_utils.screen_for_path('/saved/recipes'), 'titles');
     assert.equal(mobile_utils.screen_for_path('/read'), 'titles');
     assert.equal(mobile_utils.screen_for_path('/briefing'), 'titles');
-    assert.equal(mobile_utils.screen_for_path('/briefing-admin'), 'titles');
+    assert.equal(mobile_utils.screen_for_path('/timeless'), 'titles');
+    assert.equal(mobile_utils.screen_for_path('/timeless/'), 'titles');
+    assert.equal(mobile_utils.screen_for_path('/timeless/ai'), 'titles');
 });
 
 test('Add + Discover and its tabs are a titles screen', function () {
@@ -193,4 +197,12 @@ test('the phone layout covers phones in either orientation and small tablets in 
     assert.equal(mobile_utils.is_phone_viewport(0, 0, false), false);
     assert.match(mobile_utils.MEDIA_QUERY, /max-width: 768px/);
     assert.match(mobile_utils.MEDIA_QUERY, /pointer: coarse/);
+});
+
+test('desktop layout preference disables the phone layout on small screens and tablets', function () {
+    assert.equal(mobile_utils.should_use_mobile_layout(true, false, 'auto'), true);
+    assert.equal(mobile_utils.should_use_mobile_layout(true, false, undefined), true);
+    assert.equal(mobile_utils.should_use_mobile_layout(true, false, 'desktop'), false);
+    assert.equal(mobile_utils.should_use_mobile_layout(false, false, 'auto'), false);
+    assert.equal(mobile_utils.should_use_mobile_layout(true, true, 'auto'), false);
 });

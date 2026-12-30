@@ -45,6 +45,7 @@ from sentry_sdk.integrations.logging import ignore_logger
 from sentry_sdk.integrations.redis import RedisIntegration
 
 from utils.mongo_command_monitor import MongoCommandLogger
+from utils.sentry_filters import scrub_feed_credentials
 
 # ===================
 # = Server Settings =
@@ -169,6 +170,7 @@ MIDDLEWARE = (
     "django.middleware.common.CommonMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.static.acquisition.AcquisitionMiddleware",
     "apps.profile.middleware.AttackBanMiddleware",
     "apps.profile.middleware.TimingMiddleware",
     "apps.profile.middleware.LastSeenMiddleware",
@@ -416,16 +418,15 @@ REDLISTEN_BACKGROUND_IN_DEBUG = False
 # (utils/x_api.py, utils/twitter_fetcher.py) billed through usage credits (apps/analyzer/ai_credits.py).
 # Leave X_API_BEARER_TOKEN unset until configured in secrets.
 X_API_BEARER_TOKEN = None
-X_API_MONTHLY_BUDGET_CENTS = 5000  # $50/month global safety cap (10,000 post reads at $0.005 each)
-X_API_BACKGROUND_SHARE = 0.90  # Reserve 10% for reader-requested adds and refreshes
+X_API_MONTHLY_BUDGET_CENTS = 50000  # $500/month soft budget (emails admins at each $500 milestone)
+X_API_HARD_BUDGET_CAP = False  # Soft cap by default because readers pay for X posts through usage billing
+X_API_BACKGROUND_SHARE = 0.90  # Reserve 10% for reader-requested adds/refreshes when hard cap is on
 X_API_REQUESTS_PER_MINUTE = 60
 X_API_BACKGROUND_IN_DEBUG = False
 # Keep dormant legacy twitter.com/x.com feeds paused in the background until a reader
 # with usage billing adds or manually refreshes them, unless flipped on explicitly.
 X_API_FETCH_LEGACY_FEEDS = False
 X_API_EXCLUDE_REPLIES_RETWEETS = True
-# Markup multiplier applied on top of wholesale X API v2 costs (1.5 = 50% profit on cost).
-X_API_PRICE_MULTIPLIER = 1.5
 
 ROOT_URLCONF = "newsblur_web.urls"
 INTERNAL_IPS = ("127.0.0.1",)
@@ -496,6 +497,7 @@ INSTALLED_APPS = (
     "apps.categories",
     "apps.discover",
     "apps.describe",
+    "apps.timeless",
     "apps.ask_ai",
     "apps.listen",
     "apps.webfeed",
@@ -655,6 +657,7 @@ CELERY_IMPORTS = (
     "apps.ask_ai.tasks",
     "apps.reorganize.tasks",
     "apps.describe.tasks",
+    "apps.timeless.tasks",
     "apps.archive_extension.tasks",
     "apps.archive_assistant.tasks",
     "apps.briefing.tasks",
@@ -721,6 +724,13 @@ CELERY_BEAT_SCHEDULE = {
     "collect-feedback": {
         "task": "collect-feedback",
         "schedule": datetime.timedelta(minutes=1),
+        "options": {"queue": "cron_queue"},
+    },
+    # Pulls a read-only 28-day Google Search Console snapshot for /monitor/seo-funnel
+    # and the SEO & Conversion Funnel Grafana dashboard (apps/statistics/tasks.py).
+    "collect-gsc-metrics": {
+        "task": "collect-gsc-metrics",
+        "schedule": datetime.timedelta(hours=12),
         "options": {"queue": "cron_queue"},
     },
     "share-popular-stories": {
@@ -794,9 +804,29 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": datetime.timedelta(minutes=1),
         "options": {"queue": "cron_queue"},
     },
+    "sync-timeless-corpus": {
+        "task": "sync-timeless-corpus",
+        "schedule": datetime.timedelta(hours=24),
+        "options": {"queue": "cron_queue"},
+    },
+    "poll-timeless-batches": {
+        "task": "poll-timeless-batches",
+        "schedule": datetime.timedelta(hours=2),
+        "options": {"queue": "cron_queue"},
+    },
+    "fit-timeless-value-model": {
+        "task": "fit-timeless-value-model",
+        "schedule": datetime.timedelta(hours=6),
+        "options": {"queue": "cron_queue"},
+    },
     "refund-unredeemed-gifts": {
         "task": "refund-unredeemed-gifts",
         "schedule": datetime.timedelta(hours=24),
+        "options": {"queue": "cron_queue"},
+    },
+    "recheck-store-receipts": {
+        "task": "recheck-store-receipts",
+        "schedule": datetime.timedelta(hours=1),
         "options": {"queue": "cron_queue"},
     },
     "premium-pricing-migration": {
@@ -897,7 +927,7 @@ FACEBOOK_NAMESPACE = "newsblur"
 TWITTER_CONSUMER_KEY = "ooooooooooooooooooooo"
 TWITTER_CONSUMER_SECRET = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 YOUTUBE_API_KEY = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
-SCRAPENINJA_API_KEY = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+KASARO_API_KEY = None
 SCRAPINGBEE_API_KEY = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
 
 # Listen (apps/listen) reads stories aloud with ElevenLabs. Without a real key the feature reports itself
@@ -942,6 +972,8 @@ if "poll-newsletter-mailboxes" in CELERY_BEAT_SCHEDULE:
     CELERY_BEAT_SCHEDULE["poll-newsletter-mailboxes"]["schedule"] = datetime.timedelta(
         seconds=globals().get("NEWSLETTER_IMAP_POLL_SECONDS", 300)
     )
+if os.environ.get("MERCURY_PARSER_API_KEY"):
+    MERCURY_PARSER_API_KEY = os.environ["MERCURY_PARSER_API_KEY"]
 
 started_task_or_app = False
 try:
@@ -992,6 +1024,8 @@ if not DEBUG:
         # If you wish to associate users to errors (assuming you are using
         # django.contrib.auth) you may enable sending PII data.
         send_default_pii=True,
+        before_send=scrub_feed_credentials,
+        before_send_transaction=scrub_feed_credentials,
         # UnreadablePostError is a client hanging up in the middle of a POST and
         # RequestDataTooBig is a bot posting an oversized body, mostly at the /push/
         # callbacks. Both come from the outside world, so there is nothing to fix.

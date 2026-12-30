@@ -13,8 +13,8 @@ data class AskAiProvider(
     companion object {
         val ANTHROPIC = AskAiProvider(
             rawValue = "anthropic",
-            displayName = "Anthropic Claude Sonnet 5.5",
-            shortName = "Sonnet 5.5",
+            displayName = "Anthropic Claude Sonnet 5.6",
+            shortName = "Sonnet 5.6",
             providerName = "anthropic",
             colorHex = 0xFFD9735F,
         )
@@ -27,8 +27,8 @@ data class AskAiProvider(
         )
         val GOOGLE = AskAiProvider(
             rawValue = "google",
-            displayName = "Google Gemini 3.8 Flash",
-            shortName = "Gemini 3.8",
+            displayName = "Google Gemini 4 Helium",
+            shortName = "Gemini 4",
             providerName = "google",
             colorHex = 0xFF4384F5,
         )

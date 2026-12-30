@@ -274,6 +274,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 @property (nonatomic) BOOL isPremiumArchive;
 @property (nonatomic) BOOL isPremiumArchiveExtra;
 @property (nonatomic) BOOL isPremiumPro;
+@property (nonatomic) BOOL isStaff;
 @property (nonatomic) BOOL briefingEnabled;
 @property (nonatomic) NSInteger premiumExpire;
 @property (nonatomic, strong) NSMutableDictionary *dictUnreadCounts;
@@ -308,6 +309,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 @property (nonatomic, strong) BGAppRefreshTask *backgroundAppRefreshTask;
 
 + (instancetype)sharedAppDelegate;
+- (BOOL)isTimelessReadsVisible;
 
 - (void)registerDefaultsFromSettingsBundle;
 - (void)finishBackground;
@@ -328,6 +330,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 - (void)pushUserProfile;
 - (void)hideUserProfileModal;
 - (void)showSendTo:(UIViewController *)vc sender:(id)sender;
+- (void)showSendTo:(UIViewController *)vc sender:(id)sender quotedText:(NSString *)quotedText;
 - (void)showSendTo:(UIViewController *)vc sender:(id)sender
            withUrl:(NSURL *)url
         authorName:(NSString *)authorName
@@ -335,6 +338,14 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
              title:(NSString *)title
          feedTitle:(NSString *)title
             images:(NSArray *)images;
+- (void)showSendTo:(UIViewController *)vc sender:(id)sender
+           withUrl:(NSURL *)url
+        authorName:(NSString *)authorName
+              text:(NSString *)text
+             title:(NSString *)title
+         feedTitle:(NSString *)feedTitle
+            images:(NSArray *)images
+        quotedText:(NSString *)quotedText;
 - (void)showFindFriends;
 - (void)showMuteSites;
 - (void)showOrganizeSites;
@@ -342,6 +353,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 - (void)showDashboardSites:(NSString *)selectedRiverId;
 - (void)showPremiumDialog;
 - (void)showPremiumDialogForArchive;
+- (void)showPremiumDialogForArchiveExtra;
 - (void)showPremiumDialogForPro;
 - (void)updatePremiumTiersFromProfile:(NSDictionary *)profile;
 - (void)showAICreditsDialogStartingSetup:(BOOL)startingSetup;
@@ -363,6 +375,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 - (void)openStatisticsWithFeed:(NSString *)feedId sender:(id)sender;
 - (void)openTrainSiteWithFeedLoaded:(BOOL)feedLoaded from:(id)sender;
 - (void)openTrainStory:(id)sender;
+- (void)openTrainStory:(id)sender hiddenText:(NSString *)text;
 - (void)openAskAIDialog:(NSDictionary *)story;
 - (void)openAskAIDialog:(NSDictionary *)story sourceRect:(NSValue *)sourceRectValue;
 - (void)openDiscoverFeedsDialog:(NSString *)feedId;
@@ -442,6 +455,7 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 - (void)changeActiveFeedDetailRow;
 - (void)showShareView:(NSString *)type setUserId:(NSString *)userId setUsername:(NSString *)username setReplyId:(NSString *)commentIndex;
 - (void)showShareView:(NSString *)type setUserId:(NSString *)userId setUsername:(NSString *)username setReplyId:(NSString *)commentIndex sourceRect:(NSValue *)sourceRectValue;
+- (void)showShareView:(NSString *)type setUserId:(NSString *)userId setUsername:(NSString *)username setReplyId:(NSString *)commentIndex sourceRect:(NSValue *)sourceRectValue quotedText:(NSString *)quotedText;
 - (void)hideShareView:(BOOL)resetComment;
 - (void)resetShareComments;
 - (BOOL)isSocialFeed:(NSString *)feedIdStr;
@@ -598,9 +612,10 @@ SFSafariViewControllerDelegate, UIGestureRecognizerDelegate>  {
 - (void)flushQueuedReadStories:(BOOL)forceCheck withCallback:(void(^)(void))callback;
 - (void)syncQueuedReadStories:(FMDatabase *)db withStories:(NSDictionary *)hashes withCallback:(void(^)(void))callback;
 - (void)queueSavedStory:(NSDictionary *)story;
-- (void)fetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId checkCache:(BOOL)checkCache withCallback:(void(^)(NSString *))callback;
+- (void)fetchTextForStory:(NSString *)storyHash inFeed:(NSString *)feedId checkCache:(BOOL)checkCache showHiddenText:(BOOL)showHiddenText withCallback:(void(^)(NSString *text, BOOL hasHiddenText))callback;
 - (void)prepareActiveCachedImages:(FMDatabase *)db;
 - (UIImage *)cachedImageForStoryHash:(NSString *)storyHash;
+- (BOOL)isStoryImageKnownMissingForStoryHash:(NSString *)storyHash;
 - (void)prefetchCachedStoryImageForStoryHash:(NSString *)storyHash operation:(NSOperation *)operation;
 - (void)cacheStoryImage:(UIImage *)image forStoryHash:(NSString *)storyHash;
 - (BOOL)cachedStoryImageForStoryHash:(NSString *)storyHash matchesSourceURLs:(NSArray *)sourceURLs;

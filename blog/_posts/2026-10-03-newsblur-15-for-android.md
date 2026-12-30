@@ -1,9 +1,11 @@
 ---
 layout: post
 title: "NewsBlur 15 for Android: faster scrolling, a tablet layout, and Add + Discover Sites"
+description: "NewsBlur 15 for Android brings smoother scrolling, floating controls, a side-by-side tablet layout, a full-screen image viewer, and Add + Discover Sites."
 tags: ["android"]
 image: /assets/android-15-story-list.png
 mobile_release: true
+feature_pages: [android]
 ---
 
 I spent a lot of this release optimizing speed in the Android app. I measured scrolling across the feed list, the story list, and long articles, then fixed whatever the numbers pointed at. Then I kept going.

@@ -48,22 +48,42 @@ private extension UserDefaults {
     @objc(default_mark_read_filter) dynamic var markReadPreference: String? {
         string(forKey: "default_mark_read_filter")
     }
+
+    @objc(timeless_mark_read_filter) dynamic var timelessMarkReadPreference: String? {
+        string(forKey: "timeless_mark_read_filter")
+    }
 }
 
 /// Manages story pages, containing the previous, current, and next stories.
 class StoryPagesViewController: StoryPagesObjCViewController {
     private var markReadObservation: NSKeyValueObservation?
+    private var timelessMarkReadObservation: NSKeyValueObservation?
+    private var widgetReloadWorkItem: DispatchWorkItem?
+    private var backgroundObserver: NSObjectProtocol?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        markReadObservation = UserDefaults.standard.observe(\.markReadPreference, options: [.old, .new]) { [weak self] _, change in
-            guard (change.oldValue == "manually") != (change.newValue == "manually") else { return }
+        let refreshIfManualToggled: (String?, String?) -> Void = { [weak self] oldValue, newValue in
+            guard (oldValue == "manually") != (newValue == "manually") else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 for page in [previousPage, currentPage, nextPage] {
                     page?.refreshSideOptions()
                 }
             }
+        }
+        markReadObservation = UserDefaults.standard.observe(\.markReadPreference, options: [.old, .new]) { _, change in
+            refreshIfManualToggled(change.oldValue ?? nil, change.newValue ?? nil)
+        }
+        timelessMarkReadObservation = UserDefaults.standard.observe(\.timelessMarkReadPreference, options: [.old, .new]) { _, change in
+            refreshIfManualToggled(change.oldValue ?? nil, change.newValue ?? nil)
+        }
+    }
+
+    deinit {
+        widgetReloadWorkItem?.cancel()
+        if let backgroundObserver {
+            NotificationCenter.default.removeObserver(backgroundObserver)
         }
     }
 
@@ -74,14 +94,40 @@ class StoryPagesViewController: StoryPagesObjCViewController {
         self.appDelegate = NewsBlurAppDelegate.shared()
     }
     
-    /// Reload the widget timeline.
+    /// Reload the widget timeline, coalescing rapid scroll-read updates into a single WidgetKit IPC call.
     @objc func reloadWidget() {
+        ensureBackgroundObserver()
+        widgetReloadWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.widgetReloadWorkItem = nil
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        widgetReloadWorkItem = workItem
+        // StoryPagesViewController.swift coalesces bursts of mark-as-read calls so scrolling does not hit chronod per row.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: workItem)
+    }
+
+    private func ensureBackgroundObserver() {
+        guard backgroundObserver == nil else { return }
+        backgroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.flushPendingWidgetReload()
+        }
+    }
+
+    private func flushPendingWidgetReload() {
+        guard let workItem = widgetReloadWorkItem else { return }
+        workItem.cancel()
+        widgetReloadWorkItem = nil
         WidgetCenter.shared.reloadAllTimelines()
     }
     
 #if targetEnvironment(macCatalyst)
     @objc func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
-        if [.storyPagesSettings, .storyPagesBrowser].contains(item.itemIdentifier) {
+        if [.storyPagesStyle, .storyPagesSettings, .storyPagesBrowser].contains(item.itemIdentifier) {
             return self.isStoryShown
         } else {
             return true

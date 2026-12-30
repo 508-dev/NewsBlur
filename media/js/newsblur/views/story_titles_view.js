@@ -20,6 +20,10 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         'trending:good_reads': {
             label: gettext('Good Reads'),
             explanation: gettext('Not the most read, but the best received, and tilted toward small sites over big ones.')
+        },
+        'trending:timeless_reads': {
+            label: gettext('Timeless Reads'),
+            explanation: gettext('Tens of thousands of enduring essays and blogs, tagged by theme and tuned to what holds your attention.')
         }
     },
 
@@ -52,6 +56,11 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         this.collection.bind('no_more_stories', this.check_premium_river, this);
         this.collection.bind('no_more_stories', this.check_premium_search, this);
         this.collection.bind('change:selected', this.scroll_to_selected_story, this);
+        this.collection.bind('change:read_status', this.sync_cluster_source_read_status, this);
+        // story_titles_view.js: defer past StoryTitleView.render_intelligence so NB-hidden is final.
+        this.collection.bind('render:intelligence', function () {
+            _.defer(_.bind(this.update_magazine_slots, this));
+        }, this);
         this.$story_titles = this.options.$story_titles || NEWSBLUR.reader.$s.$story_titles;
         this.$story_titles.scroll(this.scroll);
         this.stories = [];
@@ -116,12 +125,19 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
             return story.el;
         });
         this.$el.html($stories);
-        NEWSBLUR.motion.watch(this, stories, this.$story_titles[0], NEWSBLUR.reader.active_feed, { animate_on_scroll: false });
-        this.render_explainer();
+        // story_titles_view.js: Mount the explainer and Timeless filter bar before motion.watch
+        // measures layout so the header fades and slides in as part of the same wave as the stories.
+        var header_records = this.render_explainer() || [];
+        var watched = stories.slice();
+        if (header_records.length) {
+            watched.unshift.apply(watched, header_records);
+        }
+        NEWSBLUR.motion.watch(this, watched, this.$story_titles[0], NEWSBLUR.reader.active_feed, { animate_on_scroll: false });
         // console.log(['Rendered story titles', this.$el, $stories]);
         this.end_loading();
         this.fill_out();
         this.override_grid();
+        this.update_magazine_slots();
 
         this.scroll_to_selected_story(null, options);
 
@@ -135,25 +151,73 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
             this.options.on_discover_story || this.options.on_trending_feed ||
             this.options.in_trending_view || this.options.in_popover ||
             this.options.in_add_site_view) {
-            return;
+            return [];
         }
 
-        var explainer = this.explainers[NEWSBLUR.reader.active_feed];
-        if (!explainer) return;
+        var active_feed = NEWSBLUR.reader.active_feed;
+        var explainer = this.explainers[active_feed];
+        if (!explainer && NEWSBLUR.reader.is_timeless_feed()) {
+            explainer = {
+                label: NEWSBLUR.reader.feed_title(active_feed),
+                explanation: gettext('Evergreen essays in this collection, ranked by lasting craft and your reading signals.')
+            };
+        }
 
-        var $explainer = $.make('div', { className: 'NB-story-titles-explainer' }, [
-            $.make('div', { className: 'NB-story-titles-explainer-header' }, [
-                $.make('img', {
-                    className: 'NB-story-titles-explainer-icon',
-                    src: $.favicon(NEWSBLUR.reader.active_feed)
-                }),
-                $.make('div', { className: 'NB-story-titles-explainer-label' }, explainer.label),
-                $.make('div', { className: 'NB-story-titles-explainer-rule' })
-            ]),
-            $.make('div', { className: 'NB-story-titles-explainer-body' }, explainer.explanation)
-        ]);
+        var filter_record = null;
+        if (NEWSBLUR.reader.is_timeless_feed()) {
+            this.render_timeless_filter_bar({ prepend: true });
+            if (this.timeless_filter_view && this.timeless_filter_view.el) {
+                filter_record = {
+                    el: this.timeless_filter_view.el,
+                    model: { id: 'timeless-filter:' + active_feed }
+                };
+            }
+        }
 
-        this.$el.prepend($explainer);
+        // story_titles_view.js: Return prepended header records in top-to-bottom DOM order
+        // (explainer above Timeless filter bar) so motion.watch cascades them into the story rows.
+        var header_records = [];
+        if (explainer) {
+            var $label = $.make('div', { className: 'NB-story-titles-explainer-label' }).text(explainer.label || '');
+            var $body = $.make('div', { className: 'NB-story-titles-explainer-body' }).text(explainer.explanation || '');
+            var $explainer = $.make('div', { className: 'NB-story-titles-explainer' }, [
+                $.make('div', { className: 'NB-story-titles-explainer-header' }, [
+                    $.make('img', {
+                        className: 'NB-story-titles-explainer-icon',
+                        src: $.favicon(active_feed)
+                    }),
+                    $label,
+                    $.make('div', { className: 'NB-story-titles-explainer-rule' })
+                ]),
+                $body
+            ]);
+
+            this.$el.prepend($explainer);
+            header_records.push({
+                el: $explainer[0],
+                model: { id: 'explainer:' + active_feed }
+            });
+        }
+
+        if (filter_record) {
+            header_records.push(filter_record);
+        }
+
+        return header_records;
+    },
+
+    // story_titles_view.js: Re-render the Timeless Reads filter bar in place when header search
+    // or FeedOptionsPopover updates timeless_state.
+    render_timeless_filter_bar: function (options) {
+        if (!NEWSBLUR.reader.is_timeless_feed()) return;
+        if (!this.timeless_filter_view) {
+            this.timeless_filter_view = new NEWSBLUR.Views.TimelessFilterView();
+        }
+        this.timeless_filter_view.render();
+        if (options && options.prepend) {
+            this.$el.prepend(this.timeless_filter_view.el);
+        }
+        this.timeless_filter_view.delegateEvents();
     },
 
     render_briefing: function (options) {
@@ -227,9 +291,11 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         // story_titles_view.js: Add new stories to the collection for split view
         var new_stories = this._collect_briefing_stories(briefings);
         if (new_stories.length) {
+            var previous_count = this.collection.length;
             this.collection.add(new_stories, { silent: true });
-            if (NEWSBLUR.app.story_list) {
-                NEWSBLUR.app.story_list.render();
+            // story_list_view.js keeps the selected story and its editors open when appending a page.
+            if (NEWSBLUR.app.story_list && this.collection.length > previous_count) {
+                NEWSBLUR.app.story_list.add({ added: this.collection.length - previous_count });
                 NEWSBLUR.app.story_list.reset_story_positions();
             }
         }
@@ -467,6 +533,7 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
             }
         }
         this.end_loading();
+        this.update_magazine_slots();
         if (!options.inserted) this.fill_out();
     },
 
@@ -489,31 +556,40 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         this.collection.no_more_stories = false;
     },
 
-    override_grid: function () {
-        if (!NEWSBLUR.reader.active_feed) return;
-
+    // story_titles_view.js: stamp repeating slot classes on visible non-cluster story containers so
+    // adaptive Magazine spreads (Broadsheet, Sunday Supplement, Tinted Spread, Cover Story, Mosaic,
+    // Alternating) stay aligned even when stories load incrementally, clusters appear, or stories hide.
+    update_magazine_slots: function () {
         var story_layout = this.options.override_layout ||
-            NEWSBLUR.assets.view_setting(NEWSBLUR.reader.active_feed, 'layout');
-        if (story_layout != 'grid') return;
-
-        var columns = NEWSBLUR.assets.preference('grid_columns');
-        var height = NEWSBLUR.assets.preference('grid_height');
-        var $layout = this.$story_titles;
-        $layout.removeClass('NB-grid-columns-1')
-            .removeClass('NB-grid-columns-2')
-            .removeClass('NB-grid-columns-3')
-            .removeClass('NB-grid-columns-4');
-
-        $layout.removeClass('NB-grid-height-xs')
-            .removeClass('NB-grid-height-s')
-            .removeClass('NB-grid-height-m')
-            .removeClass('NB-grid-height-l')
-            .removeClass('NB-grid-height-xl');
-
-        if (columns > 0) {
-            $layout.addClass('NB-grid-columns-' + columns);
+            (NEWSBLUR.reader && NEWSBLUR.assets.view_setting(NEWSBLUR.reader.active_feed, 'layout'));
+        var slot_classes = 'NB-mag-first NB-mag-even NB-mag-odd ' +
+            'NB-mag-mod5-0 NB-mag-mod5-1 NB-mag-mod5-2 NB-mag-mod5-3 NB-mag-mod5-4 ' +
+            'NB-mag-mod6-0 NB-mag-mod6-1 NB-mag-mod6-2 NB-mag-mod6-3 NB-mag-mod6-4 NB-mag-mod6-5';
+        var $containers = this.$el.children('.NB-story-title-container');
+        if (story_layout != 'magazine') {
+            $containers.removeClass(slot_classes);
+            return;
         }
-        $layout.addClass('NB-grid-height-' + height);
+        var index = 0;
+        $containers.each(function () {
+            var $container = $(this);
+            $container.removeClass(slot_classes);
+            if ($container.hasClass('NB-hidden')) return;
+            var classes = [
+                index % 2 === 0 ? 'NB-mag-even' : 'NB-mag-odd',
+                'NB-mag-mod5-' + (index % 5),
+                'NB-mag-mod6-' + (index % 6)
+            ];
+            if (index === 0) classes.push('NB-mag-first');
+            $container.addClass(classes.join(' '));
+            index += 1;
+        });
+    },
+
+    override_grid: function () {
+        var $layout = this.$story_titles;
+        $layout.removeClass('NB-grid-columns-1 NB-grid-columns-2 NB-grid-columns-3 NB-grid-columns-4 ' +
+            'NB-grid-height-xs NB-grid-height-s NB-grid-height-m NB-grid-height-l NB-grid-height-xl');
     },
 
     // story_titles_view.js: Each premium notice is one complete translated sentence whose
@@ -530,7 +606,11 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         var message = gettext('The full River of News is a %(link_start)spremium feature%(link_end)s.');
         var feature = 'river';
         if (NEWSBLUR.reader.flags['starred_view']) {
-            message = gettext('Reading saved stories by tag is a %(link_start)spremium feature%(link_end)s.');
+            if (NEWSBLUR.reader.flags['starred_highlights']) {
+                message = gettext('Reading saved story highlights is a %(link_start)spremium feature%(link_end)s.');
+            } else {
+                message = gettext('Reading saved stories by tag is a %(link_start)spremium feature%(link_end)s.');
+            }
             feature = 'saved-tags';
         }
         if (NEWSBLUR.reader.active_feed == "read") {
@@ -616,9 +696,13 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
     },
 
     check_premium_river: function () {
+        var in_river = NEWSBLUR.reader.flags['river_view'] && !NEWSBLUR.reader.flags['timeless_view'];
+        var in_timeless_dashboard = this.options.on_dashboard &&
+            NEWSBLUR.reader.is_timeless_feed(this.options.on_dashboard.model && this.options.on_dashboard.model.get('river_id'));
         if (!NEWSBLUR.Globals.is_premium &&
             NEWSBLUR.Globals.is_authenticated &&
-            (this.options.on_dashboard || this.options.on_discover_feed || this.options.on_discover_story || NEWSBLUR.reader.flags['river_view'])) {
+            !in_timeless_dashboard &&
+            (this.options.on_dashboard || this.options.on_discover_feed || this.options.on_discover_story || in_river)) {
             this.show_no_more_stories();
             this.append_river_premium_only_notification();
         } else if (this.collection.no_more_stories) {
@@ -628,6 +712,7 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
 
     check_premium_search: function () {
         if (!NEWSBLUR.Globals.is_premium &&
+            !NEWSBLUR.reader.flags['timeless_view'] &&
             NEWSBLUR.reader.flags.search) {
             this.show_no_more_stories();
             this.append_search_premium_only_notification();
@@ -676,7 +761,7 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         ]);
         var story_layout = this.options.override_layout ||
             NEWSBLUR.assets.view_setting(NEWSBLUR.reader.active_feed, 'layout');
-        if (_.contains(['list', 'grid', 'magazine'], story_layout) || NEWSBLUR.assets.preference('mark_read_on_scroll_titles')) {
+        if (_.contains(['list', 'grid', 'magazine'], story_layout) || NEWSBLUR.reader.is_mark_read_on_scroll_titles()) {
             var pane_height = this.viewport_height();
             var endbar_height = 20;
             var last_story_height = 80;
@@ -778,6 +863,32 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
     // = Bindings =
     // ============
 
+    // story_titles_view.js: toggle .read in place on any rendered cluster source row whose
+    // story changed read_status so CSS opacity fades smoothly without re-rendering.
+    sync_cluster_source_read_status: function (story) {
+        if (!story) return;
+        var story_hash = story.get('story_hash');
+        if (!story_hash) return;
+        var $cluster_rows = this.$('.NB-story-cluster-source, .NB-story-title-cluster');
+        if (!$cluster_rows.length) return;
+
+        var read = !!story.get('read_status');
+        $cluster_rows.each(function () {
+            if (this.getAttribute('data-story-hash') === story_hash) {
+                $(this).toggleClass('read', read);
+            }
+        });
+        _.each(this.stories, function (view) {
+            var cluster_stories = view.model && view.model.get('cluster_stories');
+            if (!cluster_stories) return;
+            _.each(cluster_stories, function (cs) {
+                if (cs.story_hash === story_hash) {
+                    cs.read_status = read ? 1 : 0;
+                }
+            });
+        });
+    },
+
     is_mobile_inline_list: function () {
         return !this.options.override_layout && !!NEWSBLUR.app.mobile &&
             NEWSBLUR.app.mobile.layout() === 'list';
@@ -798,7 +909,7 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
 
         var $selected_story = options.scroll_to_comments
             ? story_title_view.$el.find('.NB-feed-story-comments').first()
-            : story_title_view.$el.children('.NB-story-title:not(.NB-story-title-cluster)').first();
+            : story_title_view.$el.children('.NB-story-title-wrap').children('.NB-story-title:not(.NB-story-title-cluster)').first();
 
         if (!$selected_story.length) {
             $selected_story = options.scroll_to_comments
@@ -857,7 +968,7 @@ NEWSBLUR.Views.StoryTitlesView = Backbone.View.extend({
         if (!this.options.on_dashboard) {
             if (NEWSBLUR.reader.flags['opening_feed']) return;
             // if (NEWSBLUR.reader.flags['opening_story']) return;
-            if (NEWSBLUR.assets.preference('mark_read_on_scroll_titles')) {
+            if (NEWSBLUR.reader.is_mark_read_on_scroll_titles()) {
                 this.mark_read_stories_above_scroll(scroll_y);
             }
             if (this.collection.no_more_stories) return;

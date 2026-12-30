@@ -24,8 +24,13 @@ NEWSBLUR.Views.StoryComment = Backbone.View.extend({
     render: function () {
         var raw_comments = this.model.get('comments') || '';
         var extracted = NEWSBLUR.Views.StoryShareView.prototype.extract_quote_from_comments(raw_comments);
-        var quote_html = extracted.quote
-            ? '<blockquote>' + extracted.quote.replace(/\n/g, '<br>') + '</blockquote>'
+        var raw_quote = this.model.get('quote');
+        var quote_text = (raw_quote !== undefined && raw_quote !== null)
+            ? _.string.trim(String(raw_quote))
+            : extracted.quote;
+        // story_comment_view.js: Escape plain-text quote once so entities render cleanly without XSS.
+        var quote_html = quote_text
+            ? '<blockquote>' + _.escape(quote_text).replace(/\n/g, '<br>') + '</blockquote>'
             : '';
         // story_comment_view.js: the username and comment below get dir="auto", so mixed scripts read correctly in LTR and RTL.
         var comments = quote_html + extracted.comments.replace(/\n+/g, '<br><br>');
@@ -173,12 +178,13 @@ NEWSBLUR.Views.StoryComment = Backbone.View.extend({
             this.$el.append($form);
         }
 
-        $('.NB-story-comment-reply-comments', $form).bind('keydown', 'return',
-            _.bind(this.save_social_comment_reply, this));
-        $('.NB-story-comment-reply-comments', $form).bind('keydown', 'ctrl+return',
-            _.bind(this.save_social_comment_reply, this));
-        $('.NB-story-comment-reply-comments', $form).bind('keydown', 'meta+return',
-            _.bind(this.save_social_comment_reply, this));
+        var save_reply = _.bind(this.save_social_comment_reply, this);
+        $('.NB-story-comment-reply-comments', $form).bind('keydown', 'return', save_reply);
+        $('.NB-story-comment-reply-comments', $form).on('keydown.comment_reply_submit', function (e) {
+            if (NEWSBLUR.KeyboardShortcuts && NEWSBLUR.KeyboardShortcuts.matches_editor_shortcut(e, 'submit_comment')) {
+                save_reply(e);
+            }
+        });
         $('.NB-story-comment-reply-comments', $form).bind('keydown', 'esc', _.bind(function (e) {
             e.preventDefault();
             this.remove_social_comment_reply_form();

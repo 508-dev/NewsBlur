@@ -326,7 +326,7 @@ class Test_LegacyToolLoop(TestCase):
     @patch("apps.archive_assistant.tasks.execute_tool", return_value={"count": 0, "archives": []})
     @patch("apps.ask_ai.providers.anthropic.Anthropic")
     def test_tool_turn_is_sent_back_with_its_thinking_blocks(self, mock_anthropic, mock_execute, mock_prompt):
-        """Sonnet 5.5 thinks by default; its thinking blocks must go back unchanged with tool results."""
+        """Sonnet thinks by default; its thinking blocks must go back unchanged with tool results."""
         thinking_block = SimpleNamespace(type="thinking", thinking="", signature="sig-1")
         tool_use_block = SimpleNamespace(
             type="tool_use", id="toolu_1", name="search_archives", input={"query": "python"}
@@ -395,7 +395,7 @@ class Test_LegacyToolLoop(TestCase):
         first_request = client.messages.stream.call_args_list[0].kwargs
         self.assertEqual(set(first_request), {"model", "max_tokens", "system", "messages", "tools"})
         self.assertEqual(first_request["model"], ANTHROPIC_ARCHIVE_MODEL)
-        self.assertEqual(first_request["max_tokens"], 4096)
+        self.assertEqual(first_request["max_tokens"], 16384)
         self.assertEqual(first_request["system"], "system")
         self.assertEqual(first_request["messages"], [{"role": "user", "content": "Find python articles"}])
         self.assertEqual(first_request["tools"], expected_tools)
@@ -404,7 +404,7 @@ class Test_LegacyToolLoop(TestCase):
         second_request = client.messages.stream.call_args_list[1].kwargs
         self.assertEqual(set(second_request), {"model", "max_tokens", "system", "messages", "tools"})
         self.assertEqual(second_request["model"], ANTHROPIC_ARCHIVE_MODEL)
-        self.assertEqual(second_request["max_tokens"], 4096)
+        self.assertEqual(second_request["max_tokens"], 16384)
         self.assertEqual(second_request["system"], "system")
         self.assertEqual(second_request["tools"], expected_tools)
         assistant_turn, tool_result_turn = second_request["messages"][-2:]

@@ -77,7 +77,7 @@ class ItemSetFragmentCommitTest {
         fixture.fragment.feedUtils = mockk(relaxed = true)
         val markRead = FeedUtils::class.java.getMethod("markStoryAsRead", Story::class.java, Context::class.java)
         every { markRead.invoke(fixture.fragment.feedUtils, capture(marked), any<Context>()) } returns null
-        every { fixture.fragment.prefsRepo.isMarkReadOnFeedScroll() } returns true
+        every { fixture.fragment.prefsRepo.isMarkReadOnFeedScroll(any()) } returns true
         every { fixture.adapter.storyCount } returns stories.size
         every { fixture.adapter.getStory(any()) } answers { stories[firstArg()] }
         every { fixture.layoutManager.findViewByPosition(any()) } returns null
@@ -124,6 +124,52 @@ class ItemSetFragmentCommitTest {
         every { fixture.adapter.isUpdatingStories } returns false
         fixture.ensureSufficientStories()
         assertEquals(listOf(2396), fixture.fragment.requestedCounts)
+    }
+
+    @Test
+    fun firstLayoutOfAShortCachedPageRequestsMoreWithoutUserScrolling() {
+        val fixture = Fixture()
+        fixture.setField("dataSeenYet", true)
+        fixture.setField("columnCount", 1)
+        every { fixture.adapter.rawStoryCount } returns 6
+        every { fixture.adapter.storyCount } returns 6
+        every { fixture.layoutManager.findLastVisibleItemPosition() } returns RecyclerView.NO_POSITION
+        fixture.ensureSufficientStories()
+        fixture.listener.onScrolled(fixture.grid, 0, 0)
+
+        every { fixture.layoutManager.childCount } returns 6
+        every { fixture.layoutManager.findLastVisibleItemPosition() } returns 5
+        every { fixture.layoutManager.firstMarkableBeforeScroll } returns 0
+        every { fixture.layoutManager.findFirstVisibleItemPosition() } returns 2
+        every { fixture.adapter.isUpdatingStories } returns true
+        fixture.listener.onScrolled(fixture.grid, 0, 0)
+        assertTrue(fixture.fragment.requestedTarget <= 6)
+
+        every { fixture.adapter.isUpdatingStories } returns false
+        fixture.listener.onScrolled(fixture.grid, 0, 0)
+
+        assertTrue(fixture.fragment.requestedTarget > 6)
+        fixture.fragment.requestedCounts.clear()
+        fixture.listener.onScrolled(fixture.grid, 0, 0)
+        assertTrue("Relayouts must not keep requesting the same page", fixture.fragment.requestedCounts.isEmpty())
+        verify(exactly = 0) { fixture.adapter.getStory(any()) }
+        verify(exactly = 0) { fixture.grid.stopScroll() }
+    }
+
+    @Test
+    fun firstLayoutDoesNotPagePastTheFreePreview() {
+        val fixture = Fixture()
+        fixture.setField("dataSeenYet", true)
+        fixture.fragment.selectedFeed = FeedSet.allFeeds()
+        every { fixture.fragment.prefsRepo.hasSubscription() } returns false
+        every { fixture.adapter.rawStoryCount } returns 6
+        every { fixture.adapter.storyCount } returns 3
+        every { fixture.layoutManager.childCount } returns 3
+        every { fixture.layoutManager.findLastVisibleItemPosition() } returns 2
+
+        fixture.listener.onScrolled(fixture.grid, 0, 0)
+
+        assertTrue(fixture.fragment.requestedCounts.isEmpty())
     }
 
     private class Fixture {
@@ -186,7 +232,12 @@ class ItemSetFragmentCommitTest {
         private val testContext = mockk<Context>(relaxed = true)
         override fun getContext(): Context = testContext
         val requestedCounts = mutableListOf<Int?>()
-        override fun getFeedSet(): FeedSet = FeedSet.singleFeed("1")
-        override fun triggerRefresh(desiredStoryCount: Int, totalSeen: Int?) { requestedCounts.add(totalSeen) }
+        var selectedFeed: FeedSet = FeedSet.singleFeed("1")
+        override fun getFeedSet(): FeedSet = selectedFeed
+        var requestedTarget = 0
+        override fun triggerRefresh(desiredStoryCount: Int, totalSeen: Int?) {
+            requestedTarget = desiredStoryCount
+            requestedCounts.add(totalSeen)
+        }
     }
 }
